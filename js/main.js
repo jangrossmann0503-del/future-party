@@ -222,16 +222,24 @@ addEventListener('pagehide', e=>{ if(!e.persisted) party.leave(); });      // di
 document.addEventListener('visibilitychange', ()=>starter.netz?.hintergrund(document.hidden));
 
 window.__party = party;   // zum Debuggen in der Konsole
+let neuVersuch = 0;
 async function createOwnParty(){
+  clearTimeout(neuVersuch);
   $('netStatus').textContent = 'Party wird erstellt …';
   const code = await party.host(myName, mySkin);
   if(code){
     $('netStatus').textContent = 'Schick Freunden den Link oder den Code.';
     try{ history.replaceState(null,'', location.pathname + '?party=' + code + keepPeerhost()); }catch(e){}
-  }
+  } else neuVersuch = setTimeout(versucheErneut, 8000);
 }
-function keepPeerhost(){ const ph = new URLSearchParams(location.search).get('peerhost'); return ph ? '&peerhost='+encodeURIComponent(ph) : ''; }
+/** Ohne Verbindung immer wieder versuchen, aber nur, solange man allein in der Lobby steht. */
+function versucheErneut(){
+  if(party.online || !party.isHost) return;
+  if(mode==='lobby' && members.length<2) createOwnParty(); else neuVersuch = setTimeout(versucheErneut, 8000);
+}
+function keepPeerhost(){ const q = new URLSearchParams(location.search); return ['peerhost','funk'].map(k=>q.get(k) ? '&'+k+'='+encodeURIComponent(q.get(k)) : '').join(''); }
 async function joinParty(code){
+  clearTimeout(neuVersuch);
   $('netStatus').textContent = 'Verbinde mit Party ' + code + ' …';
   try{
     await party.join(code, myName, mySkin);
@@ -392,7 +400,7 @@ $('joinForm').addEventListener('submit', async e=>{
   if(!code){ closePanels(); return; }      // nur Name geändert
   const btn = e.submitter; if(btn) btn.disabled = true;
   try{ await joinParty(code); closePanels(); toast('Du bist der Party ' + code + ' beigetreten!'); }
-  catch(err){ $('joinError').textContent = err.message; $('joinError').classList.remove('hidden'); if(!party.peer) createOwnParty(); }
+  catch(err){ $('joinError').textContent = err.message; $('joinError').classList.remove('hidden'); if(!party.online) createOwnParty(); }
   finally{ if(btn) btn.disabled = false; }
 });
 $('btnNewParty').addEventListener('click', ()=>{ saveName(); closePanels(); createOwnParty(); });

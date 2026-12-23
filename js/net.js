@@ -1,4 +1,5 @@
-// Multiplayer per Party-Code. Läuft Peer-to-Peer (WebRTC) über PeerJS:
+// Multiplayer per Party-Code. Läuft Peer-to-Peer (WebRTC). Gefunden wird man auf zwei Wegen zugleich,
+// über PeerJS und über funk.js; es reicht, wenn einer davon geht:
 // Der Host erstellt die Party, alle anderen verbinden sich mit ihm. Kein eigener Server nötig.
 // Der Host ist die einzige Quelle der Wahrheit: Er vergibt Plätze und schickt die Liste an alle.
 
@@ -8,6 +9,7 @@ export const MAX_PLAYERS = 8;
 /** Bei jeder Änderung an js/minigames/ hochzählen: Nur Geräte mit demselben Stand können ein Minispiel gemeinsam rechnen. */
 export const SPIELSTAND = 1;
 export const COLORS = ['#ffcc33','#3fd0ff','#ff5fa2','#7cff6b','#b18cff','#ff8a3d','#4ef2c8','#ff4d5e'];
+import { FunkPeer, zufallsId } from './funk.js';
 import { SKINS, SKIN_IDS } from './skins.js';
 const cleanSkin = s => SKIN_IDS.has(s) ? s : SKINS[0].id;
 const randomSkin = () => SKINS[(Math.random()*SKINS.length)|0].id;
@@ -34,30 +36,42 @@ function peerOptions(){
 export class Party {
   constructor(events){
     this.ev = events;
-    this.peer = null; this.code = null; this.isHost = false;
+    this.peer = null; this.funk = null; this.code = null; this.isHost = false;
     this.conns = new Map();     // Host: peerId -> conn
     this.hostConn = null;       // Client: Verbindung zum Host
     this.members = [];
     this.myId = null; this.myName = 'Spieler'; this.mySkin = SKINS[0].id;
     this.online = false;
   }
-  get available(){ return typeof window.peerjs?.Peer === 'function'; }
+  get available(){ return typeof window.peerjs?.Peer === 'function' || FunkPeer.moeglich; }
 
   _newPeer(id){
     return new Promise((resolve, reject)=>{
+      if(typeof window.peerjs?.Peer !== 'function') return reject(new Error('kein PeerJS'));
       const p = id ? new window.peerjs.Peer(id, peerOptions()) : new window.peerjs.Peer(peerOptions());
       const t = setTimeout(()=>{ reject(new Error('timeout')); try{p.destroy();}catch(e){} }, 15000);
       p.on('open', ()=>{ clearTimeout(t); resolve(p); });
       p.on('error', e=>{ clearTimeout(t); reject(e); });
     });
   }
+  _neuerFunk(code, host){
+    return new Promise((resolve, reject)=>{
+      if(!FunkPeer.moeglich) return reject(new Error('kein Funk'));
+      const f = new FunkPeer(code, host);
+      const t = setTimeout(()=>{ f.destroy(); reject(new Error('timeout')); }, 15000);
+      f.on('open', ()=>{ clearTimeout(t); resolve(f); });
+      f.on('error', e=>{ clearTimeout(t); f.destroy(); reject(e); });
+    });
+  }
 
   async leave(){
+    this._lauf = (this._lauf|0)+1;      // was noch im Aufbau ist, gilt ab jetzt nicht mehr
     try{ this.hostConn?.close(); }catch(e){}
     this.conns.forEach(c=>{ try{c.close();}catch(e){} });
     this.conns.clear(); this.hostConn=null;
     try{ this.peer?.destroy(); }catch(e){}
-    this.peer=null; this.code=null; this.isHost=false; this.online=false;
+    try{ this.funk?.destroy(); }catch(e){}
+    this.peer=null; this.funk=null; this.code=null; this.isHost=false; this.online=false;
   }
 
   // ---------- Host ----------
@@ -67,21 +81,26 @@ export class Party {
     this.isHost = true;
     this.members = [];
     if(!this.available) return this._offline('Online-Modus nicht verfügbar – du spielst offline.');
-    for(let i=0;i<4;i++){
-      const code = randomCode();
-      try{
-        this.peer = await this._newPeer(PREFIX+code);
-        this.code = code; break;
-      }catch(e){
-        if(e?.type!=='unavailable-id'){ return this._offline('Keine Verbindung zum Party-Server – du spielst offline.'); }
-      }
-    }
-    if(!this.peer) return this._offline('Party konnte nicht erstellt werden.');
+    const lauf = this._lauf, code = randomCode(), gilt = ()=>this._lauf===lauf;
+    this.myId = 'host-'+zufallsId();
+    // Beide Wege zugleich öffnen. Der erste, der steht, macht die Party auf, der andere kommt später dazu.
+    const ueberPeer = this._newPeer(PREFIX+code).then(p=>{
+      if(!gilt()){ p.destroy(); return; }
+      this.peer = p; let warte = 1000;
+      p.on('connection', conn=>this._onClient(conn));
+      p.on('open', ()=>{ warte = 1000; });
+      p.on('disconnected', ()=>{ if(p.destroyed) return; setTimeout(()=>{ if(!p.destroyed && p.disconnected) try{ p.reconnect(); }catch(e){} }, warte); warte = Math.min(60000, warte*2); });
+    });
+    const ueberFunk = this._neuerFunk(code, true).then(f=>{
+      if(!gilt()){ f.destroy(); return; }
+      this.funk = f; f.on('connection', conn=>this._onClient(conn));
+    });
+    try{ await Promise.any([ueberPeer, ueberFunk]); }
+    catch(e){ return gilt() ? this._offline('Gerade keine Verbindung. Ich versuche es gleich noch einmal.') : null; }
+    if(!gilt()) return null;
+    this.code = code;
     this.online = true;
-    this.myId = this.peer.id;
     this.members = [{ id:this.myId, name:this.myName, skin:this.mySkin, slot:0, bot:false, host:true }];
-    this.peer.on('connection', conn=>this._onClient(conn));
-    this.peer.on('disconnected', ()=>{ try{ this.peer.reconnect(); }catch(e){} });
     this._broadcast();
     return this.code;
   }
@@ -185,16 +204,34 @@ export class Party {
     if(!this.available) throw new Error('Online-Modus ist hier nicht verfügbar.');
     await this.leave();
     this.myName = cleanName(name); this.mySkin = cleanSkin(skin);
-    try{ this.peer = await this._newPeer(); }
-    catch(e){ throw new Error('Keine Verbindung zum Party-Server.'); }
-    this.myId = this.peer.id;
-    const conn = this.peer.connect(PREFIX+code, { reliable:true });
-    await new Promise((resolve, reject)=>{
-      const t = setTimeout(()=>reject(new Error('Party nicht gefunden. Stimmt der Code?')), 15000);
-      this.peer.on('error', e=>{ console.warn('Party-Fehler:', e?.type, e?.message); if(e?.type==='peer-unavailable'){ clearTimeout(t); reject(new Error('Party nicht gefunden. Stimmt der Code?')); } });
-      conn.on('open', ()=>{ clearTimeout(t); resolve(); });
-      conn.on('error', e=>console.warn('Verbindungsfehler:', e?.type, e?.message));
-    }).catch(async e=>{ await this.leave(); throw e; });
+    const lauf = this._lauf, offen = [];
+    const weg = async (mach, verbinde)=>{
+      const p = await mach(); offen.push(p);
+      if(this._lauf!==lauf){ p.destroy(); throw new Error('abgebrochen'); }
+      return new Promise((resolve, reject)=>{
+        const conn = verbinde(p), nein = ()=>reject(new Error('nicht gefunden'));
+        setTimeout(nein, 15000);
+        p.on('error', e=>{ console.warn('Party-Fehler:', e?.type, e?.message); if(e?.type==='peer-unavailable') nein(); });
+        conn.on('open', ()=>resolve({ p, conn }));
+        conn.on('error', e=>console.warn('Verbindungsfehler:', e?.type, e?.message));
+      });
+    };
+    let da;
+    try{
+      da = await Promise.any([
+        weg(()=>this._newPeer(), p=>p.connect(PREFIX+code, { reliable:true })),
+        weg(()=>this._neuerFunk(code, false), f=>f.connect()),
+      ]);
+    }catch(e){
+      offen.forEach(p=>p.destroy());
+      throw new Error(offen.length ? 'Party nicht gefunden. Stimmt der Code?' : 'Keine Verbindung zum Party-Server.');
+    }
+    if(this._lauf!==lauf){ offen.forEach(p=>p.destroy()); throw new Error('Abgebrochen.'); }
+    // Der schnellere Weg gewinnt. Der andere wird geschlossen, auch wenn er erst noch aufgeht.
+    const { p, conn } = da;
+    const raeume = ()=>offen.forEach(q=>{ if(q!==p) q.destroy(); }); raeume(); setTimeout(raeume, 16000);
+    if(p instanceof FunkPeer){ this.funk = p; p.auflegen(); } else this.peer = p;
+    this.myId = p.id;
     this.hostConn = conn; this.code = code; this.isHost = false; this.online = true;
     conn.on('data', msg=>{
       if(!msg || typeof msg!=='object') return;

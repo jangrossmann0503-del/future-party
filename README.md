@@ -43,8 +43,8 @@ Die Seite muss über einen kleinen Webserver laufen (ES-Module gehen nicht per D
 - Wer die Seite öffnet, bekommt automatisch eine eigene Party mit 5-stelligem Code (unten links).
 - „Link kopieren“ und an Freunde schicken: Der Link enthält `?party=CODE`, damit landen sie direkt in deiner Party.
 - Alternativ: „Beitreten / Name“ → Code eintippen. Dort kann man auch seinen Namen ändern.
-- Technik: Peer-to-Peer über WebRTC mit PeerJS (`vendor/peerjs.min.js`). Der kostenlose PeerJS-Vermittlungsserver bringt die Browser nur zusammen, die Daten laufen direkt zwischen den Spielern. Der Host (wer die Party erstellt hat) verteilt die Plätze. Verlässt der Host die Seite, endet die Party.
-- Zum lokalen Testen mit eigenem Vermittlungsserver: `npx peer --port 9000` und die Seite mit `?peerhost=localhost:9000` öffnen.
+- Technik: Peer-to-Peer über WebRTC auf zwei Wegen zugleich: über PeerJS (`vendor/peerjs.min.js`) und über öffentliche MQTT-Server (`js/funk.js`, verschlüsselt mit dem Party-Code). Fällt ein Weg aus, geht der andere. Die Server bringen die Browser nur zusammen, die Daten laufen direkt zwischen den Spielern. Der Host (wer die Party erstellt hat) verteilt die Plätze. Verlässt der Host die Seite, endet die Party.
+- Zum lokalen Testen mit eigenem Vermittlungsserver: `npx peer --port 9000` und die Seite mit `?peerhost=localhost:9000` öffnen. Ein eigener MQTT-Server geht mit `?funk=ws://localhost:9001`.
 - In der Claude-Vorschau (Artifact) läuft nur der Offline-Modus mit Bots, weil dort keine Verbindungen nach außen erlaubt sind.
 
 ## Skins
