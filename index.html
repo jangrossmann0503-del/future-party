@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Future Party</title>
+<meta name="claude:search" content="A 3D lobby prototype for a futuristic online party game. After a title screen you stand in a half-round planetarium hall high up in a skyscraper, with up to eight players on glowing pads in front of a glass wall that looks out on a city with flying cars. The camera zooms out as players join, Fortnite-style, with start, settings and menu buttons.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;900&family=Rubik:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="vendor/peerjs.min.js"></script>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<!-- Ladebildschirm -->
+<div id="loader"><div class="spin"></div><p>Headquarter wird geladen …</p></div>
+
+<!-- Titelbildschirm -->
+<section id="title" class="hidden">
+  <div class="logo">
+    <span class="logo-top">Future</span>
+    <span class="logo-bottom">Party</span>
+    <span class="logo-tag">Headquarter · 2099</span>
+  </div>
+  <p class="press">Drücke eine beliebige Taste</p>
+</section>
+
+<!-- Lobby-Oberfläche -->
+<section id="hud" class="hidden">
+  <header class="top">
+    <div class="top-left">
+      <button class="round" id="btnMenu" aria-label="Menü">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <button class="round" id="btnSettings" aria-label="Einstellungen">
+        <svg viewBox="0 0 24 24" style="stroke-linejoin:round"><path d="M10.03 4.87L10.31 2.14L13.69 2.14L13.97 4.87L15.65 5.56L17.77 3.83L20.17 6.23L18.44 8.35L19.13 10.03L21.86 10.31L21.86 13.69L19.13 13.97L18.44 15.65L20.17 17.77L17.77 20.17L15.65 18.44L13.97 19.13L13.69 21.86L10.31 21.86L10.03 19.13L8.35 18.44L6.23 20.17L3.83 17.77L5.56 15.65L4.87 13.97L2.14 13.69L2.14 10.31L4.87 10.03L5.56 8.35L3.83 6.23L6.23 3.83L8.35 5.56Z"/><circle cx="12" cy="12" r="3.1"/></svg>
+      </button>
+      <div class="brand">Future Party</div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" id="tabLobby" aria-selected="true">Lobby</button>
+      <button role="tab" id="tabSkins" aria-selected="false">Skins</button>
+      <button id="btnMinispiele" aria-haspopup="dialog">Minispiele</button>
+    </nav>
+    <div class="party">
+      <div class="party-head"><span>Party</span><b id="count">1/8</b></div>
+      <ul id="partyList"></ul>
+    </div>
+  </header>
+
+  <div id="tags"></div>
+
+  <aside id="skinPanel" class="hidden" aria-label="Skins">
+    <div class="skin-head"><h2>Skins</h2><span id="skinCurrent"></span></div>
+    <div id="skinGrid" class="skin-grid"></div>
+    <p class="hint">Dein Skin wird sofort für alle in der Party sichtbar.</p>
+  </aside>
+
+  <footer class="bottom">
+    <div class="demo" id="partyBox">
+      <span>Party-Code</span>
+      <div class="code-row"><b id="partyCode">…</b><button id="btnCopy">Link kopieren</button></div>
+      <div class="demo-btns">
+        <button id="btnJoin">Beitreten / Name</button>
+        <button id="btnRemove" aria-label="Bot entfernen">− Bot</button>
+        <button id="btnAdd" aria-label="Bot hinzufügen">+ Bot</button>
+      </div>
+      <small id="netStatus"></small>
+    </div>
+    <div class="start-wrap">
+      <div class="mode"><b>Partymodus</b><span>Brettspiel · bis zu 8 Spieler</span></div>
+      <button id="btnStart" class="start">Spiel starten</button>
+    </div>
+  </footer>
+</section>
+
+<!-- Panels -->
+<div id="panelMenu" class="panel hidden" role="dialog" aria-label="Menü">
+  <div class="card">
+    <h2>Menü</h2>
+    <button data-close>Zurück zur Lobby</button>
+    <button id="btnToTitle">Zum Titelbildschirm</button>
+    <button id="btnHelp">Steuerung</button>
+    <p id="helpText" class="hint hidden">Maus bewegen: Kamera neigt sich leicht. Esc: Menü öffnen oder schließen. Leertaste/Enter: Spiel starten (nur der Host). Freunde joinen über den Party-Link oder den 5-stelligen Code.</p>
+  </div>
+</div>
+
+<div id="panelSettings" class="panel hidden" role="dialog" aria-label="Einstellungen">
+  <div class="card">
+    <h2>Einstellungen</h2>
+    <label class="row">Grafikqualität
+      <select id="setQuality">
+        <option value="low">Niedrig</option>
+        <option value="mid">Mittel</option>
+        <option value="high">Hoch</option>
+      </select>
+    </label>
+    <label class="row">Bodenspiegelung <input type="checkbox" id="setReflect"></label>
+    <label class="row">Leuchteffekte (Bloom) <input type="checkbox" id="setBloom"></label>
+    <label class="row">Kamera folgt der Maus <input type="checkbox" id="setParallax"></label>
+    <label class="row">FPS anzeigen <input type="checkbox" id="setFps"></label>
+    <label class="row">Musik <input type="checkbox" id="setMusic"></label>
+    <label class="row">Lautstärke <input type="range" id="setVolume" min="0" max="100" step="1"></label>
+    <button data-close>Fertig</button>
+  </div>
+</div>
+
+<div id="panelParty" class="panel hidden" role="dialog" aria-label="Party">
+  <form class="card" id="joinForm">
+    <h2>Party</h2>
+    <label class="field">Dein Name <input id="inName" maxlength="16" autocomplete="nickname"></label>
+    <label class="field">Party-Code eines Freundes <input id="inCode" maxlength="5" autocomplete="off" placeholder="z. B. K7QX2" style="text-transform:uppercase"></label>
+    <p id="joinError" class="hint err hidden"></p>
+    <button type="submit" class="primary">Beitreten</button>
+    <button type="button" id="btnNewParty">Eigene neue Party erstellen</button>
+    <button type="button" data-close>Abbrechen</button>
+  </form>
+</div>
+
+<!-- Spielregeln vor dem Start (nur Host) -->
+<div id="panelRules" class="panel hidden" role="dialog" aria-label="Spielregeln">
+  <form class="card wide" id="rulesForm">
+    <h2>Neues Spiel</h2>
+    <p class="hint">Lege die Regeln für diese Partie fest. Alle in der Party spielen damit.</p>
+    <div id="rulesList" class="rules"></div>
+    <div class="rules-btns">
+      <button type="button" data-close>Abbrechen</button>
+      <button type="submit" class="primary">Los geht's!</button>
+    </div>
+  </form>
+</div>
+
+<!-- Spielbrett-Oberfläche -->
+<section id="boardHud" class="hidden">
+  <header class="top">
+    <div class="top-left">
+      <button class="round" id="btnBoardMenu" aria-label="Menü">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <div class="round-pill"><b id="hudRound">Runde 1</b><em id="hudDoppelt" class="hidden" title="Plus- und Minusfelder zählen doppelt">×2</em><b id="hudGeld" class="geld" title="Deine Sparks">0</b><ul id="hudRules"></ul></div>
+    </div>
+    <div class="party"><div class="party-head"><span>Spieler</span></div><ul id="hudPlayers" class="plist"></ul></div>
+  </header>
+  <div id="boardTags"></div>
+  <nav id="boardViews" aria-label="Ansicht wählen"></nav>
+  <details id="boardFelder"><summary>Felder</summary><ul id="boardLegend"></ul></details>
+  <button id="hudCore" type="button"><img alt=""><span><b></b><small></small></span><i></i></button>
+  <div id="ansage" role="status"></div>
+  <div id="wartet"><i></i><b id="wartetName"></b><button id="btnSchneller" type="button" aria-pressed="false">Schneller</button></div>
+  <div id="ende" class="hidden" role="dialog" aria-label="Endstand"><p>Endstand</p><h2 id="endeTitel"></h2><ol id="endeListe"></ol><button id="btnEndeLobby" type="button">Zurück zur Lobby</button></div>
+  <div id="wegwahl" class="hidden"><p></p><div></div></div>
+  <div id="ereignis" class="hidden" role="status"></div>
+  <div id="wurf" aria-live="polite"><b></b><span></span></div>
+  <div id="introTitel" class="hidden" aria-hidden="true"><b>FUTURE</b><b>PARTY</b></div>
+  <div id="caption" class="hidden"><b></b><span></span></div>
+  <div id="boardMsg" class="hidden">
+    <p class="kicker" id="boardMsgKicker">Alle stehen bereit</p>
+    <h3><img id="boardMsgBild" class="hidden" alt=""><span id="boardMsgText">Du startest im</span> <span id="boardMsgArea"></span></h3>
+    <p class="hint">Drück den Knopf oder die Leertaste, dann fliegt der Würfel.</p>
+    <div class="wurf-reihe">
+      <button id="btnWuerfeln">Würfeln</button>
+      <div id="wuerfelJetzt" title="Der Würfel gehört zu der Welt, in der du stehst"><i></i><span></span></div>
+    </div>
+    <div class="msg-btns">
+      <button id="btnView">Ganzes Brett</button>
+      <button id="btnReplay">Intro nochmal</button>
+      <button id="btnBrettMinispiele">Minispiele</button>
+    </div>
+  </div>
+  <button id="btnSkip" class="skip">Überspringen ›</button>
+</section>
+
+<div id="panelBoardMenu" class="panel hidden" role="dialog" aria-label="Spielmenü">
+  <div class="card">
+    <h2>Spielmenü</h2>
+    <button data-close>Weiterspielen</button>
+    <button id="btnBackLobby">Zurück zur Lobby</button>
+    <p id="backHint" class="hint"></p>
+  </div>
+</div>
+
+<!-- Minispiele -->
+<div id="panelMinispiele" class="panel hidden" role="dialog" aria-label="Minispiele">
+  <div class="card breit">
+    <h2>Minispiele</h2>
+    <p id="minispielHinweis" class="hint"></p>
+    <div id="minispielGrid" class="mini-grid"></div>
+    <button data-close>Schließen</button>
+  </div>
+</div>
+<button id="btnMinispielMenue" class="round hidden" aria-label="Pause">
+  <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>
+</button>
+<div id="panelMinispielMenue" class="panel hidden" role="dialog" aria-label="Pause">
+  <div class="card">
+    <h2>Pause</h2>
+    <button data-close>Weiterspielen</button>
+    <button id="btnMinispielEnde">Minispiel beenden</button>
+  </div>
+</div>
+
+<div id="fade"><p id="fadeText">Spielbrett wird aufgebaut …</p></div>
+<div id="countdown" class="hidden"><span></span></div>
+<div id="toast" class="hidden"></div>
+<div id="fps" class="hidden"></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
