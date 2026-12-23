@@ -21,6 +21,7 @@
 // Ablauf einer Runde: Vorbereitung (blaues Licht) → Trommelwirbel → Musik (bunt, ab Runde 2 mit Effekt je Lied)
 // → Musik aus (grünes Signal) → Auswertung. Bei 2 Spielern: Finale mit goldenem Thron.
 import * as THREE from 'three';
+import { istMensch, netzAn, eingabe, befehl, kosmetik } from './netz.js';
 import { buildCity } from '../city.js';
 import { createCharacter } from '../characters.js';
 import { showIntro, showPodium, isPodiumActive, pickAwards, getFx, announce } from './common.js';
@@ -176,10 +177,10 @@ class PartyMusic {
 
   /** Ruhige Warte-Musik (Intro und zwischen den Runden). */
   chill(){
+    if(this.running && this.mode==='chill'){ this.resume(); return; }
+    this.on = false; this.mode = 'chill'; this.rate = this.rateTo = 1; this.tempo = this.tempoTo = 1; this.fakeEnd = 0;
     if(!this._init()) return;
     this.resume();
-    if(this.running && this.mode==='chill') return;
-    this.on = false; this.mode = 'chill'; this.rate = this.rateTo = 1; this.tempo = this.tempoTo = 1;
     this._ramp(this.bus.gain, 0.6, 0.8, true);
     this._ramp(this.filt.frequency, 2800, 0.3, true);
     this.step = 0; this.next = this.ctx.currentTime + 0.05;
@@ -210,10 +211,10 @@ class PartyMusic {
   /** Die eigentliche Spielmusik setzt ein (mit Becken-Schlag). `song` kommt vom Spiel (jede Runde ein anderes). */
   start(song){
     this.song = song || SONGS[0];
-    if(!this._init()) { this.on = true; return; }
+    this.on = true; this.mode = 'party'; this.rate = this.rateTo = 1; this.tempo = this.tempoTo = 1; this.fakeEnd = 0;
+    if(!this._init()) return;
     this.resume();
     const c = this.ctx, t = c.currentTime;
-    this.on = true; this.mode = 'party'; this.rate = this.rateTo = 1; this.tempo = this.tempoTo = 1;
     this.echo.delayTime.setValueAtTime(60/this.song.bpm*0.75, t);
     this.bus.gain.cancelScheduledValues(t); this.bus.gain.setValueAtTime(0.0001, t); this.bus.gain.exponentialRampToValueAtTime(0.9, t+0.05);
     this.filt.frequency.cancelScheduledValues(t); this.filt.frequency.setValueAtTime(18000, t);
@@ -988,6 +989,7 @@ export class MusicalSeats {
   constructor({ getVolume }={}){
     this.arena = buildArena();
     this.scene = this.arena.scene;
+    kosmetik(this.arena, 'update', 'feed'); kosmetik(this, '_updateVisuals', '_updateCamera', '_status', '_banner', '_flash', '_beam', '_sparkle', '_confetti', '_mood');
     this.music = new PartyMusic(getVolume);
     this.sfx = new Sfx(getVolume);
     this.players = []; this.seats = []; this.fx = [];
@@ -1077,7 +1079,7 @@ export class MusicalSeats {
       const chip = document.createElement('div'); chip.className = 'mg-chip'; chip.style.setProperty('--c', m.color);
       const dot = document.createElement('i'); const nm = document.createElement('span'); nm.textContent = m.name; chip.append(dot, nm); this.hud.chips.append(chip);
       const p = {
-        m, c, body, ring, tag, chip, bot:m.human==null,
+        m, c, body, ring, tag, chip, bot:!istMensch(m),
         alive:true, state:'walk', a,
         pos, vel:V(0,0,0), y:0, face:0, seat:null, target:null, stunT:0, sitT:0, from:V(0,0,0),
         early:false, outT:0, moving:false, sitBlend:0,
@@ -1251,7 +1253,7 @@ export class MusicalSeats {
     const fx = this.phase==='music' ? this.rfx : null;
     let mul = 1, convK = 6;
     if(fx==='techno') mul = 1.45;
-    else if(fx==='hiphop'){ mul = 0.85 + 0.95*Math.exp(-(B.pos%1)*5); convK = 16; }   // Schub auf jedem Schlag
+    else if(fx==='hiphop'){ mul = 0.85 + 0.95*Math.exp(-((netzAn() ? this.phaseT*this.music.song.bpm/60 : B.pos)%1)*5); convK = 16; }   // Schub auf jedem Schlag
     else if(fx==='klassik') mul = this.music.tempo;
     B.spin += ((fx==='disco' ? 2.8 : 1) - B.spin)*Math.min(1, dt*3);
     const lightsFx = getFx().lights;
@@ -1443,7 +1445,7 @@ export class MusicalSeats {
       if(p.seat) p.seat.owner = null;
       p.seat = null; p.target = null;
       p.a = Math.atan2(p.pos.z, p.pos.x);
-      p.state = 'return';
+      p.state = 'return'; p.rueckT = 0;
     }
     const need = this._alive().length - 1;
     if(need===1 && !this.final){
@@ -1477,12 +1479,12 @@ export class MusicalSeats {
     if(m && this._djBot && this.phaseT>=this._djBot.t){ const p = this._djBot.p; this._djBot = null; if(!p.alive) this._stoere(p); }
     const ich = raus.find(p=>p.m.human===0) || raus.find(p=>p.m.human===1);
     if(neu('J1') && ich && this.phase!=='end' && ich.outT>1.4){
-      if(istTouch() && !this._djKnopf){ this._djKnopf = true; this.leiste.knoepfe([['📻 Fehlalarm', ()=>this._stoere(ich)]]); }
+      if(istTouch() && !this._djKnopf){ this._djKnopf = true; this.leiste.knoepfe([['📻 Fehlalarm', ()=>this.presses.push(0)]]); }
       this.leiste.zeige('📻 Stör-DJ', ich.dj ? 'Benutzt. Nächste Runde wieder!' : m ? (istTouch() ? 'Jetzt die anderen reinlegen!' : `${ich.m.human===1 ? 'Enter' : 'Leertaste'}: Fehlalarm auslösen (1× pro Runde)`) : 'Warte auf die Musik …');
     } else this.leiste?.weg();
     // Rempeln
     for(const p of this.players){ p.rempelCd -= dt; p.schutz -= dt; p.knock.multiplyScalar(Math.exp(-dt*6)); }
-    const list = this.rempler; this.rempler = [];
+    const list = netzAn() ? [] : this.rempler.splice(0);
     if(!neu('J3') || !(m || this.phase==='stop')) return;
     for(const h of list){ const p = this.players.find(o=>o.m.human===h); if(p) this._rempeln(p); }
     for(const p of this._alive()) if(p.bot && p.state==='walk' && p.rempelCd<0){
@@ -1513,7 +1515,15 @@ export class MusicalSeats {
     if(this.phase==='music') this.emotes?.bot(p, 0, 0.35, 0.2);
   }
 
+  netzLies(){
+    const p = this.players.find(q=>q.m.human===0); if(!p) return null;
+    if(this.presses.splice(0).length) befehl('sitz');
+    if(this.rempler.splice(0).length) befehl('rempel');
+    return { ...this._tasten(p), f:this._ego===p ? this.camYaw : null };
+  }
+  netzBefehl(p, name){ if(name==='sitz') this._trySit(p); else if(name==='rempel' && neu('J3') && ['music','stop'].includes(this.phase)) this._rempeln(p); }
   _handlePresses(){
+    if(netzAn()) return;
     if(!this.presses.length) return;
     const list = this.presses; this.presses = [];
     for(const h of list){
@@ -1530,7 +1540,7 @@ export class MusicalSeats {
       if(!fr){ this._zap(p, null); return; }                    // Schwer/Profi: sofort raus
       // Einfach/Normal: kurz eingefroren (das Laufband schiebt einen trotzdem weiter)
       p.st.early++; p.stunT = fr; this.sfx.zap(); this._sparkle(p.pos, '#6fe8ff', 14, 0.7);
-      if(!p.bot) this._flash('#6fe8ff');
+      if(p.m.human!=null) this._flash('#6fe8ff');
       this._banner('⚡ Zu früh!', `${p.m.name} ist ${this._penaltyText()} eingefroren`, 1200);
       return;
     }
@@ -1539,7 +1549,7 @@ export class MusicalSeats {
     let best = null, bd = SIT_RANGE;
     for(const s of this._liveSeats()){ if(s.owner) continue; const d = p.pos.distanceTo(s.pos); if(d<bd){ bd = d; best = s; } }
     if(!best){
-      if(!p.bot){ this._banner('Zu weit weg!', 'Lauf direkt an einen freien Platz', 900); this._sparkle(p.pos, '#ffffff', 3, 0.4); this.sfx.bump(); }
+      if(p.m.human!=null){ this._banner('Zu weit weg!', 'Lauf direkt an einen freien Platz', 900); this._sparkle(p.pos, '#ffffff', 3, 0.4); this.sfx.bump(); }
       return;
     }
     best.owner = p; p.seat = best; p.state = 'sitdown'; p.sitT = 0; p.from.copy(p.pos); p.ai.seek = null;
@@ -1563,7 +1573,8 @@ export class MusicalSeats {
     }
     return best;
   }
-  _humanInput(p){
+  _humanInput(p){ return eingabe(p) || this._tasten(p); }
+  _tasten(p){
     const k = this.keys, set = p.m.human;
     let x=0, z=0;
     const two = this.players.some(o=>o.m.human===1);
@@ -1704,12 +1715,13 @@ export class MusicalSeats {
         p.moving = sp > 0.5; p.runSpeed = 0.5 + sp/WALK*0.7;
         if(Math.hypot(p.vel.x,p.vel.z) > 0.4) p.face = Math.atan2(p.vel.x, p.vel.z);
         else if(this.conv>0.3) p.face = Math.atan2(tx, tz);
-        if(this._ego===p) p.face = this.camYaw;   // Ego: Rempeln geht dahin, wo man hinschaut
+        if(eingabe(p)?.f!=null) p.face = eingabe(p).f; else if(!netzAn() && this._ego===p) p.face = this.camYaw;   // Ego: Rempeln geht dahin, wo man hinschaut
       } else if(p.state==='return'){
         // vom Pod aufstehen und raus aufs Laufband
         const to = this._w.set(Math.cos(p.a)*(rIn+0.8), 0, Math.sin(p.a)*(rIn+0.8));
         const d = this._v.subVectors(to, p.pos); const l = d.length();
-        if(l<0.2){ p.state = 'walk'; p.vel.set(0,0,0); p.moving = false; }
+        if(l<0.2 || (p.rueckT += dt)>1.5){ p.state = 'walk';      // wollen zwei an dieselbe Stelle, drängen sie sich gegenseitig weg und kämen sonst nie an
+          p.vel.set(0,0,0); p.moving = false; }
         else { d.multiplyScalar(Math.min(l, 6*dt)/l); p.pos.add(d); p.face = Math.atan2(d.x, d.z); p.moving = true; p.runSpeed = 1.1; }
       } else if(p.state==='dash'){
         const s = p.target;

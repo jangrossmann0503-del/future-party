@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { createCharacter } from '../characters.js';
 import { gemeinsameLautstaerke, serieEintragen, zeitlupeAus } from './neu.js';
+import { netzLauf, befehl, nurAnzeige } from './netz.js';
 
 // ---------- Sparks (die Währung) ----------
 /** Kleines Bild des Spark, gleiche Zeichnung wie bilder/spark.svg; hier fest drin, damit die Einzelseiten es auch haben */
@@ -79,7 +80,8 @@ export function announce(text){
   }catch(e){ return false; }
 }
 /** Zufällige Zeile aus einer Liste ansagen (nur Zeilen mit Aufnahme). {name} wird ersetzt. */
-export function announceOne(lines, vars={}){
+export function announceOne(lines, vars={}){ return nurAnzeige(()=>ansagen(lines, vars)); }
+function ansagen(lines, vars){
   const have = lines.filter(l=>voiceLines.has(l));
   const l = have[(Math.random()*have.length)|0]; if(!l) return false;
   return announce(l.replace(/\{(\w+)\}/g, (_,k)=>vars[k] ?? ''));
@@ -199,7 +201,8 @@ const el = (tag, cls, text)=>{ const e = document.createElement(tag); if(cls) e.
  */
 let letztesIntro = {};   // Titel, Akzentfarbe und Menschen des laufenden Spiels, für die Siegerehrung
 export function showIntro(info){
-  letztesIntro = { title:info.title, accent:info.accent, humans:info.humans };
+  const netz = netzLauf(), alle = netz && netz.personen.map(m=>({ id:m.id, name:m.name, color:m.color, ich:m.id===netz.ich }));
+  letztesIntro = { title:info.title, accent:info.accent, humans:netz ? alle.filter(h=>h.ich) : info.humans };
   const accent = info.accent || '#ff8a3d';
   const r = root(); r.style.setProperty('--a', accent);
   const wrap = el('div', 'mgc-intro'); r.append(wrap);
@@ -222,20 +225,21 @@ export function showIntro(info){
     ctrl.forEach(([key, text])=>{ const s = el('span'); s.append(el('kbd', null, key), document.createTextNode(text)); k.append(s); });
     box.append(k);
   }
-  const humans = info.humans || [];
+  const humans = alle || info.humans || [];
   const ready = new Set();
   const btns = el('div', 'mgc-ready'); box.append(btns);
   const keyFor = h => h.set===1 ? 'Enter' : (touch ? 'Tippen' : 'Leertaste');
   const bmap = humans.map(h=>{
     const b = el('button'); b.type = 'button'; b.style.setProperty('--c', h.color||'#ffd23f');
-    const upd = ()=>{ b.textContent = ready.has(h) ? `${h.name} ist bereit` : `${h.name}: Bereit?`; const s = el('small', null, ready.has(h) ? 'Warte auf die anderen …' : `${keyFor(h)} oder klicken`); b.append(s); b.classList.toggle('on', ready.has(h)); };
-    b.addEventListener('click', ()=>{ mark(h); }); upd(); btns.append(b); return { h, b, upd };
+    const upd = ()=>{ b.textContent = ready.has(h) ? `${h.name} ist bereit` : `${h.name}: Bereit?`; const s = el('small', null, ready.has(h) ? 'Warte auf die anderen …' : netz && !h.ich ? 'noch nicht bereit' : `${keyFor(h)} oder klicken`); b.append(s); b.classList.toggle('on', ready.has(h)); };
+    if(netz && !h.ich) b.disabled = true; b.addEventListener('click', ()=>druecke(h)); upd(); btns.append(b); return { h, b, upd };
   });
+  const druecke = h=>{ if(!netz) mark(h); else if(h.ich && !ready.has(h)) befehl('bereit'); };
   let mark = ()=>{};   // wird unten gesetzt, sobald der Titelbildschirm läuft
-  const bots = info.botCount ?? 0;
+  const bots = netz ? netz.spieler.length-humans.length : info.botCount ?? 0;
   if(bots) box.append(el('div', 'mgc-bots', `${bots} Bot${bots>1?'s':''} sind bereit`));
 
-  return new Promise(resolve=>{
+  const ablauf = resolve=>{
     let started = false, timer = null;
     const cleanup = ()=>{ removeEventListener('keydown', onKey, true); clearTimeout(timer); };
     const go = ()=>{
@@ -259,14 +263,25 @@ export function showIntro(info){
     };
     function onKey(e){
       if(e.repeat) return;
-      if(e.code==='Space'){ const h = humans.find(x=>x.set!==1); if(h){ e.preventDefault(); e.stopPropagation(); mark(h); } }
-      if(e.code==='Enter' || e.code==='NumpadEnter'){ const h = humans.find(x=>x.set===1) || (humans.length===1 ? humans[0] : null); if(h){ e.preventDefault(); e.stopPropagation(); mark(h); } }
+      if(e.code==='Space'){ const h = humans.find(x=>netz ? x.ich : x.set!==1); if(h){ e.preventDefault(); e.stopPropagation(); druecke(h); } }
+      if(e.code==='Enter' || e.code==='NumpadEnter'){ const h = netz ? humans.find(x=>x.ich) : humans.find(x=>x.set===1) || (humans.length===1 ? humans[0] : null); if(h){ e.preventDefault(); e.stopPropagation(); druecke(h); } }
     }
     addEventListener('keydown', onKey, true);
     info.signal?.addEventListener('abort', ()=>{ cleanup(); r.remove(); });
     if(!humans.length) timer = setTimeout(go, 2500);
-    else setTimeout(()=>bmap[0]?.b.focus({ preventScroll:true }), 50);
-  });
+    else setTimeout(()=>(netz ? bmap.find(x=>x.h.ich) : bmap[0])?.b.focus({ preventScroll:true }), 50);
+    if(netz){
+      const wer = id=>humans.find(h=>h.id===id);
+      netz.intro = {
+        bereit(id){ const h = wer(id); if(!h) return; mark(h); if(id===netz.wirt && !started && ready.size<humans.length) setTimeout(go, 15000); },      // ist der Host bereit, geht es spätestens 15 Sekunden später los
+        weg(id){ const h = wer(id); if(!h) return; const i = bmap.findIndex(x=>x.h===h); bmap[i].b.remove(); bmap.splice(i,1); humans.splice(humans.indexOf(h),1); if(!started && humans.length && ready.size>=humans.length) timer = setTimeout(go, 450); },
+      };
+    }
+  };
+  if(!netz) return new Promise(ablauf);
+  // Online muss es im selben Rechenschritt weitergehen. Ein Promise würde erst danach antworten
+  let da = false; const danach = [], kette = { then(f){ da ? f() : danach.push(f); return kette; }, catch(){ return kette; } };
+  ablauf(()=>{ da = true; danach.forEach(f=>f()); }); return kette;
 }
 
 // ---------- Siegerehrung ----------
@@ -340,7 +355,8 @@ export const helfer = { uebersetze:null };
  * Gibt { done:Promise<'again'|'exit'>, update(dt), close() } zurück. update(dt) jeden Frame aufrufen (bewegt Kamera, Figuren, Konfetti).
  * Ohne Aufruf von update läuft eine eigene Schleife (requestAnimationFrame), die die Kamera nach dem Spiel-Update setzt.
  */
-export function showPodium(opts){
+export function showPodium(opts){ return nurAnzeige(()=>podium(opts)); }
+function podium(opts){
   const { scene, camera } = opts;
   zeitlupeAus();
   const titel = opts.title || letztesIntro.title || 'Ergebnis';

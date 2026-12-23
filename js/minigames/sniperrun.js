@@ -20,6 +20,7 @@ import * as THREE from 'three';
 import { buildNacht, lichterketten, laufpfeile, zielscheibe, kran, WASSER_Y } from './sniper-nacht.js';
 import { createCharacter } from '../characters.js';
 import { showIntro, showPodium, isPodiumActive, pickAwards, getFx, announce } from './common.js';
+import { istMensch, eingabe, befehl, netzAn, nurAnzeige, kosmetik, sobald } from './netz.js';
 import { leise, spielZeit, zeitlupe, zeitlupeAus, nxRoot, geisterLeiste, geisterLook, geistTasten, geistFlugText, geistAktionText, createEmotes, istTouch } from './neu.js';
 import { createZoom, hinterKopf } from './kamera.js';
 import { ActionMusik } from './actionmusik.js';
@@ -307,7 +308,8 @@ export class SniperRun {
     this._v = V(0,0,0); this._w = V(0,0,0); this._u = V(0,0,0); this.ray = new THREE.Raycaster();
     this.camPos = V(0,30,60); this.camLook = V(0,0,20); this.camYaw = Math.PI; this.camPitch = 0.4;
     this.aim = { yaw:0, pitch:-0.4, zoom:false, stufe:1 };
-    this.active = false; this.K = null; ladeModelle().catch(e=>console.warn('Sniper-Modelle:', e));
+    this.active = false; this.K = null; this.geladen = ladeModelle(); this.geladen.catch(e=>console.warn('Sniper-Modelle:', e));
+    kosmetik(this.w, 'update'); kosmetik(this, '_kamera', '_hudUpdate', '_figuren', '_schuetzeBild', '_geistAnzeige', '_banner', '_funken', '_staub', '_truemmer', '_explosion', '_warnkreis', '_saeule', '_konfetti', '_muendung', '_magHud', '_rolleHud', '_egoBauen', '_trefferZeichen', '_setZoom');
     this.zoom = createZoom({ key:'sniperrun', start:6.2, max:20, aktiv:()=>this.active && this._third() });
     this._onKey = e=>this._taste(e); this._onMouse = e=>this._maus(e);
   }
@@ -330,25 +332,26 @@ export class SniperRun {
   start(o){
     this.stop(); this.active = true; this.phase = 'laden'; this.t = this.phaseT = 0; const lauf = this._lauf = {};
     // Modelle sind im Code enthalten und meist sofort da; sonst einen Augenblick warten
-    ladeModelle().then(()=>{ if(this._lauf===lauf && this.active) this._start(o); }).catch(e=>{ console.error('Sniper Run:', e); if(this._lauf===lauf){ this.stop(); o.onExit?.(); } });
+    sobald(this.geladen, ()=>{ if(this._lauf===lauf && this.active) this._start(o); })?.catch(e=>{ console.error('Sniper Run:', e); if(this._lauf===lauf){ this.stop(); o.onExit?.(); } });
   }
   _start({ players, difficulty='normal', guard='random', seed, onFinish, onAgain, onExit }){
     this.onFinish = onFinish; this.onAgain = onAgain; this.onExit = onExit; this.L = STUFE[difficulty] || STUFE.normal;
     this.phase = 'intro'; this.phaseT = 0; this.elapsed = 0; this._fertig = false; this.guardWins = false; this.seed = seed ?? ((Math.random()*1e9)|0);
     document.activeElement?.blur?.();
-    const order = players.slice(0,8), humans = order.filter(m=>m.human!=null), bots = order.map((m,i)=>i).filter(i=>order[i].human==null), irgend = l=>l[(Math.random()*l.length)|0];
+    const order = players.slice(0,8), humans = order.filter(istMensch), bots = order.map((m,i)=>i).filter(i=>!istMensch(order[i])), irgend = l=>l[(Math.random()*l.length)|0];
     // Schütze bestimmen. Mit zwei Menschen am Gerät laufen beide, der Schütze ist ein Bot.
-    let gi = humans.length>=2 || guard==='bot' ? (bots.length ? irgend(bots) : 0) : guard==='me' ? order.findIndex(m=>m.human===0) : (Math.random()*order.length)|0; if(gi<0) gi = 0;
+    // Online hat jeder sein eigenes Bild, da darf es jeden treffen.
+    let gi = netzAn() ? (Math.random()*order.length)|0 : humans.length>=2 || guard==='bot' ? (bots.length ? irgend(bots) : 0) : guard==='me' ? order.findIndex(m=>m.human===0) : (Math.random()*order.length)|0; if(gi<0) gi = 0;
     const n = order.length-1; this.len = strecke(n); this.repetier = REPETIER-Math.max(0,n-3)*0.045;      // viele Läufer: er schießt etwas schneller
     this.zeitRest = this.zeitGesamt = zeit(this.len);
-    this.K = buildCourse(this.len, this.seed); this.w.world.add(this.K.group); this._gitter();
+    this.K = buildCourse(this.len, this.seed); kosmetik(this.K, 'bild', 'podest'); this.w.world.add(this.K.group); this._gitter();
     this._hudBauen(); this.nx = nxRoot(); this.leiste = geisterLeiste(this.nx); zeitlupeAus();
     const plaetze = [...Array(n).keys()].map(i=>-HALF_W+2.5+(i+0.5)/n*(HALF_W*2-5)); for(let i=n-1;i>0;i--){ const j=(Math.random()*(i+1))|0; [plaetze[i],plaetze[j]]=[plaetze[j],plaetze[i]]; }
     this.players = order.map((m,i)=>{
       const istS = i===gi, c = createCharacter(m.color), body = new THREE.Group(); body.rotation.order = 'YXZ'; body.scale.setScalar(CHAR); body.add(c.root); c.setSkin(m.skin); this.scene.add(body);
       const tag = document.createElement('div'); tag.className = 'sr-tag'+(m.human!=null ? ' du' : ''); tag.style.setProperty('--c', m.color); tag.textContent = m.name; tag.style.opacity = 0; this.hud.tags.append(tag);
       const chip = document.createElement('div'), pkt = document.createElement('i'), nm = document.createElement('span'); chip.className = 'sr-chip'+(istS ? ' schuetze' : ''); chip.style.setProperty('--c', m.color); nm.textContent = m.name; chip.append(pkt, nm); if(istS){ const b = document.createElement('b'); b.textContent = 'Schütze'; chip.append(b); } this.hud.chips.append(chip);
-      const p = { m, c, body, tag, chip, bot:m.human==null, role:istS ? 'guard' : 'runner', alive:true, done:false, pos:V(0,0,0), vel:V(0,0,0), face:Math.PI, speed:0, hidden:false, duck:0, geduckt:false, kriecht:false, flach:0, schub:0, rolle:0, rolleCd:0, rolleX:0, rolleZ:0, outT:0, sicht:0, versteckt:0,
+      const p = { m, c, body, tag, chip, bot:!istMensch(m), role:istS ? 'guard' : 'runner', alive:true, done:false, pos:V(0,0,0), vel:V(0,0,0), face:Math.PI, speed:0, hidden:false, duck:0, geduckt:false, kriecht:false, flach:0, schub:0, rolle:0, rolleCd:0, rolleX:0, rolleZ:0, outT:0, sicht:0, versteckt:0,
         st:{ rollen:0, knapp:0, deckung:0, hits:0, schuss:0, holo:0 }, ai:{ weg:null, i:0, warte:rnd(0.1,0.7), denk:0, steck:0 } };
       if(istS){ body.position.copy(BALKON); p.gewehr = modell('gewehr', { licht:m.color }); p.gewehr.position.set(0.24,1.12,0.30); body.add(p.gewehr); p.yaw = 0; p.pitch = -0.4; }
       else { p.pos.set(plaetze.pop(), 0, this.len+rnd(1.6,3.6)); body.position.copy(p.pos); body.rotation.y = Math.PI;
@@ -396,7 +399,7 @@ export class SniperRun {
     if(this.phase==='ende') return;
     if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter','Slash'].includes(k) && this.phase==='spiel') e.preventDefault();
     this.keys.add(k); if(e.repeat || this.phase!=='spiel') return;
-    if(this._ichSchuetze()){ if(k.startsWith('Shift')){ this.aim.haelt = true; this._setZoom(true); } if(k==='Space') this._ichSchiesse(); if(k==='KeyR') this._nachladen(true); return; }
+    if(this._ichSchuetze()){ if(k.startsWith('Shift')){ this.aim.haelt = true; this._setZoom(true); } if(k==='Space') this._ichSchiesse(); if(k==='KeyR') this._ladeTaste(true); return; }
     if(k==='Space') this._aktion(0); if(k==='Enter' || k==='NumpadEnter') this._aktion(this.players.some(q=>q.m.human===1) ? 1 : 0);
     if(k==='KeyF') this._geistAktion(0); if(k==='Slash' || k==='Numpad0') this._geistAktion(1);
   }
@@ -416,7 +419,7 @@ export class SniperRun {
       // Maus nicht eingefangen (Rundenbeginn, Esc, Pause): Der erste Klick fängt sie nur ein und gibt keinen Schuss ab. Lässt der Browser das nicht zu, schießt der nächste Klick normal
       if(!document.pointerLockElement){ this._mausFangen(); if(e.button===0 && !this._ohneFang){ this._ohneFang = true; return; } }
       if(e.button===2){ a.haelt = true; this._setZoom(true); } if(e.button===0) this._ichSchiesse(); return; }
-    if(e.button!==0) return; const me = this._ich(); if(me?.geist && this._laeuft()) this._holo(me);
+    if(e.button!==0) return; const me = this._ich(); if(me?.geist && this._laeuft()) this._holoTaste(me);
     if(this._third()) this._mausFangen();
   }
   /** Maus einfangen, damit man sich ohne Rand frei umsehen kann. Klappt nur nach Klick oder Taste, sonst geht es ohne weiter. */
@@ -424,14 +427,28 @@ export class SniperRun {
     if(istTouch() || document.pointerLockElement) return;
     try{ const r = document.body.requestPointerLock?.({ unadjustedMovement:true }); r?.catch?.(()=>{ try{ document.body.requestPointerLock()?.catch?.(()=>{}); }catch(x){} }); }catch(x){}
   }
-  _aktion(set){ const p = this.players.find(q=>q.m.human===set && q.role==='runner'); if(!p || p.done || !this._laeuft()) return; if(p.alive) this._rollen(p, p.vel.x, p.vel.z); }
-  _geistAktion(set){ const p = this.players.find(q=>q.m.human===set); if(p?.geist && this._laeuft()) this._holo(p); }
-  _willKriechen(p){
+  _aktion(set){ const p = this.players.find(q=>q.m.human===set && q.role==='runner'); if(!p || p.done || !this._laeuft()) return; if(p.alive && !befehl('rolle')) this._rollen(p, p.vel.x, p.vel.z); }
+  _geistAktion(set){ const p = this.players.find(q=>q.m.human===set); if(p?.geist && this._laeuft()) this._holoTaste(p); }
+  _holoTaste(p){ if(!befehl('holo')) this._holo(p); }
+  _ladeTaste(taste){ if(!befehl('laden', taste)) this._nachladen(taste); }
+  /** Online: einmalige Aktionen aller Geräte */
+  netzBefehl(p, name, wert){
+    if(!this._laeuft()) return;
+    if(p===this.guard){ if(name==='laden') this._nachladen(!!wert); else if(name==='schuss' && this._kannSchiessen() && wert?.length===3 && wert.every(Number.isFinite)){ const d = V(...wert); if(d.lengthSq()>0.5) this._feuer(d.normalize()); } return; }
+    if(name==='rolle' && p.alive && !p.done) this._rollen(p, p.vel.x, p.vel.z); else if(name==='holo' && p.geist) this._holo(p);
+  }
+  netzLies(){
+    if(!this.guard) return null; const p = this._ich(); if(p) { const i = this._tasten(p); return { x:i.x, z:i.z, k:p.alive && this._kriechTaste(p), h:p.geist && geistTasten(this.keys, 0).hoch }; }
+    if(!this._ichSchuetze() || !this._cam || !this._laeuft()) return null; const d = this._zielStrahl(V(0,0,0)), k = Math.min(200, AUGE.y/Math.max(0.02,-d.y)); return { ziel:[Math.round((AUGE.x+d.x*k)*50)/50, Math.round((AUGE.z+d.z*k)*50)/50] };
+  }
+  _willKriechen(p){ const N = eingabe(p); return N ? !!N.k : this._kriechTaste(p); }
+  _kriechTaste(p){
     const k = this.keys, zwei = this.players.filter(o=>o.m.human!=null && o.role==='runner').length>1;
     if(p.m.human===1) return k.has('ShiftRight');
     return k.has('ShiftLeft') || k.has('KeyC') || this.touch.kriech || (!zwei && k.has('ShiftRight'));
   }
-  _eingabe(p){
+  _eingabe(p){ const N = eingabe(p); return N ? { x:N.x||0, z:N.z||0 } : this._tasten(p); }
+  _tasten(p){
     const k = this.keys, zwei = this.players.filter(o=>o.m.human!=null && o.role==='runner').length>1; let x = 0, z = 0;
     if(p.m.human===0){ if(k.has('KeyA')) x--; if(k.has('KeyD')) x++; if(k.has('KeyW')) z--; if(k.has('KeyS')) z++; if(this.touch.an){ x = this.touch.x; z = this.touch.z; } }
     if(p.m.human===1 || !zwei){ if(k.has('ArrowLeft')) x--; if(k.has('ArrowRight')) x++; if(k.has('ArrowUp')) z--; if(k.has('ArrowDown')) z++; }
@@ -533,7 +550,7 @@ export class SniperRun {
     p.pos.x = clamp(p.pos.x,-HALF_W+0.4,HALF_W-0.4); p.pos.z = Math.min(p.pos.z,this.len+(this.phase==='spiel' ? 5 : 4)); if(p.pos.z<0.65 && Math.abs(p.pos.x)>TOR-R+0.2) p.pos.z = 0.65;
   }
   _insZiel(p){
-    for(const x of [-13,13]) this.w.nacht.rakete(x*(1+Math.random()*.5),20+Math.random()*7,-9,p.m.color);
+    nurAnzeige(()=>{ for(const x of [-13,13]) this.w.nacht.rakete(x*(1+Math.random()*.5),20+Math.random()*7,-9,p.m.color); });
     p.done = true; p.doneZeit = 0; p.finishT = this.elapsed; p.hidden = false; p.geduckt = p.kriecht = false; p.rolle = 0; const k = this.players.filter(q=>q.done).length-1; p.zx = ((k%4)-1.5)*1.7; p.zz = -2.2-Math.floor(k/4)*1.6; p.chip.classList.add('ziel');
     this.ton.ziel(); this._funken(V(p.pos.x,1,0.2),'#ffd23f',22); p.c.cheer(); if(p.m.human!=null) this._banner('Geschafft!', `Im Ziel nach ${p.finishT.toFixed(1).replace('.',',')} s`, 1800); else this._banner(`${p.m.name} ist durch`, null, 1000); this.emotes?.bot(p,3,0.5,0.3);
   }
@@ -541,7 +558,7 @@ export class SniperRun {
     if(!p.alive || p.done) return; p.alive = false; p.outT = 0; p.rest = p.pos.z; p.chip.classList.add('raus'); p.tag.style.opacity = 0; const mensch = p.m.human!=null;
     if(this.phase==='spiel') this.guard.st.hits++;
     this.ton.raus(); this._funken(V(p.pos.x,1,p.pos.z),p.m.color,24); this._saeule(p.pos,p.m.color); this.emotes?.menge(2,p,0.12);
-    if(mensch){ zeitlupe(0.6,0.3); this._banner('Erwischt!', wodurch==='tank' ? 'Der Energietank ist explodiert' : 'Gleich fliegst du als Geist weiter', 1900); this._wackel = 0.7; }
+    if(mensch){ zeitlupe(0.6,0.3,true); this._banner('Erwischt!', wodurch==='tank' ? 'Der Energietank ist explodiert' : 'Gleich fliegst du als Geist weiter', 1900); this._wackel = 0.7; }
     else { if(!this._ichSchuetze()) this._banner(`${p.m.name} ist raus`, null, 1100); else { this._banner(wodurch==='tank' ? `${p.m.name} mit dem Tank erwischt!` : `${p.m.name} getroffen!`, null, 1200); this.ton.treffer(); this._trefferZeichen(); } }
   }
 
@@ -550,14 +567,14 @@ export class SniperRun {
     p.geist = true; p.holoCd = p.bot ? rnd(1,4) : 1.5; p.gy = 3.2; p.pos.z = Math.max(4,p.pos.z); p.vel.set(0,0,0); p.body.rotation.set(0,p.face,0); p.geistMats = geisterLook(p.body,'#9fe8ff',0.4); p.c.show();
     const c = createCharacter(p.m.color), body = new THREE.Group(); body.scale.setScalar(CHAR); body.add(c.root); c.setSkin(p.m.skin); c.show(); body.visible = false; this.scene.add(body);
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.5,0.8,32), glow('#59d8ff',2,{ ...add, opacity:0.8 })); ring.rotation.x = -Math.PI/2; ring.position.y = 0.05; body.add(ring); p.holo = { c, body, ring, an:false, pos:V(0,0,0), vel:V(0,0,-TEMPO), h:H_STEH, von:p, t:0, sicht:0 };
-    if(!p.bot) this.zoom.mindestens(7);
+    if(p.m.human!=null) this.zoom.mindestens(7);
     if(p.m.human===1) this._banner(`${p.m.name} ist ein Geist!`, `${geistFlugText(1)}. ${geistAktionText(1)}: Hologramm losschicken`, 3200);
   }
   _geistFlug(p, dt){
     p.holoCd -= dt; if(this.phase!=='spiel') return;
     if(p.bot){ p.pos.x += Math.sin(this.t*0.5+p.pos.z)*dt; if(p.holoCd<=0 && Math.random()<dt*1.2){ const v = this._inPlay(); const z = v.length ? clamp(v[(Math.random()*v.length)|0].pos.z+rnd(-5,5),12,this.len-2) : 20; p.pos.x = rnd(-HALF_W+2,HALF_W-2); p.pos.z = z; this._holo(p); } return; }
     const i = this._eingabe(p), v = 10; this._w.set(i.x*v,0,i.z*v); p.vel.lerp(this._w,1-Math.exp(-dt*7)); p.pos.addScaledVector(p.vel,dt); p.pos.x = clamp(p.pos.x,-HALF_W,HALF_W); p.pos.z = clamp(p.pos.z,3,this.len+4); if(p.vel.lengthSq()>0.5) p.face = Math.atan2(p.vel.x,p.vel.z);
-    p.gy = clamp(p.gy+geistTasten(this.keys, p.m.human, this.players.filter(o=>o.m.human!=null && o.role==='runner').length>1).hoch*6*dt,1.6,12);
+    p.gy = clamp(p.gy+(eingabe(p) ? eingabe(p).h||0 : geistTasten(this.keys, p.m.human, this.players.filter(o=>o.m.human!=null && o.role==='runner').length>1).hoch)*6*dt,1.6,12);
   }
   _holo(p){
     const h = p.holo; if(!h || h.an || p.holoCd>0) return; let x = p.pos.x, z = clamp(p.pos.z,8,this.len);
@@ -627,6 +644,7 @@ export class SniperRun {
       if(w.mags.some(m=>m>0)) this._nachladen();
       else if(!w.leer){ w.leer = true; const ich = this._ichSchuetze(); this.ton.leer(); this._banner(ich ? 'Keine Munition mehr!' : 'Er ist leer geschossen!', ich ? 'Jetzt hilft nur noch die Zeit' : 'Alle ins Tor!', 2000); }
     }
+    const N = eingabe(g); if(N?.ziel) this.zielPunkt.set(N.ziel[0],1,N.ziel[1]);
     if(g.bot) this._botSchuetze(dt);
   }
   /** Schuss abgeben: Start im Auge, Richtung d (normiert) */
@@ -735,13 +753,13 @@ export class SniperRun {
   }
   _geistAnzeige(){
     const p = this._ich(); if(!p?.geist || this.phase!=='spiel'){ this.leiste?.weg(); return; }
-    if(istTouch() && !this._holoKnopf){ this._holoKnopf = true; this.leiste.knoepfe([['Hologramm', ()=>this._holo(p)]]); }
+    if(istTouch() && !this._holoKnopf){ this._holoKnopf = true; this.leiste.knoepfe([['Hologramm', ()=>this._holoTaste(p)]]); }
     this.leiste.zeige('Du bist ein Geist.', p.holo.an ? 'Dein Hologramm läuft! Fällt er drauf rein?' : p.holoCd>0 ? 'Nächstes Hologramm lädt …' : `${geistAktionText(p.m.human)}: Hologramm losschicken und ihm Munition klauen · ${geistFlugText(p.m.human)}`, 1-Math.max(0,p.holoCd)/HOLO_CD);
   }
   /** Bot-Schütze auf dem Balkon, sein Laser und das Blitzen im Fernrohr */
   _schuetzeBild(dt){
     const g = this.guard, L = this.zielPunkt, w = g.w;
-    if(this._ichSchuetze()){ if(this._cam && this.phase==='spiel'){ const d = this._zielStrahl(this._u), k = AUGE.y/Math.max(0.02,-d.y); L.set(AUGE.x+d.x*k,1,AUGE.z+d.z*k); } return; }
+    if(this._ichSchuetze()){ if(this._cam && this.phase==='spiel' && !netzAn()){ const d = this._zielStrahl(this._u), k = AUGE.y/Math.max(0.02,-d.y); L.set(AUGE.x+d.x*k,1,AUGE.z+d.z*k); } return; }
     const yaw = Math.atan2(L.x-BALKON.x,L.z-BALKON.z), pitch = Math.atan2(L.y-(BALKON.y+1.3),Math.hypot(L.x-BALKON.x,L.z-BALKON.z)); g.yaw += winkel(yaw-g.yaw)*Math.min(1,dt*12); g.body.rotation.y = g.yaw; g.gewehr.scale.setScalar(1.15); this._stoss = Math.max(0,this._stoss-dt*3.2);
     const laden = w.laden>0; g.gewehr.rotation.x += ((laden ? 0.5 : -pitch)-g.gewehr.rotation.x-0)*Math.min(1,dt*10); g.gewehr.position.z = 0.30-this._stoss*0.12; this._gewehrTeile(g.gewehr,w); if(this.phase==='ende') g.gewehr.rotation.x = 0.7;
     if(!this.laser){ const m = new THREE.MeshBasicMaterial({ color:new THREE.Color(3,0.22,0.16), ...add, opacity:0.6 }), geo = new THREE.CylinderGeometry(0.018,0.018,1,6,1,true); geo.translate(0,0.5,0); geo.rotateX(Math.PI/2); this.laser = new THREE.Mesh(geo,m); this.punkt = new THREE.Mesh(new THREE.SphereGeometry(0.1,12,8), glow('#ff3a2a',4));
@@ -766,8 +784,8 @@ export class SniperRun {
   /** Strahl durchs Fadenkreuz (Bildmitte) */
   _zielStrahl(out){ this._cam.updateMatrixWorld(); return out.set(0, 0, 0.5).unproject(this._cam).sub(this._cam.position).normalize(); }
   _ichSchiesse(){
-    if(!this._ichSchuetze() || !this._cam || this.phase!=='spiel') return; const w = this.guard.w; if(!this._kannSchiessen()){ if(w.pause<=0 && w.laden<=0){ if(w.mags.some(m=>m>0)) this._nachladen(); else this.ton.leer(); } return; }
-    this._feuer(this._zielStrahl(V(0,0,0)));
+    if(!this._ichSchuetze() || !this._cam || this.phase!=='spiel') return; const w = this.guard.w; if(!this._kannSchiessen()){ if(w.pause<=0 && w.laden<=0){ if(w.mags.some(m=>m>0)) this._ladeTaste(false); else this.ton.leer(); } return; }
+    const d = this._zielStrahl(V(0,0,0)); if(!befehl('schuss', [d.x,d.y,d.z].map(v=>Math.round(v*1e5)/1e5))) this._feuer(d);
   }
   /** Grundansicht: ganze Strecke im Bild */
   _grund(){ const aF = Math.atan2(AUGE.y,this.len+3-AUGE.z), aN = Math.atan2(AUGE.y,7), h = (aN-aF)/1.75; return { p:-(aF+0.72*h), fov:clamp(THREE.MathUtils.radToDeg(2*h),44,62) }; }
@@ -823,7 +841,7 @@ export class SniperRun {
     const h = this.hud, g = this._ichSchuetze(); h.mun.classList.toggle('hidden',!g); h.gegner.classList.toggle('hidden',g);
     h.hilfe.innerHTML = g ? '<kbd>Maus</kbd> umsehen und zielen · <kbd>Linksklick</kbd> schießen<br><kbd>Rechtsklick</kbd> oder <kbd>Shift</kbd> Zielfernrohr · <kbd>Mausrad</kbd> vergrößern · <kbd>R</kbd> nachladen' : '<kbd>WASD</kbd> laufen · <kbd>Shift</kbd> kriechen · <kbd>Leertaste</kbd> Rolle · <kbd>Maus</kbd> umschauen · <kbd>Mausrad</kbd> Zoom'+(this.players.some(p=>p.m.human===1) ? '<br>Spieler 2: <kbd>Pfeile</kbd> laufen · <kbd>Enter</kbd> Rolle · <kbd>Shift rechts</kbd> kriechen' : '');
     if(!istTouch()) return; const kn = (t,k,f)=>{ const b = document.createElement('div'); b.className = 'sr-btn'+k; b.textContent = t; b.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); f(); }); return b; }, box = document.createElement('div'); box.className = 'sr-btns'; h.root.append(box); this._holoKnopf = false;
-    if(g){ box.append(kn('LADEN',' k',()=>this._nachladen(true)),kn('ZOOM',' k',()=>this._setZoom(!this.aim.zoom)),kn('SCHUSS','',()=>this._ichSchiesse())); let id = null, lx = 0, ly = 0; const f = e=>{ if(e.target.closest?.('.sr-btn,.mgc,button')) return; if(e.type==='pointerdown'){ id = e.pointerId; lx = e.clientX; ly = e.clientY; } else if(e.type==='pointermove' && e.pointerId===id){ const a = this.aim, v = a.zoom ? 0.0011/a.stufe : 0.0042; a.yaw -= (e.clientX-lx)*v; a.pitch -= (e.clientY-ly)*v; this._aimKlemme(); lx = e.clientX; ly = e.clientY; } else if(e.type==='pointerup') id = null; }; for(const v of ['pointerdown','pointermove','pointerup']) addEventListener(v,f); this._touchWeg = ()=>{ for(const v of ['pointerdown','pointermove','pointerup']) removeEventListener(v,f); }; }
+    if(g){ box.append(kn('LADEN',' k',()=>this._ladeTaste(true)),kn('ZOOM',' k',()=>this._setZoom(!this.aim.zoom)),kn('SCHUSS','',()=>this._ichSchiesse())); let id = null, lx = 0, ly = 0; const f = e=>{ if(e.target.closest?.('.sr-btn,.mgc,button')) return; if(e.type==='pointerdown'){ id = e.pointerId; lx = e.clientX; ly = e.clientY; } else if(e.type==='pointermove' && e.pointerId===id){ const a = this.aim, v = a.zoom ? 0.0011/a.stufe : 0.0042; a.yaw -= (e.clientX-lx)*v; a.pitch -= (e.clientY-ly)*v; this._aimKlemme(); lx = e.clientX; ly = e.clientY; } else if(e.type==='pointerup') id = null; }; for(const v of ['pointerdown','pointermove','pointerup']) addEventListener(v,f); this._touchWeg = ()=>{ for(const v of ['pointerdown','pointermove','pointerup']) removeEventListener(v,f); }; }
     else { const kr = kn('KRIECHEN',' k',()=>{ this.touch.kriech = !this.touch.kriech; kr.classList.toggle('an',this.touch.kriech); }); kr.style.fontSize = '10px'; this.touch.kriech = false; box.append(kr,kn('ROLLE',' k',()=>{ this._aktion(0); this._geistAktion(0); })); const s = document.createElement('div'), b = document.createElement('b'); s.className = 'sr-stick'; s.append(b); let id = null; const zug = e=>{ const r = s.getBoundingClientRect(); let x = (e.clientX-r.left-r.width/2)/(r.width/2), y = (e.clientY-r.top-r.height/2)/(r.height/2); const l = Math.hypot(x,y); if(l>1){ x /= l; y /= l; } this.touch.x = x; this.touch.z = y; b.style.transform = `translate(${x*37}px,${y*37}px)`; }; s.addEventListener('pointerdown',e=>{ id = e.pointerId; s.setPointerCapture(id); this.touch.an = true; zug(e); }); s.addEventListener('pointermove',e=>{ if(e.pointerId===id) zug(e); }); const aus = e=>{ if(e.pointerId!==id) return; id = null; this.touch.an = false; this.touch.x = this.touch.z = 0; b.style.transform = ''; }; s.addEventListener('pointerup',aus); s.addEventListener('pointercancel',aus); h.root.append(s); }
   }
   _magHud(){

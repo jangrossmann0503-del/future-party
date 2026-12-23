@@ -5,6 +5,8 @@
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const PREFIX = 'skynest-party-v1-';
 export const MAX_PLAYERS = 8;
+/** Bei jeder Änderung an js/minigames/ hochzählen: Nur Geräte mit demselben Stand können ein Minispiel gemeinsam rechnen. */
+export const SPIELSTAND = 1;
 export const COLORS = ['#ffcc33','#3fd0ff','#ff5fa2','#7cff6b','#b18cff','#ff8a3d','#4ef2c8','#ff4d5e'];
 import { SKINS, SKIN_IDS } from './skins.js';
 const cleanSkin = s => SKIN_IDS.has(s) ? s : SKINS[0].id;
@@ -26,6 +28,7 @@ function peerOptions(){
 /**
  * Party-Verbindung.
  * events: onState(members, info), onStart(), onStatus(text), onError(text)
+ *   onSpiel(msg, vonId): Nachricht eines laufenden Minispiels, onWeg(id): Mitspieler hat die Party verlassen (nur Host), onNeu(id): jemand ist beigetreten (nur Host)
  * members: [{id, name, color, slot, bot, isMe, host}]
  */
 export class Party {
@@ -105,18 +108,28 @@ export class Party {
           if(bot) this.members = this.members.filter(m=>m!==bot);
           else { conn.send({t:'full'}); setTimeout(()=>conn.close(),300); return; }
         }
-        this.conns.set(conn.peer, conn);
+        conn.stand = msg.v; this.conns.set(conn.peer, conn);
         this.members.push({ id:conn.peer, name:cleanName(msg.name), skin:cleanSkin(msg.skin), slot:this._freeSlot(), bot:false, host:false });
-        this._broadcast();
+        this._broadcast(); this.ev.onNeu?.(conn.peer);
       } else if(msg.t==='skin'){
         const m = this.members.find(m=>m.id===conn.peer); if(m){ m.skin=cleanSkin(msg.skin); this._broadcast(); }
+      } else if(msg.t==='g'){ if(this.conns.get(conn.peer)===conn && msg.m && typeof msg.m==='object') this.ev.onSpiel?.(msg.m, conn.peer);
       } else if(msg.t==='name'){
         const m = this.members.find(m=>m.id===conn.peer); if(m){ m.name=cleanName(msg.name); this._broadcast(); }
       }
     });
-    const drop = ()=>{ if(!this.conns.has(conn.peer)) return; this.conns.delete(conn.peer); this.members=this.members.filter(m=>m.id!==conn.peer); this._broadcast(); };
+    const drop = ()=>{ if(!this.conns.has(conn.peer)) return; this.conns.delete(conn.peer); this.members=this.members.filter(m=>m.id!==conn.peer); this._broadcast(); this.ev.onWeg?.(conn.peer); };
     conn.on('close', drop); conn.on('error', drop);
   }
+
+  // ---------- Minispiele (Ablauf in main.js, Rechnung in minigames/netz.js) ----------
+  /** Host: an alle (oder nur an die Kennungen in an). Gast: an den Host. */
+  sende(m, an){
+    if(this.isHost) this.conns.forEach((c,id)=>{ if(!an || an.includes(id)) try{ c.send({ t:'g', m }); }catch(e){} });
+    else try{ this.hostConn?.send({ t:'g', m }); }catch(e){}
+  }
+  /** Hat dieser Mitspieler dieselbe Fassung der Minispiele geladen? */
+  passt(id){ return id===this.myId || this.conns.get(id)?.stand===SPIELSTAND; }
 
   addBot(){
     if(!this.isHost || this.members.length>=MAX_PLAYERS) return;
@@ -189,11 +202,12 @@ export class Party {
         this.members = msg.members.slice(0,MAX_PLAYERS).map(m=>({ id:String(m.id), name:cleanName(m.name), skin:cleanSkin(m.skin), slot:Math.max(0,Math.min(7,m.slot|0)), bot:!!m.bot, host:!!m.host }));
         this._emitState();
       } else if(msg.t==='start'){ this.ev.onStart?.(msg.rules); }
+      else if(msg.t==='g'){ if(msg.m && typeof msg.m==='object') this.ev.onSpiel?.(msg.m, 'host'); }
       else if(msg.t==='lobby'){ this.ev.onLobby?.(); }
       else if(msg.t==='full'){ this.ev.onError?.('Die Party ist voll.'); }
     });
     conn.on('close', ()=>{ if(this.hostConn===conn){ this.ev.onError?.('Die Verbindung zur Party wurde beendet.'); this.ev.onHostLost?.(); } });
-    conn.send({ t:'hello', name:this.myName, skin:this.mySkin });
+    conn.send({ t:'hello', name:this.myName, skin:this.mySkin, v:SPIELSTAND });
     return code;
   }
 }

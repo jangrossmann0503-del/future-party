@@ -21,6 +21,7 @@ import { createCharacter } from '../characters.js';
 import { showIntro, showPodium, announceOne, getFx, pickAwards } from './common.js';
 import { zeigeTafel, TAFEL_ZEIT } from './tafel.js';
 import { leise, spielZeit, zeitlupe, zeitlupeAus, nxRoot, geisterLeiste, geisterLook, geistTasten, geistFlugText, geistAktionText, createEmotes, istTouch } from './neu.js';
+import { mische, istMensch, eingabe, kosmetik, blickVon } from './netz.js';
 import { ActionMusik } from './actionmusik.js';
 import { createZoom, hinterKopf } from './kamera.js';
 import { LAVA, ladeModelle, baue, neueMaterialien, lavaSchein, lavaTextur, glutMat, wandKristallMat } from './lavarun-modell.js';
@@ -406,9 +407,9 @@ export class LavaRun {
       if(e.target.closest?.('input,select,textarea')) return;
       if(e.type==='keydown'){ if(!e.repeat) this.keys.add(e.code); if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Slash'].includes(e.code) && this.active) e.preventDefault(); } else this.keys.delete(e.code);
     };
-    this._bauVorrat(); this._bauPfeile();
+    this._bauVorrat(); this._bauPfeile(); kosmetik(this.arena, 'update'); kosmetik(this, '_kamera', '_hudStep', '_visuals', '_welt', '_banner', '_status');
     this.arena.onSpritz = (x,z,s)=>{ this._tropfen(x,this.lava,z,34,2.2*s); this._dampf(x,this.lava,z,1.8); if(this.active && !this._result) this.sfx.platsch(); };
-    ladeModelle().then(()=>{ this.bereit = true; this.platten.forEach(p=>this._huelle(p)); if(!this.platten.length) this._menueWeg(); }).catch(e=>console.error('Lava-Run-Modelle konnten nicht geladen werden', e));
+    this.geladen = ladeModelle().then(()=>{ this.bereit = true; this.platten.forEach(p=>this._huelle(p)); if(!this.platten.length) this._menueWeg(); }).catch(e=>console.error('Lava-Run-Modelle konnten nicht geladen werden', e));
   }
   _bauVorrat(){ this.splitGeo = new THREE.OctahedronGeometry(0.12,0).scale(0.75,1.5,0.75); this.splitMat = glowMat(0.5,2.3,3.0); this.fGeo = new THREE.IcosahedronGeometry(0.09,1); this.dGeo = new THREE.SphereGeometry(0.17,8,6); this.ballGeo = new THREE.SphereGeometry(0.26,14,10); this.saeuleGeo = new THREE.CylinderGeometry(1,1,1,32,1,true).translate(0,0.5,0); }
   /** Pfeile auf den Platten: zeigen zur nächsten Stufe, bei zwei Wegen zu beiden */
@@ -482,7 +483,7 @@ export class LavaRun {
       const tag = document.createElement('div'); tag.className = 'mg-tag'+(m.human!=null ? ' you' : ''); tag.style.setProperty('--c', m.color); tag.textContent = m.name; this.hud.tags.append(tag);
       const chip = document.createElement('div'); chip.className = 'mg-chip'; chip.style.setProperty('--c', m.color); const dot = document.createElement('i'), nm = document.createElement('span'); nm.textContent = m.name; const pkt = document.createElement('b'); pkt.textContent = punkte; if(this.runden<2) pkt.hidden = true; chip.append(dot,nm,pkt); this.hud.chips.append(chip);
       const punkt = document.createElement('i'); punkt.style.setProperty('--c', m.color); if(m.human===0) punkt.className = 'ich'; this.hud.hoehe.append(punkt);
-      return { m, c, body, ring, splitter, tag, chip, pkt, punkt, punkte, siege, vorher, plus, platz, bot:m.human==null, pos:V(x,0,z), vel:V(0,0,0), y:0, vy:0, face, alive:true, geist:null, weg:0,
+      return { m, c, body, ring, splitter, tag, chip, pkt, punkt, punkte, siege, vorher, plus, platz, bot:!istMensch(m), pos:V(x,0,z), vel:V(0,0,0), y:0, vy:0, face, alive:true, geist:null, weg:0,
         auf:this.stufen[0].haupt, boden:true, luftT:0, absprung:0, puffer:0, duese:1, druck:true, stun:0, moving:false, von:null, vonT:0, flamme:0, landT:0, nah:false,
         stats:stats || { kristalle:0, duese:0, knapp:0, bomben:0, spruenge:0, hoehe:0, baelle:0 }, ai:{ ziel:null, warte:rnd(0.15,0.9)*(0.5+this.level.think), ox:0, oz:0, sx:rnd(-1,1), sz:rnd(-1,1), fehl:false, spring:false, duese:false } };
     });
@@ -506,7 +507,7 @@ export class LavaRun {
     clearTimeout(this._bannerT); this.hud.banner.classList.add('hidden'); const zwei = this.players.some(p=>p.m.human===1);
     this.hud.root.classList.add('tafel'); if(this.nx) this.nx.style.display = 'none';
     this.tafel = zeigeTafel({ root:this.hud.root, titel:'Punktestand', runde:this.runde, runden:this.runden, farbe:'#ff9a4a',
-      zeilen:this._stand().map(p=>({ id:p.m.id, name:p.m.name, color:p.m.color, skin:p.m.skin, ich:p.bot ? false : zwei ? 'P'+(p.m.human+1) : true, vorher:p.vorher, plus:p.plus, punkte:p.punkte })) });
+      zeilen:this._stand().map(p=>({ id:p.m.id, name:p.m.name, color:p.m.color, skin:p.m.skin, ich:p.m.human==null ? false : zwei ? 'P'+(p.m.human+1) : true, vorher:p.vorher, plus:p.plus, punkte:p.punkte })) });
   }
   _naechsteRunde(){
     const liste = this.players.map(p=>({ m:p.m, punkte:p.punkte, siege:p.siege, vorher:p.vorher, plus:p.plus, platz:p.platz, stats:p.stats }));
@@ -731,7 +732,9 @@ export class LavaRun {
   }
 
   // ---------- Eingaben ----------
-  _mensch(p){
+  _mensch(p){ const N = eingabe(p); return N ? { x:N.x||0, z:N.z||0, jump:!!N.j, hoch:N.h||0, wurf:!!N.w } : this._tasten(p); }
+  netzLies(){ const p = this._me(); if(!p) return null; const i = this._tasten(p); return { x:i.x, z:i.z, j:i.jump, h:p.geist && i.hoch, w:p.geist && i.wurf, bk:p.geist && i.wurf && this._cam && blickVon(this._cam) }; }
+  _tasten(p){
     const k = this.keys, T = this.touch, set = p.m.human, third = this._third(), solo = third; let x = 0, z = 0, jump = false; const G = geistTasten(k, set, !solo); let wurf = G.aktion;   // G und wurf: nur für Geister
     if(set===0){
       if(k.has('KeyA')) x--; if(k.has('KeyD')) x++; if(k.has('KeyW')) z--; if(k.has('KeyS')) z++;
@@ -848,8 +851,8 @@ export class LavaRun {
     if(this.phase==='play'){
       if(p.bot){ g.a += dt*0.35*g.dreh; const R = 14.5, zx = Math.cos(g.a)*R-p.pos.x, zz = Math.sin(g.a)*R-p.pos.z, l = Math.hypot(zx,zz); if(l>0.4){ x = zx/l*0.6; z = zz/l*0.6; } hoch = klemm((oben-1.5-g.h)*0.4,-1,1); if(g.cd<-4 && Math.random()<dt*0.3){ const o = pick(this._alive()); if(o) wurf = this._zielWurf(p, g, o, 0.8); } }
       else { const i = this._mensch(p); x = i.x; z = i.z; hoch = i.hoch; const d1 = i.wurf && !g.held; g.held = i.wurf;
-        if(d1 && g.cd<=0){ let d; if(this._third() && this._cam) d = this._cam.getWorldDirection(V(0,0,0)); else d = V(Math.sin(p.face),-0.2,Math.cos(p.face)).normalize();
-          let b = null, bw = 0.3; const von = this._third() && this._cam ? this._cam.position : V(p.pos.x,g.h+1,p.pos.z); for(const o of this._alive()){ const w = V(o.pos.x,o.y+1,o.pos.z).sub(von).normalize().angleTo(d); if(w<bw){ bw = w; b = o; } }
+        if(d1 && g.cd<=0){ const bk = eingabe(p) ? eingabe(p).bk : this._third() && this._cam && blickVon(this._cam); let d; if(bk) d = V(bk[3],bk[4],bk[5]); else d = V(Math.sin(p.face),-0.2,Math.cos(p.face)).normalize();
+          let b = null, bw = 0.3; const von = bk ? V(bk[0],bk[1],bk[2]) : V(p.pos.x,g.h+1,p.pos.z); for(const o of this._alive()){ const w = V(o.pos.x,o.y+1,o.pos.z).sub(von).normalize().angleTo(d); if(w<bw){ bw = w; b = o; } }
           wurf = b ? this._zielWurf(p, g, b, 0.15) : d.multiplyScalar(BALL_V).add(V(0,1.5,0)); } }
     }
     if(wurf){ g.cd = BALL_CD; p.face = Math.atan2(wurf.x,wurf.z); const o = new THREE.Mesh(this.ballGeo, this.ballMat ||= new THREE.MeshStandardMaterial({ color:'#cfc4d8', roughness:0.9, emissive:'#6a5a80', emissiveIntensity:0.4 })); o.position.set(p.pos.x,g.h+1,p.pos.z); this.world.add(o); this.balls.push({ o, v:wurf, p, t:0 }); this.sfx.ball(); }
@@ -906,7 +909,7 @@ export class LavaRun {
     H.duese.classList.toggle('hidden', !ich || !this._third()); if(ich){ const jetzt = this._doppelt(ich), txt = jetzt ? (istTouch() ? 'Jetzt! Noch mal tippen' : 'Jetzt! Leertaste') : ich.duese>0 ? 'bereit' : 'leer, hol einen Kristall';
       H.pips.forEach((e,i)=>e.classList.toggle('an', i<ich.duese)); H.duese.classList.toggle('voll', ich.duese>0); H.duese.classList.toggle('jetzt', jetzt); if(H.dText.textContent!==txt) H.dText.textContent = txt;
       if(H.knopf && H.knopf.classList.contains('doppel')!==jetzt){ H.knopf.classList.toggle('doppel', jetzt); H.knopf.textContent = jetzt ? 'DOPPEL' : 'SPRUNG'; } }
-    const men = this.players.filter(p=>!p.bot && p.alive), ab = men.length ? Math.min(...men.map(p=>p.y-this.lava)) : 99, nah = this.phase==='play' ? klemm((3.6-ab)/3.2) : 0;
+    const men = this.players.filter(p=>p.m.human!=null && p.alive), ab = men.length ? Math.min(...men.map(p=>p.y-this.lava)) : 99, nah = this.phase==='play' ? klemm((3.6-ab)/3.2) : 0;
     H.glut.style.opacity = (nah*(getFx().lights ? 0.75+0.25*Math.sin(this.t*9) : 0.45)).toFixed(2); this.sfx.grollen(this.phase==='play' ? 0.25+klemm((8-ab)/8)*0.75+this.schub*0.5 : 0.12);
     H.ziel.classList.toggle('hidden', !(me?.geist && this._third() && this.phase==='play') || istTouch());
     // Pfeil zur nächsten Plattform, wenn sie nicht im Bild ist

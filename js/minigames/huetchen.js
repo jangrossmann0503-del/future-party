@@ -16,6 +16,7 @@
 // Für den Online-Modus: Der Mischplan (_mischPlan) hängt nur an seed und verlauf. Schickt der Host seed, verlauf und Eingaben,
 // sehen alle dieselben Bewegungen.
 import * as THREE from 'three';
+import { istMensch, netzAn, eingabe, kosmetik } from './netz.js';
 import { nachtstadt } from './huetchen-nacht.js';
 import { createCharacter } from '../characters.js';
 import { spielZeit, zeitlupe, zeitlupeAus, nxRoot, createEmotes, istTouch } from './neu.js';
@@ -389,6 +390,7 @@ const CSS = `
 export class ShellGame {
   constructor({ getVolume }={}){
     this.arena = buildWorld(); this.scene = this.arena.scene; this.tisch = buildTisch(this.arena); this.ton = new Ton(getVolume);
+    kosmetik(this.arena, 'update'); kosmetik(this.tisch, 'update', 'ruhe'); kosmetik(this, '_visuals', '_kamera', '_status', '_banner', '_flash', '_beam', '_funken');
     this.players = []; this.fx = []; this.keys = new Set(); this.touch = { x:0, z:0, active:false };
     this.active = false; this.phase = 'aus'; this.t = 0; this.camYaw = 0; this.camPitch = 0.34; this._w = V(0,0,0); this._pos = V(0,8,-18); this._look = V(0,1,3);
     // Mausrad (Handy: zwei Finger): von der Ego-Perspektive bis 18 m hinter der Figur
@@ -419,12 +421,13 @@ export class ShellGame {
     T.becher.forEach((b,i)=>{ b.g.visible = i<3; b.platz = i; b.hoch = i===1 ? 1.5 : 0; b.g.position.set(platzX(i,3), BUEHNE.y+b.hoch, BECHER_Z); b.g.rotation.set(0,0,0); });
     T.kugel.visible = true; T.kugel.position.set(0, BUEHNE.y+0.6, BECHER_Z);
   }
-  _neueFelder(n){ this.felder?.weg(); this.arena.schneide(n); this.felder = buildFelder(n, this.arena); }
+  _neueFelder(n){ this.felder?.weg(); this.arena.schneide(n); this.felder = kosmetik(buildFelder(n, this.arena), 'update'); }
   /** Bewegt nur die Kulisse (Menü) */
   menue(t, dt){ this.arena.update(t, dt); this.tisch.ruhe(t); this.tisch.update(t, dt); this.felder.update(t, dt); }
 
   // ---------- Start / Ende ----------
-  start({ players, difficulty='normal', onFinish, onAgain, onExit, seed=(Math.random()*2**32)>>>0, verlauf }){
+  start({ players, difficulty='normal', onFinish, onAgain, onExit, seed=(Math.random()*4294967296)>>>0, verlauf }){
+    if(netzAn()) verlauf = [];      // der eigene Verlauf wäre auf jedem Gerät ein anderer
     if(!Array.isArray(verlauf)) try{ verlauf = JSON.parse(localStorage.getItem('skynest-huetchen-verlauf')); }catch(e){}
     this.verlauf = (Array.isArray(verlauf) ? verlauf : []).filter(x=>Number.isInteger(x) && x>=0 && x<5);
     this.stop();
@@ -435,21 +438,21 @@ export class ShellGame {
     const leute = players.slice(0,8), vorn = leute.length>4 ? leute.length>>1 : 0, hinten = leute.length-vorn;
     const reihe = (n,z)=>Array.from({ length:n }, (_,i)=>V(((n-1)/2-i)*1.9, 0, z)).sort((a,b)=>Math.abs(a.x)-Math.abs(b.x));
     const frei = [...reihe(hinten, vorn ? -5.6 : -4.4), ...reihe(vorn, -3.3)], plaetze = [];
-    for(const mensch of [true,false]) leute.forEach((m,i)=>{ if((m.human!=null)===mensch) plaetze[i] = frei.shift(); });
+    for(const mensch of [true,false]) leute.forEach((m,i)=>{ if(istMensch(m)===mensch) plaetze[i] = frei.shift(); });
     this.players = leute.map((m,i)=>{
       const start = plaetze[i];
       const c = createCharacter(m.color), body = new THREE.Group(); body.scale.setScalar(CHAR_SCALE); body.add(c.root); body.position.copy(start); c.setSkin(m.skin); this.scene.add(body);
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.4,0.54,40), new THREE.MeshBasicMaterial({ color:new THREE.Color(m.color).multiplyScalar(2.2), transparent:true, opacity:0.85, depthWrite:false })); ring.rotation.x = -Math.PI/2; this.scene.add(ring);
       const tag = document.createElement('div'); tag.className = 'mg-tag'+(m.human!=null ? ' you' : ''); tag.style.setProperty('--c', m.color); tag.textContent = m.name; this.hud.tags.append(tag);
       const chip = document.createElement('div'); chip.className = 'mg-chip'; chip.style.setProperty('--c', m.color); const nm = document.createElement('span'); nm.textContent = m.name; const pk = document.createElement('b'); pk.textContent = '0'; chip.append(document.createElement('i'), nm, pk); this.hud.chips.append(chip);
-      return { m, c, body, ring, tag, chip, pk, bot:m.human==null, start, pos:start.clone(), vel:V(0,0,0), face:0, state:'da', moving:false, feld:-1, weg:false, seitT:0, ai:{}, punkte:0, zeit:0,
+      return { m, c, body, ring, tag, chip, pk, bot:!istMensch(m), start, pos:start.clone(), vel:V(0,0,0), face:0, state:'da', moving:false, feld:-1, weg:false, seitT:0, ai:{}, punkte:0, zeit:0,
         st:{ richtig:0, fall:0 } };
     });
     this.emotes = createEmotes({ root:this.nx, spieler:()=>this.players, kamera:()=>this._cam, pos:p=>({ x:p.pos.x, y:p.pos.y+2.3, z:p.pos.z }), sichtbar:p=>p.state==='da' && !p.weg });
     this.players.forEach((p,i)=>setTimeout(()=>{ if(this.active && this.players.includes(p)){ this._beam(p.pos, p.m.color); p.c.show(); } }, 250+i*130));
     this.arena.setLicht(RUNDEN[0].farbe); this.arena.schrift('GUESS THE BALL', 'Wo steckt die Kugel?', RUNDEN[0].css);
     this._abort = new AbortController();
-    const humans = this.players.filter(p=>!p.bot).map(p=>({ name:p.m.name, color:p.m.color, set:p.m.human }));
+    const humans = this.players.filter(p=>p.m.human!=null).map(p=>({ name:p.m.name, color:p.m.color, set:p.m.human }));
     showIntro({ title:'Guess the Ball', tagline:'5 Runden · erst 3 Becher, im Finale 5', accent:'#ffc65a',
       rules:[
         { title:'🔮 Hinschauen', text:'Die Plasmakugel verschwindet unter einem Becher. Dann wird gemischt.' },
@@ -511,7 +514,7 @@ export class ShellGame {
   // ---------- Ablauf ----------
   _zu(phase){ this.phase = phase; this.phaseT = 0; }
   _rundeStart(i){
-    const r = this.r = RUNDEN[i]; this.runde = i; this.plan = mischPlan(r, this.rnd, this.level.tempo, this.verlauf, RUNDEN[i-1]?.becher); this.verlauf = [...this.verlauf, this.plan.ziel].slice(-8); try{ localStorage.setItem('skynest-huetchen-verlauf', JSON.stringify(this.verlauf)); }catch(e){} this.zug = -1; this.zugT = 0; this._geklonkt = false; this._letzterTick = -1;
+    const r = this.r = RUNDEN[i]; this.runde = i; this.plan = mischPlan(r, this.rnd, this.level.tempo, this.verlauf, RUNDEN[i-1]?.becher); this.verlauf = [...this.verlauf, this.plan.ziel].slice(-8); if(!netzAn()) try{ localStorage.setItem('skynest-huetchen-verlauf', JSON.stringify(this.verlauf)); }catch(e){} this.zug = -1; this.zugT = 0; this._geklonkt = false; this._letzterTick = -1;
     this._zu('zeigen'); this._neueFelder(r.becher); this.arena.setLicht(r.farbe); this.arena.schrift(r.titel.toUpperCase(), `${r.text} · ${r.punkte} ${r.punkte===1 ? 'Punkt' : 'Punkte'}`, r.css);
     this.hud.root.style.setProperty('--f', r.css); [...this.hud.runden.children].forEach((e,k)=>e.classList.toggle('an', k<=i)); this.hud.tafel?.remove();
     this._banner(r.titel, `${r.text} · ${r.punkte} ${r.punkte===1 ? 'Punkt' : 'Punkte'}`, 1700); if(i===RUNDEN.length-1) announce('Finale!');
@@ -541,8 +544,8 @@ export class ShellGame {
   }
   /** Beim Auswählen sieht man nur sich selbst, damit niemand abgucken kann. (Zwei Menschen an einem Gerät: beide bleiben sichtbar.) */
   _verstecken(an){
-    if(!this.players.some(p=>!p.bot)) return;
-    for(const p of this.players){ if(!p.bot || p.weg===an) continue; p.weg = an; p.body.visible = !an; if(an && p.state==='da') this._beam(p.pos, p.m.color); }
+    if(!this.players.some(p=>p.m.human!=null)) return;
+    for(const p of this.players){ if(p.m.human!=null || p.weg===an) continue; p.weg = an; p.body.visible = !an; if(an && p.state==='da') this._beam(p.pos, p.m.color); }
   }
   _wahlEnde(){
     this._zu('spannung'); this._verstecken(false); this.hud.uhr.classList.add('hidden'); this.ton.musik(false); this.ton.wirbel(SPANNUNG-0.05);
@@ -559,7 +562,7 @@ export class ShellGame {
       if(gut){ dabei++; p.gewinn = r.punkte; p.punkte += p.gewinn; p.st.richtig++; p.zeit += p.seitT; setTimeout(()=>{ if(this.active && p.state==='da') p.c.cheer(); }, 350); this.emotes?.bot(p, 3, 0.3, 0.5); }
       else if(p.feld>=0){ p.fallT = KLAPPE_AUF; this.emotes?.bot(p, 2, 0.35, KLAPPE_AUF-0.45); }
       p.chip.classList.add(gut ? 'gut' : 'schlecht'); p.pk.textContent = p.punkte;
-      if(!p.bot && !this._zwei()){
+      if(p.m.human!=null && !this._zwei()){
         if(gut) this._banner('Richtig!', `+${p.gewinn} ${p.gewinn===1 ? 'Punkt' : 'Punkte'}`, 1700); else this._banner(p.feld<0 ? 'Kein Feld!' : 'Daneben!', `Die Kugel war unter Becher ${ziel+1}`, 1700);
         this._flash(gut ? '#4dff8c' : '#ff3d3d'); gut ? this.ton.richtig() : this.ton.daneben();
       }
@@ -672,7 +675,9 @@ export class ShellGame {
   _hin(p, x, z, tol, tempo){ const dx = x-p.pos.x, dz = z-p.pos.z, d = Math.hypot(dx,dz); if(d<tol) return { x:0, z:0 }; const s = Math.min(1, d/0.7)*tempo; return { x:dx/d*s, z:dz/d*s }; }
 
   // ---------- Bewegung ----------
-  _dir(p){
+  _dir(p){ const N = eingabe(p); return N ? { x:N.x||0, z:N.z||0 } : this._tasten(p); }
+  netzLies(){ const p = this._me(); return p && this._tasten(p); }
+  _tasten(p){
     const k = this.keys, zwei = this._zwei(); let x = 0, z = 0; const pfeile = ()=>{ if(k.has('ArrowLeft')) x-=1; if(k.has('ArrowRight')) x+=1; if(k.has('ArrowUp')) z+=1; if(k.has('ArrowDown')) z-=1; };
     if(p.m.human===0){ if(k.has('KeyA')) x-=1; if(k.has('KeyD')) x+=1; if(k.has('KeyW')) z+=1; if(k.has('KeyS')) z-=1; if(!zwei) pfeile(); if(this.touch.active){ x = this.touch.x; z = -this.touch.z; } } else pfeile();
     const l = Math.hypot(x,z); if(l>1){ x/=l; z/=l; } const y = zwei ? 0 : this.camYaw, fx = Math.sin(y), fz = Math.cos(y);
@@ -681,7 +686,7 @@ export class ShellGame {
   _step(dt){
     const frei = ['zeigen','mischen','wahl'].includes(this.phase), vorn = this.phase==='wahl' ? FELD.z1-0.05 : ZAUN_Z-0.25;
     for(const p of this.players){
-      if(p.fallT>0 && (p.fallT-=dt)<=0){ p.state = 'fall'; p.vel.set((Math.random()-0.5)*0.4,0,-0.5); p.st.fall++; if(!p.bot) this.ton.fall(); }
+      if(p.fallT>0 && (p.fallT-=dt)<=0){ p.state = 'fall'; p.vel.set((Math.random()-0.5)*0.4,0,-0.5); p.st.fall++; if(p.m.human!=null) this.ton.fall(); }
       if(p.state==='fall'){ p.vel.y -= GRAV*dt; p.pos.addScaledVector(p.vel, dt); if(p.pos.y<-55){ p.state = 'weg'; p.c.hide(); } continue; }
       if(p.state!=='da') continue;
       const d = frei ? p.bot ? this._botDir(p, dt) : this._dir(p) : { x:0, z:0 }, k = 1-Math.exp(-dt*14);

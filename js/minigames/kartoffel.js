@@ -14,6 +14,7 @@
 // Die Simulation (_step) arbeitet nur mit Eingaben pro Spieler. Für den Online-Modus kann sie später
 // allein beim Host laufen und den Zustand an alle schicken.
 import * as THREE from 'three';
+import { istMensch, netzAn, eingabe, befehl, kosmetik } from './netz.js';
 import { buildCity } from '../city.js';
 import { createCharacter } from '../characters.js';
 import { showIntro, showPodium, isPodiumActive, announce, announceOne, getFx, sounds, pickAwards } from './common.js';
@@ -670,6 +671,7 @@ export class HotPotato {
     this.L = arenaLayout();
     this.arena = buildArena(this.L);
     this.scene = this.arena.scene;
+    kosmetik(this.arena, 'update'); kosmetik(this, '_updateVisuals', '_updateCamera', '_stimmung', '_status', '_banner', '_beam', '_sparkle', '_smoke', '_dust', '_trail', '_boom');
     this.nav = new NavGrid(this.L);
     this.sfx = new Sfx(getVolume); this.musik = new ActionMusik(getVolume, 'kartoffel');
     this.potato = buildPotato(); this.potato.group.scale.setScalar(1.6); this.potato.group.visible = false; this.scene.add(this.potato.group);
@@ -760,7 +762,7 @@ export class HotPotato {
         pos:V(sp.x,0,sp.z), vel:V(0,0,0), face:body.rotation.y,
         alive:true, y:0, vy:0, canThrow:false, throwWait:0, throwHeld:false,
         dashT:0, dashCd:0.6, dashDir:V(0,0,1), boostT:0, stunT:0,
-        noTag:null, noTagT:0, bot:m.human==null,
+        noTag:null, noTagT:0, bot:!istMensch(m),
         geist:null, stats:{ passes:0, hits:0, throws:0, perfect:0, hold:0, boosts:0, last:0 }, dodge:null,
         ai:{ t:Math.random()*0.2, goal:V(sp.x,0,sp.z), field:null, wantDash:false },
         moving:false, outT:0,
@@ -920,7 +922,7 @@ export class HotPotato {
   _perfect(p){
     p.stats.perfect++;
     p.boostT = Math.max(p.boostT, 0.9);
-    if(p.m.human!=null || Math.random()<0.5) sounds.perfect();
+    if(istMensch(p.m) ? p.m.human!=null : Math.random()<0.5) sounds.perfect();
     this._sparkle(p.pos, '#7dfcff', 10, 0.6);
     if(!this.hud || !this._cam) return;
     this._w.set(p.pos.x, p.y + 3.2, p.pos.z).project(this._cam);
@@ -1003,7 +1005,7 @@ export class HotPotato {
     p.chip.classList.add('out'); p.tag.style.opacity = 0;
     const alive = this._alive();
     this.emotes?.menge(0, p, 0.3);
-    if(alive.length<=1) zeitlupe(1.0, 0.25); else if(p.m.human!=null) zeitlupe(0.5, 0.35);
+    if(alive.length<=1) zeitlupe(1.0, 0.25); else if(p.m.human!=null) zeitlupe(0.5, 0.35, true);
     if(alive.length<=1){
       this.phase = 'end'; this.phaseT = 0; this._resultShown = false;
       const w = alive[0];
@@ -1059,7 +1061,27 @@ export class HotPotato {
   }
 
   // ---------- Eingaben ----------
+  netzLies(){
+    const p = this.players.find(q=>q.m.human===0); if(!p) return null;
+    const G = p.geist && geistTasten(this.keys, 0), tipp = p.geist && (this.mouse.click || this.touch.dash || this.touch.thr || G.aktion);
+    const e = this._tasten(p), dash = !p.geist && e.dash;
+    if(tipp && !this._tippAlt) befehl('eis');
+    if(dash && !this._dashAlt) befehl('dash');        // auch ein ganz kurzer Tipp soll ankommen
+    if(e.throw && !p.geist) befehl('wurf', e.aim ? [e.aim.x, e.aim.z] : null);
+    this._tippAlt = tipp; this._dashAlt = dash;
+    return { x:e.x, z:e.z, d:dash, h:G ? G.hoch : 0 };
+  }
+  netzBefehl(p, name, w){
+    if(name==='eis' && p.geist) this._legEis(p);
+    else if(name==='dash') p.dashWill = true;
+    else if(name==='wurf') p.wurfWill = { aim:Array.isArray(w) ? { x:+w[0]||0, z:+w[1]||0 } : null };
+  }
   _humanInput(p){
+    const N = eingabe(p); if(!N) return this._tasten(p);
+    const r = { x:N.x||0, z:N.z||0, dash:!!N.d || !!p.dashWill, throw:!!p.wurfWill, aim:p.wurfWill?.aim || null };
+    p.dashWill = false; p.wurfWill = null; return r;
+  }
+  _tasten(p){
     const k = this.keys, set = p.m.human;
     let x=0, z=0, dash=false, thr=false;
     if(set===0){
@@ -1197,7 +1219,7 @@ export class HotPotato {
         continue;
       }
       const inp = (!playing) ? { x:0, z:0, dash:false } : (p.bot ? this._botInput(p, dt) : this._humanInput(p));
-      p._aim = inp.aim || null;
+      p._aim = netzAn() && p.m.human===0 && this._thirdActive() ? this._camFwd() : inp.aim || null;
       p.dashCd -= dt; p.dashT -= dt; p.boostT -= dt; p.stunT -= dt; p.noTagT -= dt; p.throwWait -= dt;
       if(inp.throw && this.phase==='play' && this.holder===p && !this.ball && p.canThrow && p.throwWait<=0) this._throw(p, inp);
       const isHolder = this.holder===p;
@@ -1264,7 +1286,7 @@ export class HotPotato {
     if(p.m.human===0){
       this.camYaw = Math.atan2(-p.pos.x, -p.pos.z); this._head = null;
       this._banner('Du bist ein Geist!', istTouch() ? 'Knopf unten: Eispfütze legen' : `${geistFlugText()}. ${geistAktionText()}: Eispfütze legen`, 3200);
-      if(istTouch()) this.geistBar?.knoepfe([['❄️ Eispfütze', ()=>this._legEis(p)]]);
+      if(istTouch()) this.geistBar?.knoepfe([['❄️ Eispfütze', ()=>{ if(!befehl('eis')) this._legEis(p); }]]);
     } else if(p.m.human===1) this._banner(`${p.m.name} ist ein Geist!`, `${geistFlugText(1)}. ${geistAktionText(1)}: Eispfütze legen`, 3200);
   }
   _legEis(p){
@@ -1304,8 +1326,9 @@ export class HotPotato {
         const dx = g.ziel.x-p.pos.x, dz = g.ziel.z-p.pos.z, l = Math.hypot(dx,dz); inp = l>0.6 ? { x:dx/l*0.75, z:dz/l*0.75 } : { x:0, z:0 };
         if(l<2 && g.cd<-1.5 && Math.random()<dt*0.8) inp.dash = true;
       } else {
+        const N = eingabe(p); if(N){ inp = { x:N.x||0, z:N.z||0 }; hoch = N.h||0; } else {
         const set = p.m.human, tipp = set===0 && (this.mouse.click || this.touch.dash || this.touch.thr), G = geistTasten(this.keys, set, this.players.some(o=>o.m.human===1));
-        inp = this._humanInput(p); inp.dash = tipp || G.aktion; hoch = G.hoch;
+        inp = this._humanInput(p); inp.dash = tipp || G.aktion; hoch = G.hoch; }
       }
       const k = 1 - Math.exp(-dt*5);
       p.vel.x += (inp.x*GEIST_SPEED - p.vel.x)*k; p.vel.z += (inp.z*GEIST_SPEED - p.vel.z)*k;

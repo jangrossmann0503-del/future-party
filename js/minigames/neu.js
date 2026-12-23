@@ -8,6 +8,7 @@
 //
 // Dazu gemeinsame Bausteine: Zeitlupe, Emotes, Serien-Wertung.
 import * as THREE from 'three';
+import { netzAn, istMensch, befehl, kosmetik } from './netz.js';
 
 export const NEUERUNGEN = [
   // ---- alle Spiele ----
@@ -48,7 +49,7 @@ const KEY = 'skynest-neu-aus';
 let aus = new Set();
 try{ aus = new Set(JSON.parse(localStorage.getItem(KEY)||'[]')); }catch(e){}
 const nachId = new Map(NEUERUNGEN.map(n=>[n.id, n]));
-export const neu = id => nachId.has(id) && nachId.get(id).an!==false && !aus.has(id);
+export const neu = id => nachId.has(id) && nachId.get(id).an!==false && (netzAn() || !aus.has(id));      // online müssen alle dasselbe spielen
 export function setNeu(id, an){ an ? aus.delete(id) : aus.add(id); try{ localStorage.setItem(KEY, JSON.stringify([...aus])); }catch(e){} }
 
 // ---------- Lautstärke (A5) ----------
@@ -64,7 +65,8 @@ export function gemeinsameLautstaerke(){
 // ---------- Zeitlupe (A4) ----------
 const zeit = { rest:0, tempo:1, k:1 };
 /** dauer in echten Sekunden, tempo 0…1 */
-export function zeitlupe(dauer=0.9, tempo=0.3){ if(!neu('A4')) return; zeit.rest = dauer; zeit.tempo = tempo; }
+/** persoenlich: nur weil einem Menschen an diesem Gerät etwas passiert. Online läuft die Zeit dann für alle normal weiter */
+export function zeitlupe(dauer=0.9, tempo=0.3, persoenlich=false){ if(!neu('A4') || persoenlich && netzAn()) return; zeit.rest = dauer; zeit.tempo = tempo; }
 export function zeitlupeAus(){ zeit.rest = 0; zeit.k = 1; }
 /** Am Anfang von update(): dt = spielZeit(dt) */
 export function spielZeit(dt){
@@ -162,26 +164,27 @@ export function createEmotes(opts){
     return true;
   }
   const finde = set => opts.spieler().find(p=>p.m.human===set);
+  const meins = (set, i)=>{ if(set===0 && netzAn()){ if(an && finde(0) && (warte.get(finde(0))||0)<=0) befehl('emote', i); } else zeige(finde(set), i); };
   const onKey = e=>{
     if(e.repeat || e.target.closest?.('input,select,textarea')) return;
     const m = /^(?:Digit|Numpad)([0-9])$/.exec(e.code); if(!m || e.code.startsWith('Numpad')) return;
     const n = +m[1];
-    if(n>=1 && n<=4) zeige(finde(0), n-1);
-    else if(n>=7 || n===0) zeige(finde(1), n===0 ? 3 : n-7);
+    if(n>=1 && n<=4) meins(0, n-1);
+    else if(n>=7 || n===0) meins(1, n===0 ? 3 : n-7);
   };
   if(an){
     addEventListener('keydown', onKey);
     if(finde(0)){
       leiste = document.createElement('div'); leiste.className = 'nx-emo';
       EMOTES.forEach((x,i)=>{ const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.textContent = x; b.setAttribute('aria-label', 'Emote '+x); const s = document.createElement('small'); s.textContent = i+1; b.append(s);
-        b.addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); zeige(finde(0), i); }); leiste.append(b); });
+        b.addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); meins(0, i); }); leiste.append(b); });
       opts.root.append(leiste);
     }
   }
-  return {
+  return kosmetik({
     zeige,
     /** Bot reagiert mit einer Wahrscheinlichkeit */
-    bot(p, i, chance=0.6, spaeter=0.25){ if(an && p && p.m.human==null && Math.random()<chance) setTimeout(()=>{ if(opts.root.isConnected) zeige(p, i); }, spaeter*1000 + Math.random()*400); },
+    bot(p, i, chance=0.6, spaeter=0.25){ if(an && p && !istMensch(p.m) && Math.random()<chance) setTimeout(()=>{ if(opts.root.isConnected) zeige(p, i); }, spaeter*1000 + Math.random()*400); },
     /** ein paar zufällige andere Bots reagieren */
     menge(i, ausser, chance=0.25){ for(const p of opts.spieler()) if(p!==ausser) this.bot(p, i, chance); },
     update(dt){
@@ -189,7 +192,7 @@ export function createEmotes(opts){
       for(const [p,t] of warte) warte.set(p, t-dt);
       leiste?.childNodes.forEach(b=>b.classList.toggle('wait', (warte.get(finde(0))||0)>0));
       // Antwort-Winken: winkt ein Mensch, winkt manchmal ein Bot zurück
-      uhr -= dt; if(uhr<=0){ uhr = 7 + Math.random()*8; const b = opts.spieler().filter(p=>p.m.human==null); if(b.length) zeige(b[(Math.random()*b.length)|0], Math.random()<0.5 ? 3 : 0); }
+      uhr -= dt; if(uhr<=0){ uhr = 7 + Math.random()*8; const b = opts.spieler().filter(p=>!istMensch(p.m)); if(b.length) zeige(b[(Math.random()*b.length)|0], Math.random()<0.5 ? 3 : 0); }
       const cam = opts.kamera();
       for(const [p,b] of bubs){
         b.t += dt; if(b.t>1.9){ b.el.remove(); bubs.delete(p); continue; }
@@ -202,7 +205,7 @@ export function createEmotes(opts){
       }
     },
     dispose(){ removeEventListener('keydown', onKey); bubs.forEach(b=>b.el.remove()); bubs.clear(); leiste?.remove(); },
-  };
+  });
 }
 
 // ---------- Serien-Wertung (A3) ----------

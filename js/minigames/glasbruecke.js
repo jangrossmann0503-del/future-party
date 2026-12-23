@@ -18,6 +18,7 @@
 // Die Spiellogik (_step) arbeitet nur mit Eingaben pro Spieler. Für den Online-Modus läuft sie später nur beim Host:
 // der Host würfelt die Platten aus und schickt Sprünge/Brüche an alle.
 import * as THREE from 'three';
+import { istMensch, netzAn, eingabe, befehl, kosmetik } from './netz.js';
 import { createCharacter } from '../characters.js';
 import { neu, spielZeit, zeitlupe, zeitlupeAus, nxRoot, geisterLeiste, createEmotes, istTouch, geisterLook, geistTasten, geistFlugText, geistAktionText } from './neu.js';
 import { createZoom, hinterKopf } from './kamera.js';
@@ -604,6 +605,7 @@ export class GlassBridge {
   constructor({ getVolume }={}){
     this.arena = buildWorld();
     this.scene = this.arena.scene;
+    kosmetik(this.arena, 'update'); kosmetik(this, '_updateVisuals', '_updateCamera', '_status', '_banner', '_flash', '_gruenZeigen', '_shards', '_beam', '_sparkle');
     this.sfx = new Sfx(getVolume);
     this.music = new Begleitmusik(getVolume, 'glas');
     this.players = []; this.fx = []; this.bridge = null;
@@ -701,7 +703,7 @@ export class GlassBridge {
       const dot = document.createElement('i'); const nm = document.createElement('span'); nm.textContent = m.name; chip.append(dot, nm); this.hud.chips.append(chip);
       const L = this.level;
       return {
-        m, c, body, ring, tag, chip, bot:m.human==null,
+        m, c, body, ring, tag, chip, bot:!istMensch(m),
         alive:true, done:false, state:'ground', pos, vel:V(0,0,0), face:0, moving:false, runSpeed:1,
         sup:null, maxRow:-1, outT:0, outAt:0, stunT:0, tumble:V(0,0,0),
         ai:{ think:0, waitT:0, patience:L.patience[0] + Math.random()*(L.patience[1]-L.patience[0]), goal:null, spot:V((Math.random()-0.5)*3.6, 0, 1.5+Math.random()*4) },
@@ -944,6 +946,7 @@ export class GlassBridge {
 
   // ---------- Eingaben ----------
   _handlePresses(){
+    if(netzAn()) return;      // kommt über netzLies und netzBefehl
     if(this.phase!=='run'){ this.presses.length = 0; return; }
     for(const pr of this.presses){
       const p = this.players.find(q=>q.m.human===pr.set); if(p?.geist){ if(pr.act==='tipp' || pr.touch) this._geistTipp(p); continue; } if(pr.act==='tipp' || !p || !p.alive || p.done && pr.act!=='jump') continue;
@@ -951,7 +954,17 @@ export class GlassBridge {
     }
     this.presses.length = 0;
   }
-  _humanDir(p){
+  netzLies(){
+    const p = this._me(), l = this.presses.splice(0); if(!p) return null;
+    if(this.phase==='run') for(const pr of l) if(pr.act==='jump' ? !p.geist || pr.touch : p.geist) befehl(p.geist ? 'tipp' : 'sprung');
+    const d = this._tasten(p); return { x:d.x, z:d.z, h:p.geist && geistTasten(this.keys, 0).hoch };
+  }
+  netzBefehl(p, name){
+    if(this.phase!=='run') return;
+    if(name==='tipp' && p.geist) this._geistTipp(p); else if(name==='sprung' && !p.geist && p.alive) this._humanJump(p);
+  }
+  _humanDir(p){ const N = eingabe(p); return N ? { x:N.x||0, z:N.z||0 } : this._tasten(p); }
+  _tasten(p){
     const k = this.keys, set = p.m.human;
     let x=0, z=0;
     const two = this.players.some(o=>o.m.human===1);
@@ -1075,7 +1088,7 @@ export class GlassBridge {
         p.vel.y = Math.max(-55, p.vel.y - GRAV*dt);
         p.pos.addScaledVector(p.vel, dt);
         p.vel.x *= Math.exp(-dt*0.8); p.vel.z *= Math.exp(-dt*0.8);
-        if(p.m.human!=null && p.outT>GEIST_AB && this.phase==='run' && neu('G1')){ this._werdeGeist(p); continue; }
+        if(istMensch(p.m) && p.outT>GEIST_AB && this.phase==='run' && neu('G1')){ this._werdeGeist(p); continue; }
         if(p.pos.y < -90 && p.c.visible) p.c.hide();
         continue;
       }
@@ -1144,7 +1157,7 @@ export class GlassBridge {
     if(pn.safe){
       if(!pn.known){
         pn.known = true; pn.hit = 1; pn.mat.uniforms.uHitCol.value.set(p.m.color).multiplyScalar(2);
-        if(p.m.human!=null) p.st.tested++;
+        if(istMensch(p.m)) p.st.tested++;
         this.sfx.landSafe(); this._sparkle(V(pn.cx, 0, pn.cz), '#7cff6b', 10);
         for(const o of this.players) if(o.bot) o.ai.waitT = 0;
         // Glückssträhne (G4)
@@ -1157,7 +1170,7 @@ export class GlassBridge {
         for(const t of this.tipps) if(t.row===pn.row && t.lane===pn.lane) t.von.st.engel++;
       } else this.sfx.landKnown();
     } else {
-      if(pn.crackT < 0){ pn.crackT = 0; this.sfx.crack(); if(p.m.human!=null) p.st.tested++; p.st.serie = 0;
+      if(pn.crackT < 0){ pn.crackT = 0; this.sfx.crack(); if(istMensch(p.m)) p.st.tested++; p.st.serie = 0;
         for(const t of this.tipps) if(t.row===pn.row && t.lane===pn.lane){ t.von.st.luege++; this.emotes?.bot(t.von, 0, 1, 0.3); } }
     }
   }
@@ -1224,7 +1237,7 @@ export class GlassBridge {
     p.outT += dt; p.geistT += dt;
     const inp = this.phase==='intro' ? { x:0, z:0 } : this._humanDir(p), k = 1 - Math.exp(-dt*10);
     // Leertaste hoch, Shift runter. W/S fliegen auf gleicher Höhe, damit man in Ruhe zielen kann.
-    const auf = this.phase==='intro' ? 0 : geistTasten(this.keys, p.m.human, this.players.some(o=>o.m.human===1)).hoch;
+    const auf = this.phase==='intro' ? 0 : eingabe(p) ? eingabe(p).h||0 : geistTasten(this.keys, p.m.human, this.players.some(o=>o.m.human===1)).hoch;
     p.vel.x += (inp.x*GEIST_SPEED - p.vel.x)*k; p.vel.z += (inp.z*GEIST_SPEED - p.vel.z)*k; p.vel.y += (auf*8 - p.vel.y)*k;
     p.hoehe = THREE.MathUtils.clamp((p.hoehe ?? GEIST_H) + p.vel.y*dt, 1, GEIST_HMAX);
     p.pos.x = THREE.MathUtils.clamp(p.pos.x + p.vel.x*dt, -GEIST_X, GEIST_X); p.pos.z = THREE.MathUtils.clamp(p.pos.z + p.vel.z*dt, -PLAT_D-6, this.zGoal+PLAT_D+6);
@@ -1256,7 +1269,7 @@ export class GlassBridge {
     if(r!==this._tippReihe){ this._tippReihe = r; const b = this.players.filter(p=>p.bot && !p.alive && p.outT>1.5); this._tippBot = r>=0 && b.length && Math.random()<0.75 ? { p:b[(Math.random()*b.length)|0], t:0.5+Math.random()*0.9 } : null; }
     if(this._tippBot && r>=0 && (this._tippBot.t -= dt)<=0){ const row = this.bridge.rowsArr[r], gut = row[0].safe ? 0 : 1; this._geistTipp(this._tippBot.p, row[Math.random()<TIPP_EHRLICH ? gut : 1-gut]); this._tippBot = null; }
     // Menschen als Geister
-    const geister = this.players.filter(p=>p.geist), run = this.phase==='run';
+    const geister = this.players.filter(p=>p.geist && p.m.human!=null), run = this.phase==='run';
     const gruen = run && geister.length>0 && !this.players.some(p=>p.m.human!=null && p.alive && !p.done);
     this._gruenZeigen(gruen);
     if(!geister.length || !run){ this.leiste.weg(); return; }
@@ -1271,7 +1284,7 @@ export class GlassBridge {
     this.sfx.fall();
     this._out(p, 'fall');
     this.emotes?.menge(p.muede ? 0 : 2, p, 0.25);
-    if(p.m.human!=null) zeitlupe(0.55, 0.35);
+    if(p.m.human!=null) zeitlupe(0.55, 0.35, true);
     if(p.m.human!=null){ this._flash('#ff3d3d'); this._banner('Abgestürzt!', p.muede ? 'Zu lange gewartet, die Platte ist gekippt' : `Du kamst bis Reihe ${Math.max(0,p.maxRow+1)}`, 2200); }
     else if(this.phase==='run') this._banner(`💨 ${p.m.name} stürzt ab!`, null, 1100);
   }
@@ -1335,7 +1348,7 @@ export class GlassBridge {
       if(p.aim){
         let show = false;
         if(p.alive && !p.done && p.state==='ground' && this.phase==='run'){
-          const dd = this._humanDir(p); let dx = dd.x, dz = dd.z;
+          const dd = this._tasten(p); let dx = dd.x, dz = dd.z;
           if(Math.hypot(dx,dz) < 0.2){ dx = 0; dz = 1; }
           const l = Math.hypot(dx,dz); const a = this._aimJump(p, dx/l, dz/l);
           if(a){ show = true; p.aim.position.set(a.x, 0.06, a.z); p.aim.material.opacity = 0.55 + Math.sin(t*8)*0.25; }

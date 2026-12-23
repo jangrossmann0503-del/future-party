@@ -209,12 +209,17 @@ function renderParty(){
 
 const party = new Party({
   onState: (list, info)=>{ partyInfo = info; applyMembers(list); },
-  onStart: rules=>{ if(mode==='minispiel') verlasseMinispiel('lobby'); runCountdown(cleanRules(rules)); },
-  onLobby: ()=>{ if(mode==='minispiel') verlasseMinispiel('lobby'); else leaveBoard(); },
+  onStart: rules=>{ if(mode==='minispiel') verlasseMinispiel('lobby', { still:true }); runCountdown(cleanRules(rules)); },
+  onLobby: ()=>{ if(mode==='minispiel') verlasseMinispiel('lobby', { still:true }); else leaveBoard(); },
   onStatus: msg=>{ $('netStatus').textContent = msg; },
   onError: msg=>toast(msg),
-  onHostLost: ()=>{ createOwnParty(); },
+  onHostLost: ()=>{ if(mgLauf?.netz) verlasseMinispiel('lobby', { still:true }); createOwnParty(); },
+  onSpiel: (m, von)=>netzNachricht(m, von),
+  onWeg: id=>netzWeg(id),
+  onNeu: id=>{ if(mgLauf?.netz) party.sende({ t:'mglaeuft', id:mgLauf.netz.spiel }, [id]); },
 });
+addEventListener('pagehide', e=>{ if(!e.persisted) party.leave(); });      // die anderen merken es sofort
+document.addEventListener('visibilitychange', ()=>starter.netz?.hintergrund(document.hidden));
 
 window.__party = party;   // zum Debuggen in der Konsole
 async function createOwnParty(){
@@ -523,8 +528,50 @@ $('btnBackLobby').addEventListener('click', ()=>{ if(partyInfo.isHost) party.bac
 // Vom Spielbrett aus (z. B. wenn jemand auf einem Ereignisfeld landet):
 //   const ranking = await spieleMinispiel('kartoffel', { nochmal:false });   // [{ id, name, place, … }] oder null bei Abbruch
 // Vom Brett aus gestartet, bekommen alle Figuren danach ihre Sparks (10, 7, 5, sonst 2). In der Lobby gibt es nichts.
-// Noch nicht online: Jeder spielt für sich, die anderen Menschen der Party werden hier von Bots gesteuert.
-let mgLauf = null;           // { zurueck:'lobby'|'board', ergebnis, fertig }
+// Aus der Lobby startet der Host ein Minispiel für die ganze Party (starteFuerAlle). Ablauf der Nachrichten:
+//   Host → alle  mg { nr, id, saat, diff, spieler }    alle laden dasselbe Spiel mit demselben Zufall
+//   Gast → Host  mgda { nr }                           fertig geladen. Sind alle da, gibt der Host den Takt vor (minigames/netz.js)
+//   Gast → Host  mgweg { nr }                          steigt aus, ein Bot spielt für ihn weiter
+//   Host → alle  mgende { nr }                         alle zurück in die Lobby
+// Vom Brett aus spielt jeder noch für sich, die anderen Menschen der Party werden dabei von Bots gesteuert.
+let mgLauf = null;           // { zurueck:'lobby'|'board', ergebnis, fertig, netz }
+const WARTE_MAX = 25000;     // so lange wartet der Host höchstens auf Geräte, die noch laden. Sie holen danach auf
+const menschen = ()=>members.filter(m=>!m.bot).length;
+function starteFuerAlle(id){
+  const def = minispiel(id); if(!def || !party.isHost) return;
+  const alte = members.filter(m=>!m.bot && !party.passt(m.id));
+  if(alte.length) toast(`${alte.map(m=>m.name).join(' und ')} ${alte.length>1 ? 'haben' : 'hat'} noch die alte Version und muss die Seite neu laden. So lange spielt ein Bot.`);
+  const spieler = members.slice(0, def.max).map(m=>({ id:m.id, name:m.name, color:m.color, skin:m.skin, bot:m.bot || alte.includes(m) }));
+  const m = { t:'mg', nr:Math.random().toString(36).slice(2,8), id, saat:(Math.random()*2**31)|0, diff:rules.difficulty, spieler };
+  party.sende(m, spieler.filter(s=>!s.bot).map(s=>s.id)); return spieleOnline(m);
+}
+function spieleOnline(m){ return spieleMinispiel(m.id, { netz:{ nr:m.nr, spiel:m.id, saat:m.saat|0, diff:m.diff, spieler:m.spieler, host:party.isHost, da:new Set(), weg:new Set(), post:[] } }); }
+function netzNachricht(m, von){
+  const N = mgLauf?.netz;
+  if(party.isHost){
+    if(!N || N.nr!==m.nr && m.t!=='e' && m.t!=='b') return;
+    if(m.t==='mgda'){ N.da.add(von); N.pruefe?.(); }
+    else if(m.t==='mgweg') netzWeg(von);
+    else if(starter.netz && !N.weg.has(von)) starter.netz.vonGast(von, m);
+    return;
+  }
+  if(m.t==='mg'){
+    if(mode==='title' || counting || !minispiel(m.id) || !Array.isArray(m.spieler) || !m.spieler.some(s=>s.id===party.myId)) return party.sende({ t:'mgweg', nr:m.nr });
+    if(mode==='board'){ closePanels(); game.stop(); $('boardHud').classList.add('hidden'); mode = 'lobby'; }
+    spieleOnline(m);
+  }
+  else if(m.t==='mglaeuft') toast(`Die anderen spielen gerade ${minispiel(m.id)?.name || 'ein Minispiel'}. Beim nächsten Spiel bist du dabei.`);
+  else if(!N) return;
+  else if(m.t==='mgende'){ if(m.nr===N.nr || m.nr===mgLauf.naechstes?.nr) verlasseMinispiel('lobby', { still:true }); }
+  else if(starter.netz && N.bereit) starter.netz.vonHost(m); else N.post.push(m);
+}
+/** Ein Mitspieler ist aus dem laufenden Minispiel ausgestiegen */
+function netzWeg(id){
+  const N = mgLauf?.netz; if(!N?.host || N.weg.has(id)) return;
+  const s = N.spieler.find(s=>s.id===id && !s.bot); if(!s) return;
+  N.weg.add(id); if(N.laeuft) starter.netz?.gegangen(id); N.pruefe?.();
+  toast(`${s.name} ist ausgestiegen. Ein Bot spielt weiter.`);
+}
 function minispielSpieler(def){
   const me = members.find(m=>m.isMe) || members[0];
   const list = members.slice(0, def.max).map(m=>({ id:m.id, name:m.name, color:m.color, skin:m.skin, bot:m!==me, human:m===me ? 0 : null }));
@@ -535,10 +582,16 @@ function minispielSpieler(def){
   }
   return list;
 }
-async function spieleMinispiel(id, { nochmal=true, faktor=1 }={}){
+async function spieleMinispiel(id, { nochmal=true, faktor=1, netz=null }={}){
   const def = minispiel(id);
+  if(netz && mgLauf){      // Host hat „Nochmal“ gedrückt (oder schon das nächste Spiel gestartet): hinter der Blende wechseln
+    $('fadeText').textContent = (def?.name || 'Minispiel') + ' wird geladen …'; closePanels(); fade(true, true, id);
+    const alt = mgLauf; alt.naechstes = netz; await new Promise(r=>setTimeout(r, 750));
+    if(mgLauf!==alt || alt.naechstes!==netz) return null;
+    verlasseMinispiel('lobby', { still:true, blende:true });
+  }
   if(!def || mgLauf || counting || !(mode==='lobby' || (mode==='board' && game.mode==='free'))) return null;
-  const lauf = mgLauf = { zurueck:mode, ergebnis:null, lohn:new Map(), faktor };
+  const lauf = mgLauf = { zurueck:mode, ergebnis:null, lohn:new Map(), faktor, netz };
   const fertig = new Promise(r=>lauf.fertig = r);
   closePanels(); setTab('lobby');
   $('fadeText').textContent = def.name + ' wird geladen …';
@@ -546,7 +599,9 @@ async function spieleMinispiel(id, { nochmal=true, faktor=1 }={}){
   const alt = mode; mode = 'minispiel'; game.wurfAbbrechen();
   music.duck(0);
   await new Promise(r=>setTimeout(r, 750));
-  try{ if(mgLauf===lauf) await starter.lade(id); }
+  const online = netz && { host:netz.host, wirt:netz.spieler.find(s=>members.some(m=>m.host && m.id===s.id))?.id, ich:party.myId, saat:netz.saat, sende:m=>party.sende(m, netz.host ? netz.spieler.filter(s=>!s.bot && !netz.weg.has(s.id)).map(s=>s.id) : null), sperre:()=>!!openPanel || document.hidden,
+    spieler:netz.spieler.map(s=>({ ...s, mensch:!s.bot, bot:s.id!==party.myId, human:s.id===party.myId ? 0 : null })) };
+  try{ if(mgLauf===lauf) await starter.lade(id, online); }
   catch(err){
     console.error(err);
     if(mgLauf===lauf){ mgLauf = null; mode = alt; starter.weg(); music.duck(1); fade(false); toast('Das Minispiel konnte nicht geladen werden.'); if(alt==='lobby') applyMembers(members); }
@@ -556,32 +611,47 @@ async function spieleMinispiel(id, { nochmal=true, faktor=1 }={}){
   $('hud').classList.add('hidden'); $('boardHud').classList.add('hidden');
   tags.forEach(el=>el.style.opacity=0);
   renderPass.scene = starter.scene; bildstil('lobby'); renderer.toneMappingExposure = 0.95; bloom.strength = starter.glow;
-  const players = minispielSpieler(def);
+  const players = online ? online.spieler : minispielSpieler(def);
   const los = ()=>starter.start({
-    players, difficulty:(lauf.zurueck==='board' ? game.rules : rules).difficulty,
-    onFinish:r=>{ lauf.ergebnis = r; r.forEach(e=>lauf.lohn.set(e.id, (lauf.lohn.get(e.id)||0)+coinsFor(e.place)*faktor)); },      // jede Runde „Nochmal“ zählt dazu
-    onAgain:nochmal ? los : undefined,
+    players, difficulty:netz ? netz.diff : (lauf.zurueck==='board' ? game.rules : rules).difficulty,
+    onFinish:r=>{ if(starter.netz) starter.netz.fertig = true; lauf.ergebnis = r; r.forEach(e=>lauf.lohn.set(e.id, (lauf.lohn.get(e.id)||0)+coinsFor(e.place)*faktor)); },      // jede Runde „Nochmal“ zählt dazu
+    onAgain:netz ? (netz.host ? ()=>starteFuerAlle(id) : undefined) : nochmal ? los : undefined,
     onExit:()=>verlasseMinispiel(),
-  });
+  }, camera);
   los();
-  try{ starter.update(0, camera); }catch(e){}
+  if(!netz) try{ starter.update(0, camera); }catch(e){}
   await aufwaermen(starter.scene, ()=>mgLauf===lauf && !!starter.spiel);
   if(mgLauf!==lauf) return fertig;
+  if(netz){ await alleDa(lauf); if(mgLauf!==lauf) return fertig; if(document.hidden) starter.netz.hintergrund(true); }
   $('btnMinispielMenue').classList.remove('hidden');
   setTimeout(()=>fade(false), 150);
   return fertig;
 }
+/** Online: warten, bis alle geladen haben und der Host den Takt gibt */
+function alleDa(lauf){
+  const N = lauf.netz, L = starter.netz, gast = N.spieler.filter(s=>!s.bot && s.id!==party.myId);
+  $('fadeText').textContent = N.host ? 'Warte auf deine Mitspieler …' : 'Warte auf die anderen …';
+  N.bereit = true; N.post.splice(0).forEach(m=>L.vonHost(m));
+  return new Promise(ok=>{
+    if(!N.host){ party.sende({ t:'mgda', nr:N.nr }); const w = ()=>{ if(L.los || mgLauf!==lauf) ok(); else setTimeout(w, 50); }; w(); return; }
+    gast.forEach(s=>{ if(!members.some(m=>m.id===s.id)) N.weg.add(s.id); });
+    let lief = false; const los = ()=>{ if(lief) return; lief = true; clearTimeout(uhr); N.pruefe = null; N.laeuft = true; N.weg.forEach(id=>L.gegangen(id)); if(mgLauf===lauf) L.los = true; ok(); };
+    const uhr = setTimeout(los, WARTE_MAX);
+    N.pruefe = ()=>{ if(gast.every(s=>N.da.has(s.id) || N.weg.has(s.id))) los(); }; N.pruefe();
+  });
+}
 game.onMinispiel = (id, o)=>{ setTimeout(()=>game.ereignisse.slot.weg(), 750); return spieleMinispiel(id, { nochmal:false, ...o }); };      // Landung auf einem Minispielfeld. Die Slotmaschine geht erst weg, wenn der Ladebildschirm deckt
 window.__minispiel = spieleMinispiel; window.__starter = starter;   // zum Testen in der Konsole
-/** Zurück dorthin, wo das Minispiel gestartet wurde (oder nach ziel) */
-function verlasseMinispiel(ziel){
+/** Zurück dorthin, wo das Minispiel gestartet wurde (oder nach ziel). still: den anderen nichts davon sagen, blende: Bild bleibt verdeckt */
+function verlasseMinispiel(ziel, { still=false, blende=false }={}){
   const lauf = mgLauf; if(!lauf) return;
   mgLauf = null; ziel ||= lauf.zurueck;
+  if(lauf.netz && !still) party.sende({ t:lauf.netz.host ? 'mgende' : 'mgweg', nr:lauf.netz.nr });
   closePanels();
   starter.weg();
   $('btnMinispielMenue').classList.add('hidden');
   bildstil('lobby');
-  music.duck(1); fade(false);
+  if(!blende){ music.duck(1); fade(false); }
   if(ziel==='board'){ mode = 'board'; renderPass.scene = game.scene; bildstil('board'); $('boardHud').classList.remove('hidden'); if(lauf.faktor>1 && lauf.lohn.size) toast('Bonus-Minispiel: Alle bekommen doppelte Sparks!'); game.auszahlen(lauf.lohn).finally(()=>lauf.fertig(lauf.ergebnis)); return; }
   else {
     if(lauf.zurueck==='board') game.stop();
@@ -590,11 +660,21 @@ function verlasseMinispiel(ziel){
   }
   lauf.fertig(lauf.ergebnis);
 }
-function zeigeMinispielMenue(){ if(!starter.spiel) return; showPanel('panelMinispielMenue'); starter.pausiere(true); }
+function zeigeMinispielMenue(){ if(!starter.spiel) return;
+  const N = mgLauf?.netz; $('mgMenueTitel').textContent = N ? 'Menü' : 'Pause';
+  $('mgMenueHinweis').textContent = !N ? '' : N.host ? 'Das Spiel läuft für alle weiter. Beendest du es, kommen alle in die Lobby zurück.' : 'Das Spiel läuft für alle weiter. Steigst du aus, spielt ein Bot für dich weiter.';
+  $('btnMinispielEnde').textContent = !N ? 'Minispiel beenden' : N.host ? 'Für alle beenden' : 'Aussteigen';
+  showPanel('panelMinispielMenue'); starter.pausiere(true); }
 // In der Pause bekommen die Spiele keine Tasten, und Klicks ins Menü sind keine Klicks ins Spiel
-addEventListener('keydown', e=>{ if(starter.pause && e.key!=='Escape') e.stopImmediatePropagation(); }, true);
+addEventListener('keydown', e=>{ if((starter.pause || mgLauf?.netz && openPanel) && e.key!=='Escape') e.stopImmediatePropagation(); }, true);
 ['mousedown','mousemove','mouseup','wheel','contextmenu'].forEach(ev=>$('panelMinispielMenue').addEventListener(ev, e=>e.stopPropagation()));
 
+/** Klick in der Liste: In der Lobby startet der Host für alle, allein oder vom Brett aus spielt man nur auf diesem Gerät */
+function waehleMinispiel(id){
+  if(mode!=='lobby' || menschen()<2) return spieleMinispiel(id);
+  if(!party.isHost) return toast('Nur der Host kann ein Minispiel starten. Sag ihm, was du spielen willst!');
+  if(!mgLauf && !counting) return starteFuerAlle(id);
+}
 function zeigeMinispiele(){
   const grid = $('minispielGrid');
   if(!grid.children.length) MINISPIELE.forEach(m=>{
@@ -602,10 +682,11 @@ function zeigeMinispiele(){
     const img = document.createElement('img'); img.src = spielbild(m.id); img.alt = '';
     const n = document.createElement('b'); n.textContent = m.name;
     const t = document.createElement('span'); t.textContent = m.text;
-    b.append(img, n, t); b.addEventListener('click', ()=>spieleMinispiel(m.id)); grid.append(b);
+    b.append(img, n, t); b.addEventListener('click', ()=>waehleMinispiel(m.id)); grid.append(b);
   });
-  const andere = members.filter(m=>!m.bot && !m.isMe).length, allein = members.length<2;
-  $('minispielHinweis').textContent = andere ? 'Noch nicht online: Du spielst nur auf deinem Gerät, deine Freunde werden dabei von Bots gesteuert.'
+  const andere = menschen()>1, allein = members.length<2;
+  $('minispielHinweis').textContent = andere && mode==='board' ? 'Vom Spielbrett aus spielst du nur auf deinem Gerät. Zusammen spielt ihr aus der Lobby.'
+    : andere ? (partyInfo.isHost ? 'Du bist der Host: Such ein Spiel aus, dann startet es für alle in der Party.' : 'Der Host sucht das Minispiel aus und startet es für alle.')
     : allein ? 'Du bist allein in der Party, deshalb spielen drei Bots mit.' : 'Es spielen alle aus deiner Party mit.';
   showPanel('panelMinispiele');
   grid.scrollTop = 0; blendeMinispiele();
@@ -631,7 +712,7 @@ function frame(){
   if(waermt){ wacht.ruhe = 60; requestAnimationFrame(frame); return; }      // hinter der Blende wird noch geladen
   t += dt; wache(ms);
   if(mode==='minispiel' && starter.spiel?.active){
-    starter.update(dt, camera);
+    starter.update(starter.netz ? Math.min(ms/1000, 0.1) : dt, camera);
     composer.render(dt);
     if(settings.fps){ fpsAcc+=dt; fpsN++; if(fpsAcc>0.5){ $('fps').textContent = Math.round(fpsN/fpsAcc)+' FPS'; fpsAcc=0; fpsN=0; } }
     requestAnimationFrame(frame);

@@ -20,6 +20,7 @@
 // (Lenken -1…1, Boost an/aus). Für den Online-Modus läuft sie später nur beim Host, die Geräte schicken
 // nur ihre Eingaben und bekommen Positionen + neue Spurpunkte zurück.
 import * as THREE from 'three';
+import { istMensch, eingabe, kosmetik } from './netz.js';
 import { buildCity } from '../city.js';
 import { createCharacter } from '../characters.js';
 import { showIntro, showPodium, isPodiumActive, pickAwards, getFx, sounds, announce } from './common.js';
@@ -609,6 +610,7 @@ export class BikeLine {
   constructor({ getVolume }={}){
     this.arena = buildArena();
     this.scene = this.arena.scene;
+    kosmetik(this.arena, 'update'); kosmetik(this, '_updateVisuals', '_updateCamera', '_drawMap', '_status', '_banner', '_flash', '_explode', '_confetti', '_beam', '_sparkle');
     this.audio = new RideMusic(getVolume);
     this.players = []; this.fx = [];
     this.keys = new Set();
@@ -692,7 +694,7 @@ export class BikeLine {
       const chip = document.createElement('div'); chip.className = 'mg-chip'; chip.style.setProperty('--c', m.color);
       const dot = document.createElement('i'); const nm = document.createElement('span'); nm.textContent = m.name; chip.append(dot, nm); this.hud.chips.append(chip);
       return {
-        i, m, c, bike, trail, tag, chip, bot:m.human==null,
+        i, m, c, bike, trail, tag, chip, bot:!istMensch(m),
         alive:true, pos, h, steer:0, speed:SPEED, energy:0.6, boosting:false, near:false, show:0,
         outT:-99, dist:0, lean:0, bones:null, boneCheck:0,
         ai:{ t:Math.random()*0.2, steer:0, boost:false, hand:Math.random()<0.5 ? -1 : 1 },
@@ -931,7 +933,9 @@ export class BikeLine {
   _alive(){ return this.players.filter(p=>p.alive); }
 
   // ---------- Eingaben ----------
-  _humanInput(p){
+  _humanInput(p){ const N = eingabe(p); return N ? { steer:N.x||0, boost:!!N.b } : this._tasten(p); }
+  netzLies(){ const p = this._me(); if(!p) return null; const i = this._tasten(p); return { x:i.steer, b:i.boost }; }
+  _tasten(p){
     const K = this.keys, solo = !this.players.some(o=>o.m.human===1);
     let l, r, b;
     if(p.m.human===0){
@@ -961,7 +965,7 @@ export class BikeLine {
       for(const o of this.players){
         if(o===p || !o.alive) continue;
         const ox = o.pos.x + Math.sin(o.h)*o.speed*tt, oz = o.pos.z + Math.cos(o.h)*o.speed*tt;
-        if((ox-x)**2 + (oz-z)**2 < 6.25) return s;
+        if((ox-x)*(ox-x) + (oz-z)*(oz-z) < 6.25) return s;
       }
     }
     return len;
@@ -1101,7 +1105,7 @@ export class BikeLine {
       p.steer += (inp.steer - p.steer)*Math.min(1, dt*(p.bot ? 9 : 12));
       const wasBoost = p.boosting;
       p.boosting = inp.boost && p.energy > 0.02;
-      if(p.boosting){ p.energy = Math.max(0, p.energy - dt*0.5); if(!wasBoost){ p.st.boosts++; if(!p.bot) this.audio.boost(); } }
+      if(p.boosting){ p.energy = Math.max(0, p.energy - dt*0.5); if(!wasBoost){ p.st.boosts++; if(p.m.human!=null) this.audio.boost(); } }
       else p.energy = Math.min(1, p.energy + dt*(p.near ? 0.32 : 0.09));
       const target = p.boosting ? BOOST : SPEED;
       p.speed += (target - p.speed)*Math.min(1, dt*(p.boosting ? 5 : 2.5));
@@ -1122,10 +1126,10 @@ export class BikeLine {
       if(d < HIT){ crashed.push({ p, by:this._hitOwner, why:'trail' }); continue; }
       const wasNear = p.near;
       p.near = d < NEAR;
-      if(p.near){ p.st.close += dt; if(!wasNear && !p.bot) this.audio.spark(); }
+      if(p.near){ p.st.close += dt; if(!wasNear && p.m.human!=null) this.audio.spark(); }
       for(const o of this.players){
         if(o===p || !o.alive || p.geist>0 || o.geist>0) continue;
-        if((p.pos.x-o.pos.x)**2 + (p.pos.z-o.pos.z)**2 < 1.0){ crashed.push({ p, by:o, why:'bike' }); break; }
+        if(Math.hypot(p.pos.x-o.pos.x, p.pos.z-o.pos.z) < 1.0){ crashed.push({ p, by:o, why:'bike' }); break; }
       }
     }
     if(crashed.length){

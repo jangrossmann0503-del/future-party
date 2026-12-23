@@ -22,6 +22,7 @@
 // _step() und die Ampel laufen nur beim Host; Schüsse schickt das Gerät des Wächters als Strahl (Ursprung + Richtung),
 // der Host prüft den Treffer und meldet ihn an alle.
 import * as THREE from 'three';
+import { istMensch, netzAn, eingabe, befehl, mische, kosmetik } from './netz.js';
 import { createCharacter } from '../characters.js';
 import { SKINS } from '../skins.js';
 import { showIntro, showPodium, isPodiumActive, pickAwards, getFx, announce } from './common.js';
@@ -765,6 +766,7 @@ export class RedLightGuard {
     this.w = buildWorld();
     this.scene = this.w.scene;
     this.snd = new Sound(getVolume);
+    kosmetik(this.w, 'update'); kosmetik(this, '_updateVisuals', '_updateCamera', '_updateLaser', '_leisteZeichnen', '_hud', '_status', '_banner', '_flash', '_signal', '_tracer', '_muzzle', '_shield', '_beam', '_sparkle', '_confetti');
     this.players = []; this.decoys = []; this.fx = [];
     this.keys = new Set();
     this.touch = { x:0, z:0, active:false };
@@ -864,7 +866,8 @@ export class RedLightGuard {
     // Wächter bestimmen. Mit zwei Menschen am Gerät laufen beide, der Wächter ist ein Bot.
     let gi;
     const bots = order.map((m,i)=>i).filter(i=>order[i].human==null);
-    if(humans.length>=2 || guard==='bot') gi = bots.length ? bots[(Math.random()*bots.length)|0] : (Math.random()*order.length)|0;
+    if(netzAn()) gi = (Math.random()*order.length)|0;       // online hat jeder seinen eigenen Bildschirm: jeder kann Wächter werden
+    else if(humans.length>=2 || guard==='bot') gi = bots.length ? bots[(Math.random()*bots.length)|0] : (Math.random()*order.length)|0;
     else if(guard==='me') gi = order.findIndex(m=>m.human===0);
     else gi = (Math.random()*order.length)|0;
     if(gi<0) gi = 0;
@@ -872,7 +875,7 @@ export class RedLightGuard {
     this.len = courseLen(nRun);
     this.timeLeft = this.timeTotal = timeLimit(this.len);
     this.course = buildCourse(this.len, this.seed);
-    this.w.world.add(this.course.group);
+    this.w.world.add(this.course.group); this.course.group.updateMatrixWorld(true);
     this._buildHud();
     const startZ = this.course.startZ;
     this.nx = nxRoot(); this.leiste = geisterLeiste(this.nx); zeitlupeAus(); this.rauch = []; this._spukKnopf = false;
@@ -894,7 +897,7 @@ export class RedLightGuard {
       const tag = document.createElement('div'); tag.className = 'rl-tag' + (m.human!=null ? ' you' : ''); tag.style.setProperty('--c', m.color); tag.textContent = m.name; this.hud.tags.append(tag);
       const chip = document.createElement('div'); chip.className = 'rl-chip' + (isGuard ? ' guard' : ''); chip.style.setProperty('--c', m.color);
       const dot = document.createElement('i'); const nm = document.createElement('span'); nm.textContent = m.name; chip.append(dot, nm); this.hud.chips.append(chip);
-      const p = { m, c, body, tag, chip, bot:m.human==null, role:isGuard ? 'guard' : 'runner',
+      const p = { m, c, body, tag, chip, bot:!istMensch(m), role:isGuard ? 'guard' : 'runner',
         alive:true, done:false, finishT:null, pos:V(0,0,0), last:V(0,0,0), vel:V(0,0,0), speed:0, face:Math.PI, moving:false, runSpeed:1,
         marked:false, hidden:false, outT:0, y:0, stunT:0,
         st:{ marks:0, hidden:0, hits:0, miss:0, shots:0, knapp:0, spuk:0 }, rauch:neu('R2') ? 1 : 0, spuk:null, spukCd:0,
@@ -929,7 +932,7 @@ export class RedLightGuard {
     };
     // gleichmäßig über die ganze Strecke verteilt (in Streifen), auch kurz vor dem Ziel
     const z0 = GOAL_R + 1.6, z1 = startZ - 1, band = (z1 - z0)/nDecoy;
-    const dOrder = [...Array(nDecoy).keys()].sort(()=>Math.random()-0.5);
+    const dOrder = mische([...Array(nDecoy).keys()]);
     for(const i of dOrder){
       for(let tries=0; tries<40; tries++){
         const spread = tries < 25 ? 1 : 2.5;
@@ -1184,7 +1187,21 @@ export class RedLightGuard {
   }
 
   // ---------- Läufer ----------
-  _humanInput(p){
+  netzLies(){
+    const p = this.players.find(q=>q.m.human===0); if(!p) return null;
+    if(p.role==='guard'){ if(!this._cam) return null; const d = this._cam.getWorldDirection(new THREE.Vector3()); return { ziel:[d.x, d.y, d.z] }; }
+    return this._tasten(p);
+  }
+  netzBefehl(p, name, w){
+    if(name==='schuss'){ if(p===this.guard && this._canShoot() && Array.isArray(w)) this._fire(V(+w[0]||0, +w[1]||0, +w[2]||0), this._ziele()[w[3]]); }
+    else if(p.role!=='runner') return;
+    else if(name==='extra') this._extraVon(p);
+    else if(name==='spuk' && !p.alive && p.spuk){ const d = this.decoys[w]; if(d && this._spukFrei(d, p)) p.spuk = d; }
+  }
+  /** Alles, was ein Schuss treffen kann, in fester Reihenfolge */
+  _ziele(){ return [...this.course.colliders, ...this.decoys.map(d=>d.hit), ...this._runners().map(p=>p.hit)]; }
+  _humanInput(p){ return eingabe(p) || this._tasten(p); }
+  _tasten(p){
     const k = this.keys, set = p.m.human;
     let x=0, z=0;
     const two = this.players.filter(o=>o.m.human!=null && o.role==='runner').length>1;
@@ -1229,8 +1246,10 @@ export class RedLightGuard {
   }
   /** Leertaste: lebender Läufer wirft Rauch, ausgeschiedener lässt seinen Statisten zappeln */
   _extra(set){
-    if(!['green','warn','red'].includes(this.phase)) return;
-    const p = this.players.find(q=>q.m.human===set && q.role==='runner'); if(!p || p.done) return;
+    const p = this.players.find(q=>q.m.human===set && q.role==='runner'); if(p && !befehl('extra')) this._extraVon(p);
+  }
+  _extraVon(p){
+    if(p.done || !['green','warn','red'].includes(this.phase)) return;
     if(p.alive) this._rauchen(p); else this._zappeln(p);
   }
   _rauchen(p){
@@ -1245,7 +1264,7 @@ export class RedLightGuard {
     }
     this.rauch.push({ x:p.pos.x, z:p.pos.z, t:0, grp, w });
     this.snd.noise(0.9, { vol:0.35, freq:1800, type:'bandpass', end:300 }); this.snd.tone(200, 0.25, { type:'sine', vol:0.2, slide:0.5 });
-    if(!p.bot) this._banner('💨 Rauchbombe!', 'Kurz sieht er dich nicht', 1000);
+    if(p.m.human!=null) this._banner('💨 Rauchbombe!', 'Kurz sieht er dich nicht', 1000);
     this.emotes?.bot(p, 3, 0.5, 0.2);
   }
   _rauchWeg(r){ r.grp.parent?.remove(r.grp); r.w.forEach(x=>x.m.dispose()); }
@@ -1266,7 +1285,7 @@ export class RedLightGuard {
   }
   _spukKlick(x, y){
     const p = this.players.find(q=>q.m.human===0 && q.role==='runner' && !q.alive), d = this._spukUnter(x, y); if(!p || !d) return;
-    p.spuk = d; this._ichSpuk = d; this.snd.tone(880, 0.12, { type:'sine', vol:0.1, slide:1.4 });
+    if(!befehl('spuk', this.decoys.indexOf(d))) p.spuk = d; this._ichSpuk = d; this.snd.tone(880, 0.12, { type:'sine', vol:0.1, slide:1.4 });
   }
   _zappeln(p){
     if(!neu('R1') || !p.spuk || p.spuk.down || p.spukCd>0) return;
@@ -1295,7 +1314,7 @@ export class RedLightGuard {
         // am liebsten einer in der Nähe der anderen
         const o = this._inPlay()[0]; l.sort((a,b)=>Math.abs(a.pos.z-(o?.pos.z ?? 20)) - Math.abs(b.pos.z-(o?.pos.z ?? 20))); p.spuk = l[(Math.random()*Math.min(5,l.length))|0]; }
       if(p.bot){ if(this.phase==='red' && p.spukRot!==this.redCount && this.phaseT>0.5){ p.spukRot = this.redCount; if(Math.random()<0.4) this._zappeln(p); } }
-      else if(!ich) ich = p;
+      else if(!ich && p.m.human!=null) ich = p;
     }
     if(ich && spiel && ich.spuk && !this._guardHuman()){
       if(!this.spukRing){ this.spukRing = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.85, 36), new THREE.MeshBasicMaterial({ color:new THREE.Color(1.2,2.4,3), transparent:true, opacity:0.9, depthWrite:false })); this.spukRing.rotation.x = -Math.PI/2; }
@@ -1372,7 +1391,7 @@ export class RedLightGuard {
         if(!vis) p.st.hidden += dt;
         if(this.phaseT>GRACE && p.speed>MOVE_EPS && vis && !p.marked){
           p.marked = true; p.st.marks++;
-          if(!p.bot){ this._flash('#ff3040'); this.snd.seen(); if(!this._guardHuman()) this._banner('👁 GESEHEN!', 'Steh still – oder ab hinter eine Wand!', 1100); }
+          if(p.m.human!=null){ this._flash('#ff3040'); this.snd.seen(); if(!this._guardHuman()) this._banner('👁 GESEHEN!', 'Steh still – oder ab hinter eine Wand!', 1100); }
         }
       } else p.hidden = false;
     }
@@ -1420,7 +1439,7 @@ export class RedLightGuard {
     this.snd.finish(); this._sparkle(p.pos, '#ffd23f', 18); p.c.cheer();
     p.chip.classList.add('done');
     if(this.timeLeft<4 && this.timeLeft>0) zeitlupe(0.6, 0.35);
-    if(!p.bot) this._banner(this.timeLeft<4 ? '🏁 LETZTE SEKUNDE!' : '🏁 IM ZIEL!', `nach ${p.finishT.toFixed(1).replace('.',',')} s`, 1600);
+    if(p.m.human!=null) this._banner(this.timeLeft<4 ? '🏁 LETZTE SEKUNDE!' : '🏁 IM ZIEL!', `nach ${p.finishT.toFixed(1).replace('.',',')} s`, 1600);
     else if(this._guardHuman()) this._banner(`${p.m.name} ist im Ziel`, null, 1000);
   }
   _eliminate(p){
@@ -1430,7 +1449,7 @@ export class RedLightGuard {
     p.chip.classList.add('out'); p.tag.classList.add('hidden');
     p.progress = Math.max(0, Math.hypot(p.pos.x,p.pos.z) - GOAL_R);
     this.emotes?.menge(2, p, 0.12);
-    if(!p.bot){ zeitlupe(0.6, 0.3); this._flash('#ff3040'); this._banner('💥 ERWISCHT!', neu('R1') ? 'Gleich spukst du weiter …' : 'Du bist raus.', 1800); }
+    if(p.m.human!=null){ zeitlupe(0.6, 0.3, true); this._flash('#ff3040'); this._banner('💥 ERWISCHT!', neu('R1') ? 'Gleich spukst du weiter …' : 'Du bist raus.', 1800); }
     else this._banner(`💥 ${p.m.name} erwischt!`, null, 1100);
   }
 
@@ -1466,7 +1485,7 @@ export class RedLightGuard {
     if(z0 > GOAL_R + 6 && Math.random() < 0.35 + L.cover*0.6){
       const cand = this.course.obstacles.filter(o=>o.maxZ < z0 - 2.5 && o.maxZ > z0 - 11);
       if(cand.length){
-        cand.sort((a,b)=>Math.abs(a.x-p.pos.x)-Math.abs(b.x-p.pos.x) + rnd(-3,3));
+        cand.forEach(c=>{ c.lust = Math.abs(c.x-p.pos.x)+rnd(-1.5,1.5); }); cand.sort((a,b)=>a.lust-b.lust);
         const o = cand[0];
         const w = o.maxX - o.minX;
         return V(o.x + rnd(-w*0.25, w*0.25), 0, o.maxZ + R_PLAYER + 0.45);
@@ -1581,7 +1600,7 @@ export class RedLightGuard {
       const o = this.ray.ray.origin, d = this.ray.ray.direction;
       end = d.y < -0.01 ? o.clone().addScaledVector(d, -o.y/d.y) : o.clone().addScaledVector(d, 120);
     }
-    this._fire(end, hit?.object);
+    if(!befehl('schuss', [end.x, end.y, end.z, hit ? this._ziele().indexOf(hit.object) : -1])) this._fire(end, hit?.object);
   }
   /** Schuss ausführen und auswerten. obj: getroffenes Objekt (Wand, Statist, Läufer) */
   _fire(end, obj){
@@ -1609,7 +1628,7 @@ export class RedLightGuard {
     if(!neu('R4')) return;
     let best = null, bd = KNAPP; for(const p of this._inPlay()){ const d = Math.hypot(p.pos.x-end.x, p.pos.z-end.z); if(d<bd){ bd = d; best = p; } }
     if(!best) return; best.st.knapp++;
-    if(best.m.human!=null){ this._banner('Knapp vorbei!', 'Das war haarscharf', 1000); this.snd.noise(0.3, { vol:0.25, freq:5000, type:'bandpass', end:700 }); if(getFx().shake) this._puls = 0.5; }
+    if(istMensch(best.m)){ if(best.m.human==null) return; this._banner('Knapp vorbei!', 'Das war haarscharf', 1000); this.snd.noise(0.3, { vol:0.25, freq:5000, type:'bandpass', end:700 }); if(getFx().shake) this._puls = 0.5; }
     else this.emotes?.bot(best, 2, 0.8, 0);
   }
   _decoyDown(d){
@@ -1626,7 +1645,7 @@ export class RedLightGuard {
     // Figur: bei Grün weggedreht, bei Rot zur Strecke
     let wantYaw = Math.PI;
     if(red || this.phase==='end'){
-      if(g.bot || !this._guardHuman()){
+      if(g.bot){
         // Bot zielt mit dem Laser
         if(red){
           if(ai.target?.fallT!=null || ai.target?.zapVon && ai.target.down) ai.target = null;
@@ -1656,6 +1675,8 @@ export class RedLightGuard {
           this._laserAt = this._laserAt || V(0,1,20);
           this._laserAt.lerp(lookTo, k);
         }
+      } else if(eingabe(g)){
+        this._laserAt = this._laserAt || V(0,1,20); const z = eingabe(g).ziel; if(z) this._laserAt.set(EYE.x+z[0]*30, EYE.y+z[1]*30, EYE.z+z[2]*30);
       } else if(this._cam){
         this._laserAt = this._laserAt || V(0,1,20);
         const d = this._cam.getWorldDirection(this._v);

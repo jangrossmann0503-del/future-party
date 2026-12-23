@@ -93,7 +93,9 @@ Alle elf laufen im Hauptspiel: Hot Potato (`kartoffel`), Reise nach Jerusalem (`
 - Zum Ausprobieren: Tab „Minispiele“ in der Lobby oder Knopf „Minispiele“ auf dem Spielbrett. Pause oben links oder Esc.
 - Im Hauptspiel gibt es vor einem Minispiel keine Auswahl mehr: Skin, Spieler und Schwierigkeit kommen aus Lobby und Spielregeln. Die Auswahl (Skin, Spieleranzahl …) steht nur auf den Testseiten.
 - Allein in der Party spielen drei Bots mit.
-- **Noch nicht online:** Ein Minispiel läuft nur auf dem Gerät, das es startet. Andere Menschen in der Party übernimmt dort ein Bot.
+- **Online zusammen spielen:** Sind mehrere Menschen in der Party, startet der Host ein Minispiel aus der Lobby für alle (`starteFuerAlle` in `js/main.js`). Bots spielen nur mit, wenn der Host sie in die Party geholt hat oder wenn jemand mitten im Spiel aussteigt.
+- Technik (`js/minigames/netz.js`): Der Host gibt den Takt vor und verschickt nur die Eingaben, jedes Gerät rechnet dasselbe Spiel mit demselben Zufall. Regeln für neue Spiele stehen oben in der Datei. Nach Änderungen an den Minispielen `SPIELSTAND` in `js/net.js` hochzählen, damit niemand mit einer alten Fassung mitrechnet.
+- Vom Spielbrett aus läuft ein Minispiel weiterhin nur auf dem eigenen Gerät, andere Menschen übernimmt dort ein Bot.
 
 ### Aus dem Code starten
 Minispielfelder starten das Spiel von selbst (`game.onMinispiel`). In `js/main.js` gibt es dafür eine Funktion:

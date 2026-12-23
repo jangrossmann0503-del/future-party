@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { buildNacht } from './treppenlauf-nacht.js';
 import { createCharacter } from '../characters.js';
+import { mische, istMensch, eingabe, kosmetik, sobald } from './netz.js';
 import { showIntro, showPodium, announceOne, getFx, pickAwards } from './common.js';
 import { zeigeTafel, TAFEL_ZEIT } from './tafel.js';
 import { leise, spielZeit, zeitlupe, zeitlupeAus, nxRoot, geisterLeiste, createEmotes, istTouch } from './neu.js';
@@ -225,7 +226,8 @@ function buildArena(){
 // ---------- Spiel ----------
 export class StairRun {
   constructor({ getVolume }={}){
-    this.arena = buildArena(); this.scene = this.arena.scene; this.sfx = new Sfx(getVolume); this.musik = new ActionMusik(getVolume, 'treppe'); this.bereitP = ladeModelle();
+    this.arena = buildArena(); this.scene = this.arena.scene; this.sfx = new Sfx(getVolume); this.musik = new ActionMusik(getVolume, 'treppe'); this.geladen = this.bereitP = ladeModelle(); kosmetik(this.arena, 'update');
+    kosmetik(this, '_kamera', '_hudStep', '_etage', '_banner', '_feed', '_status', '_riss', '_beam', '_funken', '_staub', '_welle', '_spur', '_markiere');
     this.welt = new THREE.Group(); this.arena.world.add(this.welt);
     this.players = []; this.sachen = []; this.drohnen = []; this.dosen = []; this.fx = []; this.lager = {}; this.keys = new Set(); this.active = false; this.c = -8; this.shake = 0;
     this.touch = { x:0, z:0, active:false, dash:false, jump:false }; this.maus = false; this._v = V(); this._w = V();
@@ -250,8 +252,8 @@ export class StairRun {
     this._aufstellen(order.map(m=>({ m, punkte:0, siege:0, vorher:0, plus:0, platz:0 })));
     addEventListener('keydown', this._onKey); addEventListener('keyup', this._onKey); addEventListener('mousedown', this._onMouse); addEventListener('mouseup', this._onMouse); addEventListener('blur', this._onBlur);
     this._status('Gleich geht’s los …'); this._abort = new AbortController();
-    const humans = this.players.filter(p=>!p.bot).map(p=>({ name:p.m.name, color:p.m.color, set:p.m.human })), zwei = humans.some(h=>h.set===1);
-    this.bereitP.then(()=>{ if(!this.active || this._abort.signal.aborted) return; return showIntro({
+    const humans = this.players.filter(p=>p.m.human!=null).map(p=>({ name:p.m.name, color:p.m.color, set:p.m.human })), zwei = humans.some(h=>h.set===1);
+    sobald(this.bereitP, ()=>{ if(!this.active || this._abort.signal.aborted) return; return showIntro({
       title:'Treppenlauf', accent:'#ff8a5c', signal:this._abort.signal, tagline:'Himmelstreppe Neustadt bei Nacht · Alle gegen alle',
       rules:[
         { title:'Bleib im Bild', text:'Der Bildschirm läuft die Treppe hoch und wird immer schneller. Wer unten herausfällt, ist raus.' },
@@ -263,14 +265,14 @@ export class StairRun {
       touchControls:[['Joystick','Laufen'],['SPRUNG','Springen'],['HECHT','Hechten und rempeln']],
       humans, botCount:this.players.length-humans.length,
       onCount:n=>{ if(n===0){ this.phase = 'play'; this.phaseT = 0; this.maus = false; this.keys.delete('Space'); this._motto(); announceOne(['Los geht’s!','Und los!']); } },
-    }); }).catch(()=>{});
+    }); })?.catch(()=>{});
   }
   _pool(){ return this.runden>1 ? POOLS[Math.min(2, this.runde-1)] : POOLS[Math.min(2, Math.floor(this.spiel/this.T*3))]; }
   _motto(){ this._banner(this.runden>1 ? MOTTO[(this.runde-1)%3] : 'Lauf!', this.runden>1 ? `Runde ${this.runde} von ${this.runden}` : '', 1500); }
   _aufstellen(liste){
     const n = liste.length; Object.assign(this, { spiel:0, c:-7.6, v:0, out:[], finale:false, shake:0, tafel:null, gewertet:false, etage:0, wurfT:1.6, wandT:rnd(9,12), walzT:rnd(6,8), doseT:5, gefahrT:0 });
     this.arena.farbwahl((this.runde||1)-1); this.maus = false; this.hud.tags.replaceChildren(); this.hud.chips.replaceChildren();
-    const mix = liste.map((_,i)=>i).sort(()=>Math.random()-0.5);
+    const mix = mische(liste.map((_,i)=>i));
     this.players = liste.map(({ m, punkte, siege, vorher, plus, platz, stats },i)=>{
       const x = (mix[i]-(n-1)/2)*Math.min(1.5, 10.4/n), s = -2.6+(mix[i]%2)*0.7;
       const c = createCharacter(m.color), body = new THREE.Group(); body.rotation.order = 'YXZ'; body.scale.setScalar(CHAR_SCALE); const kipp = new THREE.Group(); kipp.position.y = 0.95; c.root.position.y = -0.95; kipp.add(c.root); body.add(kipp); c.setSkin(m.skin); this.welt.add(body);
@@ -278,11 +280,11 @@ export class StairRun {
       const ich = m.human!=null, mk = ich ? marke(m.color) : null; if(mk) this.welt.add(mk);
       const tag = document.createElement('div'); tag.className = 'mg-tag'+(m.human!=null ? ' you' : ''); tag.style.setProperty('--c', m.color); tag.textContent = ich && !liste.some(q=>q.m.human===1) ? 'DU' : m.name; this.hud.tags.append(tag);
       const chip = document.createElement('div'); chip.className = 'mg-chip'; chip.style.setProperty('--c', m.color); const dot = document.createElement('i'), nm = document.createElement('span'); nm.textContent = m.name; const pkt = document.createElement('b'); pkt.textContent = punkte; if(this.runden<2) pkt.hidden = true; chip.append(dot,nm,pkt); this.hud.chips.append(chip);
-      return { m, c, body, kipp, ring, mk, umriss:null, umrissMat:ich ? umrissMaterial(m.color) : null, tag, chip, pkt, punkte, siege, vorher, plus, platz, bot:m.human==null, x, s, j:0, vj:0, vx:0, vs:0, gy:tritt(s), face:Math.PI, alive:true, stun:0, inv:0, cd:0, dash:0, dx:0, dz:1, boost:0, will:0, druckJ:false, druckD:false, ko:null, geist:null, dreh:0, laeuft:false, schritt:0,
+      return { m, c, body, kipp, ring, mk, umriss:null, umrissMat:ich ? umrissMaterial(m.color) : null, tag, chip, pkt, punkte, siege, vorher, plus, platz, bot:!istMensch(m), x, s, j:0, vj:0, vx:0, vs:0, gy:tritt(s), face:Math.PI, alive:true, stun:0, inv:0, cd:0, dash:0, dx:0, dz:1, boost:0, will:0, druckJ:false, druckD:false, ko:null, geist:null, dreh:0, laeuft:false, schritt:0,
         stats:stats || { hoch:0, treffer:0, sprung:0, dosen:0, rempler:0, wuerfe:0, knapp:0 }, ai:{ t:rnd(0,0.2), x:0, z:1, jump:false, dash:false, seh:new Map(), lieb:rnd(-3,3), platz:rnd(8,12.5) } };
     });
     this.players.forEach((p,i)=>setTimeout(()=>{ if(!this.active || !this.players.includes(p)) return; p.c.show(); this._beam(p); this.sfx.tone(300+i*60,0.35,{ type:'sine', vol:0.09, slide:3 }); }, 300+i*140));
-    this.bereitP.then(()=>{ if(!this.active || this.drohnen.length) return; for(let i=0;i<5;i++) this.drohnen.push(this._neueDrohne(null, (i-2)*2.4)); });
+    sobald(this.bereitP, ()=>{ if(!this.active || this.drohnen.length) return; for(let i=0;i<5;i++) this.drohnen.push(this._neueDrohne(null, (i-2)*2.4)); });
   }
   _neueDrohne(farbe, x){ const g = modell('DROHNE', { farbe, schatten:true }); g.visible = false; this.welt.add(g); return { g, x, h:15, tx:x, auftrag:null, t:0, ph:rnd(0,6), farbe, weg:0, o:null }; }
   _raeumen(){
@@ -297,7 +299,7 @@ export class StairRun {
   _stand(){ return [...this.players].sort((a,b)=>b.punkte-a.punkte || b.siege-a.siege || a.platz-b.platz); }
   _zeigeStand(){
     clearTimeout(this._bannerT); this.hud.banner.classList.add('hidden'); const zwei = this._zwei(); this.hud.root.classList.add('tafel'); if(this.nx) this.nx.style.display = 'none';
-    this.tafel = zeigeTafel({ root:this.hud.root, titel:'Punktestand', runde:this.runde, runden:this.runden, farbe:'#ff9a6b', zeilen:this._stand().map(p=>({ id:p.m.id, name:p.m.name, color:p.m.color, skin:p.m.skin, ich:p.bot ? false : zwei ? 'P'+(p.m.human+1) : true, vorher:p.vorher, plus:p.plus, punkte:p.punkte })) });
+    this.tafel = zeigeTafel({ root:this.hud.root, titel:'Punktestand', runde:this.runde, runden:this.runden, farbe:'#ff9a6b', zeilen:this._stand().map(p=>({ id:p.m.id, name:p.m.name, color:p.m.color, skin:p.m.skin, ich:p.m.human==null ? false : zwei ? 'P'+(p.m.human+1) : true, vorher:p.vorher, plus:p.plus, punkte:p.punkte })) });
   }
   _naechsteRunde(){
     const liste = this.players.map(p=>({ m:p.m, punkte:p.punkte, siege:p.siege, vorher:p.vorher, plus:p.plus, platz:p.platz, stats:p.stats }));
@@ -368,7 +370,7 @@ export class StairRun {
       this.walzT = rnd(...WALZE_PAUSE)-Math.min(1,u)*3; this.wurfT = Math.max(this.wurfT, 1.7); this.wandT = Math.max(this.wandT, 4); this._walze(frei);
     } else if(this.wandT<=0 && frei.length>=4){
       // Wand: vier Fässer nebeneinander, durch die Lücken oder drüber
-      this.wandT = rnd(10,14)-u*3; this.walzT = Math.max(this.walzT, 4); this.wurfT = Math.max(this.wurfT, 1.5); const pl = [0,1,2,3,4,5].sort(()=>Math.random()-0.5).slice(0,4).sort((a,b)=>a-b), typ = this.runde>1 && Math.random()<0.4 ? 'SCOOTER' : 'FASS';
+      this.wandT = rnd(10,14)-u*3; this.walzT = Math.max(this.walzT, 4); this.wurfT = Math.max(this.wurfT, 1.5); const pl = mische([0,1,2,3,4,5]).slice(0,4).sort((a,b)=>a-b), typ = this.runde>1 && Math.random()<0.4 ? 'SCOOTER' : 'FASS';
       frei.sort((a,b)=>a.x-b.x).slice(0,4).forEach((d,i)=>this._auftrag(d, typ, (pl[i]-2.5)*1.95));
     } else if(this.wurfT<=0 && frei.length){
       this.wurfT = Math.max(0.42, 1.45-u*0.75)*rnd(0.75,1.25)*(this.players.length>4 ? 0.9 : 1.08);
@@ -378,7 +380,7 @@ export class StairRun {
     if(this.doseT<=0 && geladen()){ this.doseT = rnd(5,8); const g = modell('DOSE'); g.scale.setScalar(1.5); const d = { g, x:rnd(-RAND+0.6,RAND-0.6), s:this.c+rnd(26,29), ph:rnd(0,6) }; g.visible = false; this.welt.add(g); this.dosen.push(d); }
     if(!this.finale && n===2 && this.players.length>2){ this.finale = true; this.sfx.finale(); this._banner('Finale!', this._alive().map(p=>p.m.name).join(' gegen '), 1600); announceOne(['Finale!']); }
   }
-  _auftrag(d, typ, x, von=null){ const S = SACHEN[typ]; d.auftrag = { typ, von }; d.tx = klemm(x, -(W-S.hx-0.05), W-S.hx-0.05); d.t = 0; d.los = false; d.bahn = { x:d.tx, w:S.hx+0.12, a:0, o:null }; if(!d.o && geladen()) d.o = this._hole(typ); if(this._alive().some(p=>!p.bot && Math.abs(p.x-d.tx)<S.hx+0.8)) this.sfx.warn(); }
+  _auftrag(d, typ, x, von=null){ const S = SACHEN[typ]; d.auftrag = { typ, von }; d.tx = klemm(x, -(W-S.hx-0.05), W-S.hx-0.05); d.t = 0; d.los = false; d.bahn = { x:d.tx, w:S.hx+0.12, a:0, o:null }; if(!d.o && geladen()) d.o = this._hole(typ); if(this._alive().some(p=>p.m.human!=null && Math.abs(p.x-d.tx)<S.hx+0.8)) this.sfx.warn(); }
   /** Zwei Drohnen bringen gemeinsam die Werbewalze: die linke wirft, die rechte hilft nur tragen */
   _walze(frei){
     const l = frei.slice().sort((a,b)=>a.x-b.x), d = l[0], e = l.at(-1); if(d.o || e.o) return;
@@ -423,11 +425,11 @@ export class StairRun {
         if(in_x && Math.abs(ds)<S.hs+0.3 && h<o.r+S.h*0.82 && h+1.85>o.r+0.15){
           if(p.inv>0){ o.hit.add(p); continue; }
           o.hit.add(p); this._umhauen(p, o, Math.sign(dx)||1);
-        } else if(ds>0.2 && !o.sicht.has(p)){ o.sicht.add(p); if(Math.abs(dx)<S.hx+0.4){ if(h>0.35){ p.stats.sprung++; if(!p.bot){ this.sfx.knapp(); this._funken(p, '#ffe08a', 6); } } } else if(Math.abs(dx)<S.hx+0.85) p.stats.knapp++; }
+        } else if(ds>0.2 && !o.sicht.has(p)){ o.sicht.add(p); if(Math.abs(dx)<S.hx+0.4){ if(h>0.35){ p.stats.sprung++; if(p.m.human!=null){ this.sfx.knapp(); this._funken(p, '#ffe08a', 6); } } } else if(Math.abs(dx)<S.hx+0.85) p.stats.knapp++; }
       }
       if(o.s<this.c-7){ this._zurueck(o); this.sachen.splice(i,1); }
     }
-    for(let i=this.dosen.length-1;i>=0;i--){ const d = this.dosen[i]; let weg = d.s<this.c-2; for(const p of this.players) if(p.alive && p.stun<=0 && Math.hypot(p.x-d.x,p.s-d.s)<0.95 && p.j<1.6){ weg = true; p.boost = BOOST_T; p.stats.dosen++; this.sfx.dose(); this._funken(p,'#7fe8ff',12); if(!p.bot) this._banner('Energie!','',700); break; } if(weg){ d.g.removeFromParent(); this.dosen.splice(i,1); } }
+    for(let i=this.dosen.length-1;i>=0;i--){ const d = this.dosen[i]; let weg = d.s<this.c-2; for(const p of this.players) if(p.alive && p.stun<=0 && Math.hypot(p.x-d.x,p.s-d.s)<0.95 && p.j<1.6){ weg = true; p.boost = BOOST_T; p.stats.dosen++; this.sfx.dose(); this._funken(p,'#7fe8ff',12); if(p.m.human!=null) this._banner('Energie!','',700); break; } if(weg){ d.g.removeFromParent(); this.dosen.splice(i,1); } }
     // rote Bahnen an die Treppe geben
     const B = this.arena.u.uBahn.value, l = []; for(const d of [...this.drohnen, ...this.players.filter(p=>p.geist).map(p=>p.geist.d)]) if(d.bahn && !d.los) l.push([d.bahn.x,d.bahn.w,this.c+DR_S+1,d.bahn.a]); for(const o of this.sachen) if(!o.S.quer) l.push([o.x,o.S.hx+0.12,o.s-0.3,0.9*klemm((o.s-this.c)/5,0,1)]);
     for(let i=0;i<B.length;i++) l[i] ? B[i].set(...l[i]) : B[i].set(0,0,0,0);
@@ -438,12 +440,14 @@ export class StairRun {
   _umhauen(p, o, seite){
     const S = o.S; p.stun = STUN+S.wucht*0.02; p.inv = p.stun+SCHUTZ; p.vs = -S.wucht*0.6; p.vx = seite*rnd(1.5,3.2); p.vj = 5+S.wucht*0.12; p.j = Math.max(p.j,0.05); p.dash = 0; p.boost = 0; p.stats.treffer++; p.dreh = 0;
     this.sfx.treffer(); this._funken(p, p.m.color, 14); this._welle(p); if(!S.quer){ o.vr = Math.max(o.vr,2.5); o.vs *= 0.6; }   // die Walze rollt für alle gleich weiter
-    if(o.von && o.von!==p){ o.von.stats.wuerfe++; this._feed(`${o.von.m.name} trifft ${p.m.name}`, o.von.m.color); if(!o.von.bot) this._banner('Treffer!', p.m.name, 900); this.emotes?.bot(o.von,0,0.6); }
-    if(!p.bot){ this.shake = Math.max(this.shake,0.75); if(!(o.von && !o.von.bot)) this._banner('Autsch!', `${S.name} erwischt dich`, 800); } else this.emotes?.bot(p,2,0.35);
+    if(o.von && o.von!==p){ o.von.stats.wuerfe++; this._feed(`${o.von.m.name} trifft ${p.m.name}`, o.von.m.color); if(o.von.m.human!=null) this._banner('Treffer!', p.m.name, 900); this.emotes?.bot(o.von,0,0.6); }
+    if(p.m.human!=null){ this.shake = Math.max(this.shake,0.75); if(o.von?.m.human==null) this._banner('Autsch!', `${S.name} erwischt dich`, 800); } else this.emotes?.bot(p,2,0.35);
   }
 
   // ---------- Eingaben ----------
-  _mensch(p){
+  _mensch(p){ const N = eingabe(p); return N ? { x:N.x||0, z:N.z||0, jump:!!N.j, dash:!!N.d } : this._tasten(p); }
+  netzLies(){ const p = this._me(); if(!p) return null; const i = this._tasten(p); return { x:i.x, z:i.z, j:i.jump, d:i.dash }; }
+  _tasten(p){
     const k = this.keys, T = this.touch, set = p.m.human, solo = !this._zwei(); let x = 0, z = 0, jump = false, dash = false;
     if(set===0){ if(k.has('KeyA')) x--; if(k.has('KeyD')) x++; if(k.has('KeyW')) z++; if(k.has('KeyS')) z--; jump = k.has('Space') || T.jump; dash = this.maus || k.has('ShiftLeft') || T.dash; if(T.active){ x = T.x; z = -T.z; } }
     if(set===1 || solo){ if(k.has('ArrowLeft')) x--; if(k.has('ArrowRight')) x++; if(k.has('ArrowUp')) z++; if(k.has('ArrowDown')) z--; jump = jump || k.has('Enter') || k.has('NumpadEnter'); dash = dash || k.has('ShiftRight') || k.has('Numpad0'); }
@@ -498,10 +502,10 @@ export class StairRun {
     // unten aus dem Bild: raus
     if(spielt) for(const p of this._alive().sort((a,b)=>a.s-b.s)) if(p.s<this.c-0.15 && this.phase==='play') this._raus(p);
   }
-  _rempeln(p, q, dx, ds){ q.stun = Math.max(q.stun,0.32); q.inv = 0.7; q.vx = dx*6.5; q.vs = ds>0.2 ? 1 : -3.2; p.dash = 0; p.vs = Math.min(p.vs,3); p.stats.rempler++; this.sfx.treffer(); this._funken(q,p.m.color,8); if(!q.bot) this.shake = Math.max(this.shake,0.45); }
+  _rempeln(p, q, dx, ds){ q.stun = Math.max(q.stun,0.32); q.inv = 0.7; q.vx = dx*6.5; q.vs = ds>0.2 ? 1 : -3.2; p.dash = 0; p.vs = Math.min(p.vs,3); p.stats.rempler++; this.sfx.treffer(); this._funken(q,p.m.color,8); if(q.m.human!=null) this.shake = Math.max(this.shake,0.45); }
   _raus(p){
     p.alive = false; this.out.push(p); p.chip.classList.add('out'); p.ring.visible = false; if(p.mk) p.mk.visible = false; p.c.run?.(false); const cam = this._cam, w = this._w.set(p.x, p.gy+1, -p.s).project(cam);
-    const mensch = !p.bot, n = this.players.length-this.out.length+1; p.ko = { t:0, von:p.body.position.clone(), nx:klemm(w.x*0.9,-0.72,0.72), ny:mensch ? -0.12 : -0.3+rnd(-0.08,0.08), d:mensch ? 6.2 : 9.5, sp:(Math.random()<0.5 ? -1 : 1), mensch, klatsch:false };
+    const mensch = p.m.human!=null, tief = rnd(-0.08,0.08), n = this.players.length-this.out.length+1; p.ko = { t:0, von:p.body.position.clone(), nx:klemm(w.x*0.9,-0.72,0.72), ny:mensch ? -0.12 : -0.3+tief, d:mensch ? 6.2 : 9.5, sp:(Math.random()<0.5 ? -1 : 1), mensch, klatsch:false };
     this.sfx.tone(700,0.45,{ type:'sine', vol:0.1, slide:0.4 }); this._feed(`${p.m.name} fliegt aus dem Bild (Platz ${n})`, p.m.color);
     if(this._alive().length<=1 && this.phase==='play'){
       zeitlupe(0.7,0.4); this.phase = 'end'; this.phaseT = 0; const w = this._alive()[0]; for(const d of this.drohnen) if(!d.los){ d.auftrag = null; d.bahn = null; }
@@ -527,7 +531,8 @@ export class StairRun {
   // ---------- Wer raus ist, steuert eine Drohne ----------
   _werdeDrohne(p){
     const d = this._neueDrohne(p.m.color, klemm(p.x,-4.5,4.5)); d.geist = p; d.s = this.c+DR_S; p.geist = { d, cd:rnd(0.8,1.6), typ:pick(GEIST_POOL), held:true, zx:0, zt:0 };
-    if(!p.bot){ const g = p.geist; this._banner('Jetzt wirfst du!', istTouch() ? 'Joystick: fliegen · SPRUNG: fallen lassen' : `${p.m.human===1 ? 'Pfeile: fliegen · Enter' : 'A/D: fliegen · Leertaste'}: fallen lassen`, 2400); g.cd = 0.8; }
+    if(!p.bot) p.geist.cd = 0.8;
+    if(p.m.human!=null){ this._banner('Jetzt wirfst du!', istTouch() ? 'Joystick: fliegen · SPRUNG: fallen lassen' : `${p.m.human===1 ? 'Pfeile: fliegen · Enter' : 'A/D: fliegen · Leertaste'}: fallen lassen`, 2400); }
   }
   _geist(p, dt){
     const g = p.geist, d = g.d; g.cd -= dt; if(this.phase!=='play'){ if(p.m.human===0) this.geistBar?.weg(); return; }
@@ -561,7 +566,7 @@ export class StairRun {
       let rx = 0.16*p.laufA, rz = Math.sin(p.schritt*Math.PI*2)*0.05*p.laufA;
       if(p.stun>0){ p.dreh += dt; rx = p.j>0.05 || p.dreh<0.5 ? -p.dreh*11 : misch(-1.45,0,klemm(1-p.stun/0.3,0,1)); } else if(p.dash>0) rx = 1.05;
       p.kipp.rotation.x = p.stun>0 ? rx : p.kipp.rotation.x+winkel(rx-p.kipp.rotation.x)*Math.min(1,dt*16); p.kipp.rotation.z = rz;
-      p.body.visible = !(p.inv>0 && p.stun<=0 && p.inv<50 && Math.sin(t*30)>0.55); p.ring.visible = p.stun<=0; p.ring.position.set(p.x, g+0.025, -p.s); p.ring.material.opacity = (p.cd>0 ? 0.4 : 0.95)*(p.bot ? 0.5 : 1);
+      p.body.visible = !(p.inv>0 && p.stun<=0 && p.inv<50 && Math.sin(t*30)>0.55); p.ring.visible = p.stun<=0; p.ring.position.set(p.x, g+0.025, -p.s); p.ring.material.opacity = (p.cd>0 ? 0.4 : 0.95)*(p.m.human==null ? 0.5 : 1);
       if(p.mk) this._markiere(p, g);
     }
     for(const o of this.sachen){
@@ -589,7 +594,7 @@ export class StairRun {
   _hudStep(dt){
     const H = this.hud; if(!H || !this._cam) return;
     for(const p of this.players){ const d = p.geist?.d; if(this.podium || p.ko || (!p.alive && !d)){ p.tag.style.opacity = 0; continue; } const w = d ? this._w.set(d.x,d.y+1.3,-d.s) : this._w.set(p.x,p.body.position.y+2.55,-p.s); w.project(this._cam); p.tag.style.left = (w.x+1)/2*innerWidth+'px'; p.tag.style.top = (1-w.y)/2*innerHeight+'px'; p.tag.style.opacity = w.z>1 || (d && w.y>0.86) ? 0 : d ? 0.75 : 1; }
-    let gef = 0; if(this.phase==='play') for(const p of this.players) if(p.alive && !p.bot) gef = Math.max(gef, klemm(1-(p.s-this.c-0.3)/4.2,0,1)); H.rot.style.opacity = (gef*(0.75+0.25*Math.sin(this.t*12))).toFixed(2);
+    let gef = 0; if(this.phase==='play') for(const p of this.players) if(p.alive && p.m.human!=null) gef = Math.max(gef, klemm(1-(p.s-this.c-0.3)/4.2,0,1)); H.rot.style.opacity = (gef*(0.75+0.25*Math.sin(this.t*12))).toFixed(2);
     if(gef>0.35){ this.gefahrT -= dt; if(this.gefahrT<=0){ this.gefahrT = 0.42-gef*0.22; this.sfx.gefahr(); } }
     if(this.phase==='play') gef>0.35 ? this._status('Schneller, du fällst aus dem Bild!', true) : this._status(`${this.runden>1 ? `Runde ${this.runde}/${this.runden} · ` : ''}Noch ${this._alive().length} auf der Treppe · Etage ${Math.max(1,Math.floor((this.c+8)/L)+1)}`); else if(this.phase==='end') this._status(this.runde<this.runden ? `Runde ${this.runde} vorbei` : 'Spiel vorbei');
   }

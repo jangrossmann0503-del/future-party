@@ -4,6 +4,7 @@
 // und .scene schreiben und unten in MINISPIELE eintragen. Geladen wird ein Spiel erst, wenn es gestartet wird.
 import * as THREE from 'three';
 import { getFx, helfer } from './common.js';
+import { NetzLauf } from './netz.js';
 
 const kulisse = g=>g.arena.world;
 export const MINISPIELE = [
@@ -47,12 +48,16 @@ export class MinispielStarter {
   get scene(){ return this.spiel?.scene; }
   get glow(){ return getFx().lights ? 0.35 : 0.15; }
 
-  async lade(id){
+  /** online: Angaben für den NetzLauf (siehe netz.js). Dann rechnen alle Geräte dasselbe Spiel */
+  async lade(id, online){
     const def = minispiel(id);
     if(!def) throw new Error('Unbekanntes Minispiel: '+id);
     const Klasse = await def.lade();
     this.weg();
-    const g = this.spiel = new Klasse({ getVolume:this.getVolume });
+    const netz = this.netz = online ? new NetzLauf(online) : null, bau = ()=>new Klasse({ getVolume:this.getVolume });
+    const g = this.spiel = netz ? netz.rechne(bau) : bau();
+    if(netz) await g.geladen;
+    if(this.spiel!==g) return;
     // Umgebungslicht für glänzende Materialien. Manche Kulissen machen es schwarz und werden dafür kurz ausgeblendet.
     const hide = (def.ausblenden?.(g) || []).filter(Boolean); hide.forEach(o=>o.visible = false);
     const pm = new THREE.PMREMGenerator(this.renderer);
@@ -61,15 +66,17 @@ export class MinispielStarter {
     g.scene.environment = this.env.texture; g.scene.environmentIntensity = 0.4;
   }
   /** opts: { players, difficulty, onFinish, onAgain?, onExit }. Ohne onAgain gibt es am Ende kein „Nochmal“. */
-  start(opts){
+  start(opts, camera){
     this.pausiere(false);
     // Die Spiele benutzen teils gleiche Klassennamen: nur das CSS des laufenden Spiels darf aktiv sein
     document.querySelectorAll('style[id^="mg-css"],#rl-css,#es-css,#sr-css').forEach(s=>s.remove());
-    this.spiel.start(opts);
+    if(this.netz) this.netz.starte(this.spiel, ()=>this.spiel.start(opts), camera); else this.spiel.start(opts);
   }
-  update(dt, camera){ if(!this.pause) this.spiel?.update(dt, camera); }
+  update(dt, camera){ if(this.netz) this.netz.bild(dt, camera); else if(!this.pause) this.spiel?.update(dt, camera); }
   _toene(){ return Object.values(this.spiel || {}).map(x=>x?.ctx).filter(c=>c instanceof AudioContext); }
+  /** Online gibt es keine Pause, das Spiel läuft für die anderen weiter */
   pausiere(an){
+    if(this.netz){ if(an) try{ document.exitPointerLock?.(); }catch(e){} return; }
     // Buzzer Shot misst mit der echten Uhr: Die Pause wird danach herausgerechnet
     if(an && !this.pause) this._seit = performance.now();
     if(!an && this.pause && typeof this.spiel?._start==='number') this.spiel._start += performance.now() - this._seit;
@@ -80,7 +87,7 @@ export class MinispielStarter {
   /** Spiel beenden und Grafikspeicher freigeben */
   weg(){
     const g = this.spiel; if(!g) return;
-    this.pause = false; g.stop();
+    this.pause = false; g.stop(); this.netz?.ende(); this.netz = null;
     this._toene().forEach(c=>c.close().catch(()=>{}));
     document.body.classList.remove('nx-ohne-hilfe');
     g.scene.traverse(o=>{

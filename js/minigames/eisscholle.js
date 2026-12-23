@@ -21,6 +21,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createCharacter } from '../characters.js';
 import { showIntro, showPodium, announceOne, getFx, pickAwards } from './common.js';
 import { zeigeTafel, TAFEL_ZEIT } from './tafel.js';
+import { mische, istMensch, eingabe, blickVon, kosmetik } from './netz.js';
 import { neu, leise, spielZeit, zeitlupe, zeitlupeAus, nxRoot, geisterLeiste, geisterLook, geistTasten, geistFlugText, geistAktionText, createEmotes, istTouch } from './neu.js';
 import { ActionMusik } from './actionmusik.js';
 import { createZoom, hinterKopf } from './kamera.js';
@@ -588,6 +589,7 @@ export class IceFloe {
   constructor({ getVolume }={}){
     this.arena = buildArena(); this.scene = this.arena.scene; this.sfx = new Sfx(getVolume); this.musik = new ActionMusik(getVolume, 'eis');
     this.deck = new THREE.Group(); this.arena.world.add(this.deck);
+    kosmetik(this.arena, 'update'); kosmetik(this, '_kamera', '_hudStep', '_visuals', '_banner', '_feed', '_status', '_beam', '_funken', '_splitter', '_staub', '_welle', '_spritzer');
     this.players = []; this.fx = []; this.hz = []; this.balls = []; this.keys = new Set(); this.active = false;
     this.wind = { x:0, z:0 }; this.kipp = { x:0, z:0 }; this.kippIst = { x:0, z:0 };
     this.touch = { x:0, z:0, active:false, push:false, jump:false };
@@ -638,7 +640,7 @@ export class IceFloe {
     this.zoom.an();
     this._status('Gleich geht’s los …');
     this._abort = new AbortController();
-    const humans = this.players.filter(p=>!p.bot).map(p=>({ name:p.m.name, color:p.m.color, set:p.m.human })), zwei = humans.some(h=>h.set===1);
+    const humans = this.players.filter(p=>p.m.human!=null).map(p=>({ name:p.m.name, color:p.m.color, set:p.m.human })), zwei = humans.some(h=>h.set===1);
     showIntro({
       title:'Ice Punch', accent:'#6fd8ff', signal:this._abort.signal, tagline:'Kältebecken 7 · Alle gegen alle',
       rules:[
@@ -668,7 +670,7 @@ export class IceFloe {
       const ring = new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({ color:new THREE.Color(m.color).multiplyScalar(2), transparent:true, opacity:0.9, depthWrite:false })); ring.rotation.x = -Math.PI/2; ring.position.set(x,0.03,z); this.deck.add(ring);
       const tag = document.createElement('div'); tag.className = 'mg-tag'+(m.human!=null ? ' you' : ''); tag.style.setProperty('--c', m.color); tag.textContent = m.name; this.hud.tags.append(tag);
       const chip = document.createElement('div'); chip.className = 'mg-chip'; chip.style.setProperty('--c', m.color); const dot = document.createElement('i'), nm = document.createElement('span'); nm.textContent = m.name; const pkt = document.createElement('b'); pkt.textContent = punkte; if(this.runden<2) pkt.hidden = true; chip.append(dot,nm,pkt); this.hud.chips.append(chip);
-      return { m, c, body, ring, tag, chip, pkt, punkte, siege, vorher, plus, platz, bot:m.human==null, pos:V(x,0,z), vel:V(0,0,0), y:0, vy:0, face, alive:true, faellt:false, geist:null, weg:0,
+      return { m, c, body, ring, tag, chip, pkt, punkte, siege, vorher, plus, platz, bot:!istMensch(m), pos:V(x,0,z), vel:V(0,0,0), y:0, vy:0, face, alive:true, faellt:false, geist:null, weg:0,
         druck:false, will:0, cd:0, jumpCd:0, stun:0, armT:0, schutz:0, von:null, vonT:0, moving:false, gen:0,
         stats:stats || { kicks:0, treffer:0, pingu:0, knapp:0, strecke:0, baelle:0, spruenge:0 }, ai:{ t:Math.random()*0.2, x:0, z:0, ziel:null, zielT:0, nah:99, los:false, jump:false } };
     });
@@ -694,7 +696,7 @@ export class IceFloe {
     clearTimeout(this._bannerT); this.hud.banner.classList.add('hidden'); const zwei = this.players.some(p=>p.m.human===1);
     this.hud.root.classList.add('tafel'); if(this.nx) this.nx.style.display = 'none';
     this.tafel = zeigeTafel({ root:this.hud.root, titel:'Punktestand', runde:this.runde, runden:this.runden, farbe:'#6fd8ff',
-      zeilen:this._stand().map(p=>({ id:p.m.id, name:p.m.name, color:p.m.color, skin:p.m.skin, ich:p.bot ? false : zwei ? 'P'+(p.m.human+1) : true, vorher:p.vorher, plus:p.plus, punkte:p.punkte })) });
+      zeilen:this._stand().map(p=>({ id:p.m.id, name:p.m.name, color:p.m.color, skin:p.m.skin, ich:p.m.human==null ? false : zwei ? 'P'+(p.m.human+1) : true, vorher:p.vorher, plus:p.plus, punkte:p.punkte })) });
   }
   _naechsteRunde(){
     const liste = this.players.map(p=>({ m:p.m, punkte:p.punkte, siege:p.siege, vorher:p.vorher, plus:p.plus, platz:p.platz, stats:p.stats }));
@@ -789,7 +791,7 @@ export class IceFloe {
     if(this.evT<=0 && u<1.05){
       const laeuft = a=>this.hz.some(h=>h.art===a), moegl = ['sturm','pingu','loch','zapfen','wal'].filter(a=>a!==this.evLetzt && !laeuft(a) && !(a==='wal' && (this.evNr<2 || laeuft('sturm'))) && !(a==='sturm' && laeuft('wal')) && !(a==='loch' && F.n<18));
       // die ersten drei Ereignisse stellen Loch, Sturm und Pinguin einmal vor
-      const erst = this.evNr===0 ? (this._erst = ['sturm','pingu','loch'].sort(()=>Math.random()-0.5)) : this._erst;
+      const erst = this.evNr===0 ? (this._erst = mische(['sturm','pingu','loch'])) : this._erst;
       const a = this.evNr<3 && moegl.includes(erst[this.evNr]) ? erst[this.evNr] : pick(moegl);
       if(a) this._ereignis(a); this.evLetzt = a; this.evNr++;
       this.evT = 7.5 - Math.min(1,u)*2.6 + Math.random();
@@ -811,7 +813,7 @@ export class IceFloe {
     } else if(art==='pingu'){
       const n = this.spiel>this.T*0.6 ? 3 : this.spiel>this.T*0.3 ? 2 : 1; h.bahnen = [];
       for(let i=0;i<n;i++){
-        const z = pick(opfer), a = rnd(0, Math.PI*2), dx = Math.cos(a), dz = Math.sin(a), px = z.pos.x+rnd(-0.7,0.7), pz = z.pos.z+rnd(-0.7,0.7), q = px*-dz+pz*dx, L = Math.sqrt(Math.max(4,(F.R+1)**2-q*q));   // q = Abstand der Bahn von der Mitte
+        const z = pick(opfer), a = rnd(0, Math.PI*2), dx = Math.cos(a), dz = Math.sin(a), px = z.pos.x+rnd(-0.7,0.7), pz = z.pos.z+rnd(-0.7,0.7), q = px*-dz+pz*dx, L = Math.sqrt(Math.max(4,(F.R+1)*(F.R+1)-q*q));   // q = Abstand der Bahn von der Mitte
         const o = new THREE.Mesh(this.arena.pg, this.arena.pm); o.castShadow = true; o.rotation.order = 'YXZ'; o.scale.setScalar(1.35); o.visible = false; this.deck.add(o);
         const bm = this._bahnMat(), b = new THREE.Mesh(new THREE.PlaneGeometry(1.9, L*2), bm); b.rotation.order = 'YXZ'; b.rotation.set(-Math.PI/2, Math.atan2(dx,dz)+Math.PI, 0); b.position.set(-dz*q, 0.035, dx*q); bm.uniforms.uL.value = L*2; this.deck.add(b);
         h.objs.push(o, b); h.bahnen.push({ dx, dz, cx:-dz*q, cz:dx*q, L, o, b, warte:i*0.55, s:-L-6, ab:new Set(), y:0 });
@@ -917,6 +919,14 @@ export class IceFloe {
 
   // ---------- Eingaben ----------
   _mensch(p){
+    const N = eingabe(p); if(!N) return this._tasten(p);
+    return { x:N.x||0, z:N.z||0, push:!!N.d, jump:!!N.j, aim:N.a!=null ? { x:Math.sin(N.a), z:Math.cos(N.a) } : null, wurf:!!N.w, hoch:N.h||0 };
+  }
+  netzLies(){
+    const p = this._me(); if(!p) return null; const i = this._tasten(p), g = !!p.geist;
+    return { x:i.x, z:i.z, d:i.push, j:i.jump, a:i.aim && (i.push || p.armT>0) ? Math.atan2(i.aim.x, i.aim.z)||0.0001 : null, w:g && i.wurf, h:g && i.hoch, bk:g && i.wurf && this._cam && blickVon(this._cam) };
+  }
+  _tasten(p){
     const k = this.keys, T = this.touch, set = p.m.human, solo = !this.players.some(o=>o.m.human===1); let x = 0, z = 0, push = false, jump = false; const G = geistTasten(k, set, !solo);   // G: nur für Geister
     let wurf = G.aktion;
     if(set===0){
@@ -1050,8 +1060,8 @@ export class IceFloe {
         const i = this._mensch(p); x = i.x; z = i.z; hoch = i.hoch; const neuD = i.wurf && !g.held; g.held = i.wurf;
         if(neuD && g.cd<=0){
           // Wurf in Blickrichtung der Kamera, leicht zum nächsten Gegner gezogen
-          let d; if(this._third() && this._cam) d = this._cam.getWorldDirection(V(0,0,0)); else d = V(Math.sin(p.face),-0.35,Math.cos(p.face)).normalize();
-          let b = null, bw = 0.3; const von = V(p.pos.x,g.h+1,p.pos.z); for(const o of this._alive()){ const r = V(o.pos.x,o.y+1,o.pos.z).sub(this._third() && this._cam ? this._cam.position : von).normalize(), w = r.angleTo(d); if(w<bw){ bw = w; b = o; } }
+          const bk = eingabe(p) ? eingabe(p).bk : this._third() && this._cam && blickVon(this._cam); let d; if(bk) d = V(bk[3],bk[4],bk[5]); else d = V(Math.sin(p.face),-0.35,Math.cos(p.face)).normalize();
+          let b = null, bw = 0.3; const von = bk ? V(bk[0],bk[1],bk[2]) : V(p.pos.x,g.h+1,p.pos.z); for(const o of this._alive()){ const r = V(o.pos.x,o.y+1,o.pos.z).sub(von).normalize(), w = r.angleTo(d); if(w<bw){ bw = w; b = o; } }
           wurf = b ? this._zielWurf(p, g, b, 0.12) : d.multiplyScalar(BALL_V).add(V(0,1.5,0));
         }
       }

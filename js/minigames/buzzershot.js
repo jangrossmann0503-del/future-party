@@ -25,6 +25,7 @@ import { createZoom, hinterKopf } from './kamera.js';
 import { Begleitmusik } from './musik.js';
 import { zeigeTafel, TAFEL_ZEIT } from './tafel.js';
 import { createBuzzer } from './buzzer-modell.js';
+import { istMensch, netzAn, befehl, nurAnzeige, kosmetik } from './netz.js';
 import { showIntro, showPodium, isPodiumActive, pickAwards, getFx, announce } from './common.js';
 
 export const INFO = {
@@ -284,6 +285,7 @@ export class BuzzerShot {
       }
     };
     this._tafel('BUZZER SHOT', 'Zähl genau mit!');
+    kosmetik(this.arena, 'update'); kosmetik(this, '_kamera', '_schilder', '_banner', '_hinweis', '_tafel', '_pultText', '_laufText', '_funken');
   }
   _me(){ return this.players.find(p=>p.m.human===0); }
   _zwei(){ return this.players.some(p=>p.m.human===1); }
@@ -294,7 +296,7 @@ export class BuzzerShot {
     this.stop();
     Object.assign(this, { onFinish, onAgain, onExit, runden, ablenkung, ziele });
     this.gefuehl = BOT_GEFUEHL[difficulty] ?? BOT_GEFUEHL.normal;
-    this.active = true; this.t = 0; this.runde = 0; this.ziel = 0; zeitlupeAus();
+    this.active = true; this.t = 0; this.runde = 0; this.ziel = 0; this._ziel0 = 0; zeitlupeAus();
     document.activeElement?.blur?.();
     this._buildHud(); this._setPhase('intro');
     this.nx = nxRoot();
@@ -395,16 +397,16 @@ export class BuzzerShot {
     const vorgabe = this.ziele?.[this.runde];
     this.runde++;
     if(vorgabe) this.ziel = vorgabe;
-    else do this.ziel = ZIEL_MIN + ((Math.random()*(ZIEL_MAX-ZIEL_MIN+1))|0); while(this.ziel===letztesZiel);
-    letztesZiel = this.ziel;
+    else do this.ziel = ZIEL_MIN + ((Math.random()*(ZIEL_MAX-ZIEL_MIN+1))|0); while(this.ziel===(netzAn() ? this._ziel0 : letztesZiel));
+    this._ziel0 = letztesZiel = this.ziel;
     this.weg = sichtbarBis(this.ziel); this.schluss = schlussNach(this.ziel); this._rolle = 0; this._gelandet = false;
     for(const p of this.players){
       p.zeit = null; p.chip.classList.remove('da');
       this._pultText(p, 'ZIEL ?', '#ffd23f');
       // Bots: Zeitgefühl mit Streuung. Vor dem Ausblenden drückt keiner.
-      p.botZeit = p.m.human!=null ? null : Math.max(this.weg+0.4, this.ziel + gauss()*(this.ziel*this.gefuehl + 0.08));
+      p.botZeit = istMensch(p.m) ? null : Math.max(this.weg+0.4, this.ziel + gauss()*(this.ziel*this.gefuehl + 0.08));
     }
-    this.hud.strahl.classList.add('hidden'); this.hud.strahl.querySelectorAll('i').forEach(e=>e.remove());
+    this._gedrueckt = false; this.hud.strahl.classList.add('hidden'); this.hud.strahl.querySelectorAll('i').forEach(e=>e.remove());
     this.hud.ziel.classList.add('hidden'); this.arena.st.wunsch = 0; this.arena.lampen(0); this._stand?.remove(); this._stand = null;
     this.hud.btn?.classList.remove('zu'); this.hud.btn?.classList.remove('hidden');
     this._hinweis(''); this._setPhase('ziel');
@@ -420,11 +422,17 @@ export class BuzzerShot {
   _druck(set, stempel){
     if(!this.active || this.phase!=='lauf') return;
     const p = this.players.find(q=>q.m.human===set); if(!p) return;
+    if(netzAn()){      // Zeit so messen, wie sie an diesem Gerät zu sehen war, und an alle schicken
+      const bild = performance.now()-this._bildR, s = this._bildS + clamp(stempel>0 ? bild-(performance.now()-stempel) : bild, -60, 60)/1000;
+      if(this._gedrueckt || p.zeit!=null || s<SPERRE) return; this._gedrueckt = true; befehl('buzz', Math.round(s*1e4)/1e4); return;
+    }
     // Zeitstempel des Ereignisses ist genauer als „jetzt“; zur Sicherheit nur, wenn er plausibel ist
     const jetzt = performance.now(), t = stempel>0 && stempel<=jetzt && jetzt-stempel<500 ? stempel : jetzt;
     const s = this._sek(t); if(s < SPERRE) return;
     this.buzz(p.m.id, s);
   }
+  netzBefehl(p, name, wert){ if(name==='buzz' && typeof wert==='number' && wert>=SPERRE && wert<=this._sek()+0.5) this.buzz(p.m.id, wert); }
+  netzWeg(p){ if(this.phase==='lauf' && p.zeit==null) p.botZeit = Math.max(this._sek()+0.3, this.ziel + gauss()*(this.ziel*this.gefuehl + 0.08)); }
   /** Zeit eines Spielers eintragen (Mensch, Bot oder später: aus dem Netz) */
   buzz(id, sekunden){
     const p = this.players.find(q=>q.m.id===id); if(!p || p.zeit!=null || this.phase!=='lauf' || sekunden>this.schluss) return false;
@@ -436,7 +444,7 @@ export class BuzzerShot {
     return true;
   }
   _laufStep(){
-    const s = this._sek();
+    const s = this._sek(); if(netzAn()){ this._bildS = s; this._bildR = nurAnzeige(()=>performance.now()); }
     for(const p of this.players) if(p.botZeit!=null && p.zeit==null && s>=p.botZeit) this.buzz(p.m.id, p.botZeit);
     if(!this._blind){
       this._laufText(fmt(Math.min(s, this.weg), 2), '#7fe8ff');
@@ -452,7 +460,7 @@ export class BuzzerShot {
       if(this._blind && this.ablenkung) this._tempo = clamp(this._tempo + (Math.random()<0.5 ? -1 : 1)*(0.12+Math.random()*0.16), 0.68, 1.38);
       this._naechster += this._tempo; if(this._naechster<s) this._naechster = s + this._tempo;
     }
-    if(s>=this.schluss || this.players.every(p=>p.zeit!=null)) this._aufloesen();
+    if(s>=this.schluss+(netzAn() ? 0.7 : 0) || this.players.every(p=>p.zeit!=null)) this._aufloesen();
   }
   _aufloesen(){
     this._setPhase('zeigen'); this._hinweis(''); this.arena.st.wunsch = 0.45; this.zoom.zeigen(null); this.hud.btn?.classList.add('hidden');
