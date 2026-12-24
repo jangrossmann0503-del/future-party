@@ -21,7 +21,7 @@ const zufall = l=>l[(random()*l.length)|0];
 const mische = l=>{ l = [...l]; for(let i=l.length-1;i>0;i--){ const j = (random()*(i+1))|0; [l[i],l[j]] = [l[j],l[i]]; } return l; };
 
 /** Minispiele, die zu einer Welt passen (Feld „Weltprüfung“) */
-const WELTSPIELE = [['sniperrun','buzzershot'], ['jerusalem','eisscholle'], ['huetchen','glasbruecke'], ['lavarun','kartoffel']];
+const WELTSPIELE = [['sniperrun','buzzershot','roulette','boxen'], ['jerusalem','eisscholle','farben','sparkregen'], ['huetchen','glasbruecke','wasfehlt','wand'], ['lavarun','kartoffel','raketen','autochaos']];
 const WELTPRUEFUNG = ['Westernprüfung','Traumprüfung','Geisterprüfung','Feuerprüfung'];
 const LAVA_RUNDEN = 1, LAVA_FELDER = 6;      // so viele Runden glüht die Lava nach einem Ausbruch, so viele Felder trifft er
 const HOECHSTENS = 2;                       // so viele Ereignisse löst ein Wurf höchstens nacheinander aus

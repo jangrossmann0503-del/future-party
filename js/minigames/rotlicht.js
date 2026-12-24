@@ -1115,6 +1115,8 @@ export class RedLightGuard {
     this.phase = phase; this.phaseT = 0;
     const B = this.w, g = this.guard;
     if(phase==='green'){
+      // 37 Figuren mit Schatten sind viel: nur Kopf, Rumpf und Beine werfen einen, das reicht aus der Entfernung (bei allen gleich, damit es niemanden verrät)
+      for(const p of [...this.players, ...this.decoys]) p.c.root.traverse(o=>{ if(o.isMesh && o.castShadow && !/^(Head|Spine|Hips|Leg)/.test(o.parent?.name||'')) o.castShadow = false; });
       const prog = 1 - this.timeLeft/this.timeTotal;
       this.phaseDur = this.redCount===0 ? rnd(2.4, 3.2) : rnd(1.3, 2.9)*(1 - prog*0.2);   // kurze Blindphase (Jan, 22.12.)
       B.setTint(TINT.green, true); B.setRed(0); this._signal('green');

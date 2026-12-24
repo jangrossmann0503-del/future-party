@@ -79,6 +79,8 @@ export function spielZeit(dt){
 // ---------- Oberfläche ----------
 const CSS = `
 .nx{position:fixed;inset:0;z-index:22;pointer-events:none;font-family:Rubik,system-ui,sans-serif;color:#f4f7ff}
+.mg .mg-status:empty{display:none}
+.mg-title,.rl-title{max-height:60px;transition:opacity .6s,max-height .6s,margin .6s} .mg-title.nx-weg,.rl-title.nx-weg{opacity:0;max-height:0;margin-bottom:-8px}
 .nx-emo{position:absolute;right:14px;top:50%;transform:translateY(-50%);display:grid;gap:6px;pointer-events:auto}
 .nx-emo button{position:relative;width:42px;height:42px;padding:0;border-radius:13px;border:1px solid rgba(170,200,255,.28);background:rgba(12,17,42,.62);font-size:21px;line-height:1;cursor:pointer;opacity:.75;transition:transform .12s,opacity .12s}
 .nx-emo button:hover{opacity:1;transform:scale(1.1)} .nx-emo button:active{transform:scale(.92)}
@@ -86,7 +88,7 @@ const CSS = `
 .nx-emo button.wait{opacity:.35}
 .nx-bub{position:absolute;transform:translate(-50%,-100%);min-width:50px;height:50px;display:grid;place-items:center;border-radius:18px;background:#fff;font-size:29px;line-height:1;box-shadow:0 6px 20px rgba(5,8,30,.45),0 0 0 3px var(--c);animation:nxBub .3s cubic-bezier(.2,1.7,.4,1)}
 .nx-bub::after{content:"";position:absolute;left:50%;bottom:-8px;width:14px;height:14px;margin-left:-7px;background:#fff;transform:rotate(45deg);border-radius:0 0 4px 0;box-shadow:3px 3px 0 0 var(--c)}
-.nx-bub.raus{transform:translate(-50%,0)} .nx-bub.raus::after{display:none}
+.nx-bub.raus{transform:translate(-50%,-50%);min-width:34px;height:34px;border-radius:12px;font-size:20px;animation:none} .nx-bub.raus::after{display:none}
 @keyframes nxBub{from{scale:.2;opacity:0}}
 .nx-geist{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);max-width:min(92vw,560px);text-align:center;padding:9px 18px;border-radius:16px;background:rgba(12,17,42,.82);border:1px solid rgba(160,220,255,.4);font-weight:600;font-size:14px;line-height:1.35}
 .nx-geist b{color:#9fe8ff} .nx-geist i{display:block;height:4px;margin-top:6px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden}
@@ -101,13 +103,15 @@ const CSS = `
 .nx-strecke i.ich{width:19px;height:19px;border-color:#fff;z-index:2} .nx-strecke i.rot{box-shadow:0 0 0 4px rgba(255,50,64,.8)} .nx-strecke i.raus{opacity:.35;filter:grayscale(1)}
 @media (max-width:760px){ .nx-strecke{left:14px;height:34%} }
 body.nx-ohne-hilfe:has(.nx-geist:not(.hidden)) :is(.mg-help,.rl-help){opacity:0}
+@media (max-width:1300px){ :is(.mg-help,.rl-help){display:none} }
+body .mg-banner.karte small{display:table!important;margin:14px auto 0!important;padding:11px 24px;border-radius:18px;background:rgba(10,10,38,.86);border:2px solid #ffd23f;opacity:1}
 .nx-tab{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,340px);padding:16px 18px;border-radius:20px;background:rgba(12,17,42,.9);border:1px solid rgba(170,200,255,.28);display:grid;gap:5px}
 .nx-tab>b{font-family:Unbounded,sans-serif;font-size:16px;margin-bottom:6px;color:#9fe8ff}
 .nx-tab>div{display:grid;grid-template-columns:12px 1fr auto 34px;gap:10px;align-items:center;padding:6px 10px;border-radius:11px;background:rgba(255,255,255,.06);font-weight:600;font-size:14px;animation:nxTab .35s both}
 .nx-tab i{width:11px;height:11px;border-radius:50%;background:var(--c)} .nx-tab small{color:#7cff9b;font-size:12px} .nx-tab em{font-style:normal;font-weight:800;color:#ffd23f;text-align:right;font-size:16px}
 @keyframes nxTab{from{opacity:0;translate:0 10px}}
 .nx-rand{position:absolute;inset:0;opacity:0;box-shadow:inset 0 0 130px 26px #ff2a1a}
-body.nx-klein .mg-banner,body.nx-klein .rl-banner{top:max(27%,132px)!important;font-size:clamp(20px,3.6vw,42px)!important;text-shadow:0 2px 14px rgba(8,10,34,.75),0 0 3px rgba(8,10,34,.6)!important}
+body.nx-klein .mg-banner,body.nx-klein .rl-banner{top:max(27%,165px)!important;font-size:clamp(20px,3.6vw,42px)!important;text-shadow:0 2px 14px rgba(8,10,34,.75),0 0 3px rgba(8,10,34,.6)!important}
 body.nx-klein .mg-banner small,body.nx-klein .rl-banner small{font-size:clamp(13px,1.5vw,18px)!important}
 @media (max-width:760px){ .nx-emo{top:38%;right:8px} .nx-emo button{width:38px;height:38px} .nx-geist{bottom:170px;font-size:13px} }
 @media (pointer:coarse){ .nx-emo button small{display:none} }
@@ -153,7 +157,7 @@ const _v = new THREE.Vector3();
  */
 export function createEmotes(opts){
   const an = neu('A1'), bubs = new Map(), warte = new Map();
-  let leiste = null, uhr = 3 + Math.random()*4;
+  let leiste = null, uhr = 3 + Math.random()*4, hilfe = null, hilfeT = 0, titel = null;
   function zeige(p, i){
     if(!an || !p || (warte.get(p)||0)>0) return false;
     warte.set(p, 1.1);
@@ -172,15 +176,17 @@ export function createEmotes(opts){
     if(n>=1 && n<=4) meins(0, n-1);
     else if(n>=7 || n===0) meins(1, n===0 ? 3 : n-7);
   };
-  if(an){
-    addEventListener('keydown', onKey);
-    if(finde(0)){
+  // Die Leiste entsteht erst, wenn die eigene Figur da ist: manche Spiele legen ihre Spieler später an
+  function leisteBauen(){
+    if(!leiste && finde(0)){
       leiste = document.createElement('div'); leiste.className = 'nx-emo';
       EMOTES.forEach((x,i)=>{ const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.textContent = x; b.setAttribute('aria-label', 'Emote '+x); const s = document.createElement('small'); s.textContent = i+1; b.append(s);
+        for(const ev of ['mousedown','mouseup','click']) b.addEventListener(ev, e=>e.stopPropagation());
         b.addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); meins(0, i); }); leiste.append(b); });
       opts.root.append(leiste);
     }
   }
+  if(an){ addEventListener('keydown', onKey); leisteBauen(); }
   return kosmetik({
     zeige,
     /** Bot reagiert mit einer Wahrscheinlichkeit */
@@ -188,7 +194,10 @@ export function createEmotes(opts){
     /** ein paar zufällige andere Bots reagieren */
     menge(i, ausser, chance=0.25){ for(const p of opts.spieler()) if(p!==ausser) this.bot(p, i, chance); },
     update(dt){
-      if(!an) return;
+      hilfeT += dt; if(!hilfe && opts.spieler().length){ hilfe = document.querySelector('.mg-help,.rl-help,.sr-hilfe') || true; if(hilfe.childNodes && !finde(1)){ const b = [...hilfe.querySelectorAll('br')].find(e=>/2\. Spieler/.test(e.nextSibling?.textContent||'')); if(b){ while(b.nextSibling) b.nextSibling.remove(); b.remove(); } } }
+      if(hilfeT>7 && !titel){ titel = document.querySelector('.mg-title,.rl-title') || true; titel.classList?.add('nx-weg'); }   // Spielname macht nach dem Start Platz
+      if(hilfeT>22 && hilfe?.style && !hilfe.style.opacity){ hilfe.style.transition = 'opacity 1.2s'; hilfe.style.opacity = '0'; }
+      if(!an) return; if(!leiste) leisteBauen();
       for(const [p,t] of warte) warte.set(p, t-dt);
       leiste?.childNodes.forEach(b=>b.classList.toggle('wait', (warte.get(finde(0))||0)>0));
       // Antwort-Winken: winkt ein Mensch, winkt manchmal ein Bot zurück
@@ -200,8 +209,8 @@ export function createEmotes(opts){
         const o = (!opts.sichtbar || opts.sichtbar(p)) ? opts.pos(p) : null;
         let ok = false;
         if(o && cam){ _v.set(o.x, o.y, o.z).project(cam); ok = _v.z<1 && Math.abs(_v.x)<1 && Math.abs(_v.y)<1;
-          if(ok){ b.el.classList.remove('raus'); b.el.style.left = (_v.x+1)/2*innerWidth+'px'; b.el.style.top = Math.max(60, (1-_v.y)/2*innerHeight - 24)+'px'; } }
-        if(!ok){ const r = p.chip?.getBoundingClientRect(); if(r && r.width){ b.el.classList.add('raus'); b.el.style.left = r.left+r.width/2+'px'; b.el.style.top = r.top-5+'px'; } else b.el.style.opacity = 0; }
+          if(ok){ b.el.classList.remove('raus'); b.el.style.left = (_v.x+1)/2*innerWidth+'px'; b.el.style.top = Math.max(150, (1-_v.y)/2*innerHeight - 24)+'px'; } }
+        if(!ok){ const r = p.chip?.getBoundingClientRect(); if(r && r.width){ b.el.classList.add('raus'); b.el.style.left = r.left+6+'px'; b.el.style.top = r.top+r.height/2+'px'; } else b.el.style.opacity = 0; }
       }
     },
     dispose(){ removeEventListener('keydown', onKey); bubs.forEach(b=>b.el.remove()); bubs.clear(); leiste?.remove(); },

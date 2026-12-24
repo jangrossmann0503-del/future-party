@@ -341,11 +341,21 @@ function krone(){
   geo.dispose(); p.dispose();
   const f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute(out, 3)); f.computeVertexNormals(); return f;
 }
+let _kGeo, _kMat;
+/** Ab Runde 2 trägt, wer nach Punkten allein führt, eine Krone (auf der Figur und am Namensschild oben). Ergebnis steht in spiel.koenig. */
+export function fuehrerKrone(spiel){
+  spiel.koenig = null; spiel._krone?.removeFromParent(); if(spiel.runde<2) return null;
+  const max = Math.max(...spiel.players.map(p=>p.punkte)), l = spiel.players.filter(p=>p.punkte===max); if(l.length!==1 || max<=0) return null; const p = spiel.koenig = l[0];
+  const o = spiel._krone ||= new THREE.Mesh(_kGeo ||= krone(), _kMat ||= new THREE.MeshStandardMaterial({ color:'#ffd357', metalness:0.6, roughness:0.25, emissive:'#c98a10', emissiveIntensity:0.9, side:THREE.DoubleSide }));
+  o.position.set(0,1.92,0); o.rotation.set(0.1,0,0.14); o.scale.setScalar(0.95); p.c.root.add(o); p.chip.classList.add('fuehrt');
+  if(!document.getElementById('mg-css-krone')){ const s = document.createElement('style'); s.id = 'mg-css-krone'; s.textContent = '.mg .mg-chip.fuehrt{position:relative;border-color:#ffd23f} .mg .mg-chip.fuehrt::after{content:"";position:absolute;left:-3px;top:-9px;width:18px;height:13px;transform:rotate(-14deg);background:#ffd23f;clip-path:polygon(0 100%,0 25%,25% 60%,50% 0,75% 60%,100% 25%,100% 100%)}'; document.head.append(s); }
+  return p;
+}
 const weich = x=>{ x = Math.min(1, Math.max(0, x)); return x*x*(3-2*x); };
 const federn = x=>x<=0 ? 0 : x>=1 ? 1 : 1 + 2.2*Math.pow(x-1,3) + 1.2*Math.pow(x-1,2);
 
 /** Hilfen vom Hauptspiel: uebersetze(teil, kamera, szene) bereitet Shader im Hintergrund vor. Auf den Testseiten leer. */
-export const helfer = { uebersetze:null };
+export const helfer = { uebersetze:null, nochmal:null };   // nochmal: im Party-Mix heißt der Knopf auf dem Podium „Nächstes Spiel“
 
 /**
  * Siegerehrung am Spielende: eigene Show-Bühne in der Szene des Minispiels (die Map wird so lange ausgeblendet) und Ergebniskarte.
@@ -517,7 +527,7 @@ function podium(opts){
       roll.append(s);
     }
     const btns = el('div', 'mgc-btns'); card.append(btns);
-    [['exit', opts.exit ?? 'Zurück'], ['again', opts.again ?? 'Nochmal']].forEach(([id, label])=>{
+    [['exit', opts.exit ?? 'Zurück'], ['again', opts.again==='' ? '' : helfer.nochmal || opts.again || 'Nochmal']].forEach(([id, label])=>{
       if(!label) return;
       const b = el('button', id==='again' ? 'main' : '', label); b.type = 'button';
       b.addEventListener('click', ()=>{ close(); resolveDone(id); }); btns.append(b);

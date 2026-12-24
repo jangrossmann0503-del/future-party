@@ -15,7 +15,8 @@ import * as THREE from 'three';
 import { buildNacht } from './treppenlauf-nacht.js';
 import { createCharacter } from '../characters.js';
 import { mische, istMensch, eingabe, kosmetik, sobald } from './netz.js';
-import { showIntro, showPodium, announceOne, getFx, pickAwards } from './common.js';
+import { showIntro, showPodium, announceOne, getFx, pickAwards, fuehrerKrone } from './common.js';
+import { siegerKamera } from './kamera.js';
 import { zeigeTafel, TAFEL_ZEIT } from './tafel.js';
 import { leise, spielZeit, zeitlupe, zeitlupeAus, nxRoot, geisterLeiste, createEmotes, istTouch } from './neu.js';
 import { ActionMusik } from './actionmusik.js';
@@ -34,10 +35,17 @@ const klemm = THREE.MathUtils.clamp, misch = THREE.MathUtils.lerp, winkel = d=>M
 const RUNDEN = 3;
 const dauer = n=>31 + n*2.3;             // nach so vielen Sekunden ist der Bildschirm fast so schnell wie die Läufer
 const V_START = 2.5, V_ENDE = 5.7;       // Tempo des Bildschirms am Anfang und nach „dauer“ (danach weiter steigend)
-const SPEED = 6.3, QUER = 6.2, JUMP = 8.6, GRAV = 21;
+let SPEED = 6.3, QUER = 6.2, JUMP = 8.6, GRAV = 21;
 const VORNE = 12.5, OBEN = 17;            // ab VORNE schiebt der Erste den Bildschirm schneller, über OBEN hinaus geht es nicht
 const RAND = W-0.55, R_PLAYER = 0.5, CHAR_SCALE = 1.2;
-const DASH_V = 13, DASH_T = 0.26, DASH_CD = 2.4;
+const DASH_V = 13, DASH_T = 0.26; let DASH_CD = 2.4;
+// Sonderregeln: Ab Runde 2 zieht jede Runde eine Karte, die ein paar Werte ändert
+const KARTEN = [
+  { name:'Mondsprung', text:'Kaum Schwerkraft, alles fliegt höher', GRAV:12.5, JUMP:7.8 },
+  { name:'Koffeinschub', text:'Alle rennen schneller', SPEED:7.4, QUER:7.6 },
+  { name:'Hechtfest', text:'Hechten geht fast ohne Pause', DASH_CD:0.8 },
+];
+const setzeKarte = k=>{ ({ SPEED, QUER, JUMP, GRAV, DASH_CD } = { SPEED:6.3, QUER:6.2, JUMP:8.6, GRAV:21, DASH_CD:2.4, ...k }); return k; };
 const STUN = 0.6, SCHUTZ = 1.6;          // liegen bleiben / danach kurz unverwundbar
 const WARN = 1.0;                        // so lange leuchtet die Bahn rot, bevor eine Drohne loslässt
 const BOOST_T = 2.4, BOOST = 1.32;
@@ -244,7 +252,7 @@ export class StairRun {
   // ---------- Start / Ende ----------
   start({ players, difficulty='normal', runden=RUNDEN, onFinish, onAgain, onExit }){
     this.stop();
-    Object.assign(this, { onFinish, onAgain, onExit, active:true, t:0, phase:'intro', phaseT:0, _result:false, podium:null, runde:1, runden });
+    Object.assign(this, { onFinish, onAgain, onExit, active:true, t:0, phase:'intro', phaseT:0, _result:false, podium:null, runde:1, runden, karte:setzeKarte(null), _karten:mische([...KARTEN]) });
     this.level = BOT_LEVEL[difficulty] || BOT_LEVEL.normal; zeitlupeAus();
     const order = players.slice(0,8); this.T = dauer(order.length);
     this._buildHud(); this.nx = nxRoot(); this.geistBar = geisterLeiste(this.nx);
@@ -303,10 +311,10 @@ export class StairRun {
   }
   _naechsteRunde(){
     const liste = this.players.map(p=>({ m:p.m, punkte:p.punkte, siege:p.siege, vorher:p.vorher, plus:p.plus, platz:p.platz, stats:p.stats }));
-    this._raeumen(); this.geistBar?.weg(); this.runde++; this.phase = 'bereit'; this.phaseT = 0; this._zahl = 4; this._aufstellen(liste);
-    this._banner(this.runde===this.runden ? 'Letzte Runde' : `Runde ${this.runde}`, MOTTO[(this.runde-1)%3], 0); this._status('Gleich geht’s weiter …');
+    this._raeumen(); this.geistBar?.weg(); this.runde++; this.phase = 'bereit'; this.phaseT = 0; this._zahl = 4; this.karte = setzeKarte(this._karten[(this.runde-2)%KARTEN.length]); this._aufstellen(liste); fuehrerKrone(this);
+    this._banner(this.runde===this.runden ? 'Letzte Runde' : `Runde ${this.runde}`, MOTTO[(this.runde-1)%3], 0); this._status('');
   }
-  _bereit(){ const z = Math.ceil((3.7-this.phaseT)/0.75); if(z>=this._zahl) return; this._zahl = z; if(z>0){ this._banner(String(z),'',0); this.sfx.tone(440,0.12,{ type:'sine', vol:0.12 }); } else { this.phase = 'play'; this.phaseT = 0; this.maus = false; this._banner('Los!','',700); this.sfx.tone(880,0.3,{ type:'sine', vol:0.14 }); } }
+  _bereit(){ const z = Math.ceil((3.7-this.phaseT)/0.75); if(z>=this._zahl) return; this._zahl = z; this.hud.banner.classList.toggle('karte', z>0 && !!this.karte); if(z>0){ this._banner(String(z),this.karte ? `${this.karte.name}: ${this.karte.text}` : '',0); this.sfx.tone(440,0.12,{ type:'sine', vol:0.12 }); } else { this.phase = 'play'; this.phaseT = 0; this.maus = false; this._banner('Los!','',700); this.sfx.tone(880,0.3,{ type:'sine', vol:0.14 }); } }
   stop(){
     this.active = false; this.musik.kill(); this._abort?.abort(); this.podium?.close(); this.podium = null; clearTimeout(this._bannerT);
     this.emotes?.dispose(); this.emotes = null; this.nx?.remove(); this.nx = null; document.body.classList.remove('nx-ohne-hilfe'); zeitlupeAus();
@@ -353,7 +361,7 @@ export class StairRun {
     this.musik.laufen(this.phase!=='intro' && !this._result, this.phase==='play' ? this.spiel/this.T : 0);
     this.arena.vorn = this._alive().reduce((a,p)=>Math.max(a,p.s),-99); this.arena.update(this.t, dt, this.c, this.phase==='play' ? klemm((this.v-V_START)/4,0,1) : 0);
     this._drohnenStep(dt); this._sachenStep(dt); this._step(dt);
-    if(this.podium) this.podium.update(dt); else this._kamera(dt, camera);
+    if(this.podium) this.podium.update(dt); else { this._kamera(dt, camera); siegerKamera(this, camera, dt, this.phase==='end' && this._alive().length===1 ? this._alive()[0] : null, { ueber:2.6, warte:0.4 }); }
     this._visuals(dt, camera); this.emotes?.update(dt); this._hudStep(dt);
   }
 
@@ -596,7 +604,7 @@ export class StairRun {
     for(const p of this.players){ const d = p.geist?.d; if(this.podium || p.ko || (!p.alive && !d)){ p.tag.style.opacity = 0; continue; } const w = d ? this._w.set(d.x,d.y+1.3,-d.s) : this._w.set(p.x,p.body.position.y+2.55,-p.s); w.project(this._cam); p.tag.style.left = (w.x+1)/2*innerWidth+'px'; p.tag.style.top = (1-w.y)/2*innerHeight+'px'; p.tag.style.opacity = w.z>1 || (d && w.y>0.86) ? 0 : d ? 0.75 : 1; }
     let gef = 0; if(this.phase==='play') for(const p of this.players) if(p.alive && p.m.human!=null) gef = Math.max(gef, klemm(1-(p.s-this.c-0.3)/4.2,0,1)); H.rot.style.opacity = (gef*(0.75+0.25*Math.sin(this.t*12))).toFixed(2);
     if(gef>0.35){ this.gefahrT -= dt; if(this.gefahrT<=0){ this.gefahrT = 0.42-gef*0.22; this.sfx.gefahr(); } }
-    if(this.phase==='play') gef>0.35 ? this._status('Schneller, du fällst aus dem Bild!', true) : this._status(`${this.runden>1 ? `Runde ${this.runde}/${this.runden} · ` : ''}Noch ${this._alive().length} auf der Treppe · Etage ${Math.max(1,Math.floor((this.c+8)/L)+1)}`); else if(this.phase==='end') this._status(this.runde<this.runden ? `Runde ${this.runde} vorbei` : 'Spiel vorbei');
+    if(this.phase==='play') gef>0.35 ? this._status('Schneller, du fällst aus dem Bild!', true) : this._status(`${this.runden>1 ? `Runde ${this.runde}/${this.runden} · ${this.karte ? this.karte.name+' · ' : ''}` : ''}Noch ${this._alive().length} auf der Treppe · Etage ${Math.max(1,Math.floor((this.c+8)/L)+1)}`); else if(this.phase==='end') this._status(this.runde<this.runden ? `Runde ${this.runde} vorbei` : 'Spiel vorbei');
   }
 
   // ---------- Ergebnis ----------

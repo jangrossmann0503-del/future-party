@@ -36,6 +36,7 @@ export const INFO = {
 const V = (x,y,z)=>new THREE.Vector3(x,y,z);
 const clamp = THREE.MathUtils.clamp;
 // ---------- Werte ----------
+const STOERUNGEN = ['zahlen','tanz','jetzt','dunkel','regen'];      // was die Bühne macht, solange der Timer weg ist
 const ZIEL_MIN = 4, ZIEL_MAX = 20;      // Zielzeit in ganzen Sekunden
 const SPERRE = 0.4;                     // so kurz nach dem Start zählt noch kein Druck (Finger war noch auf der Taste)
 const R = 9, ABSTAND = 0.275;           // Radius des Bogens, Winkel zwischen zwei Pulten
@@ -225,6 +226,7 @@ function buildPult(farbe){
 const CSS = `
 .bz .hidden{display:none!important}
 .bz{position:fixed;inset:0;z-index:20;pointer-events:none;font-family:Rubik,system-ui,sans-serif;color:#f4f7ff}
+.bz .bz-dunkel{position:absolute;inset:0;background:radial-gradient(circle at 50% 78%,rgba(4,5,20,.45),rgba(4,5,20,.93) 62%);opacity:0;transition:opacity .45s} .bz .bz-dunkel.an{opacity:1}
 .bz .mg-top{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;width:min(96vw,820px)}
 .bz .mg-title{font-family:Unbounded,Rubik,sans-serif;font-weight:900;font-size:clamp(18px,3vw,28px);background:linear-gradient(180deg,#fff,#ffb3a0 55%,#ff4d5e);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 14px rgba(255,80,100,.45))}
 .bz .mg-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
@@ -324,7 +326,7 @@ export class BuzzerShot {
         { title:'🎯 Zielzeit', text:`Eine zufällige Zeit zwischen ${ZIEL_MIN} und ${ZIEL_MAX} Sekunden wird ausgelost.` },
         { title:'🙈 Timer weg', text:'Nach ein paar Sekunden verschwindet die Anzeige. Zähl im Kopf weiter!' },
         { title:'🔴 Buzzer', text:'Drück genau bei der Zielzeit. Zu früh und zu spät zählen gleich, du hast nur einen Versuch.' },
-        ...(ablenkung ? [{ title:'🥁 Falscher Takt', text:'Trau der Musik nicht: Ohne Timer wird sie heimlich schneller und langsamer.' }] : []),
+        ...(ablenkung ? [{ title:'🥁 Falscher Takt', text:'Trau der Musik nicht: Ohne Timer wird sie heimlich schneller und langsamer.' }, { title:'📺 Störsender', text:'Die große Tafel lügt, das Licht geht aus, alle tanzen: Lass dich nicht rausbringen!' }] : []),
       ],
       controls:[['Leertaste','Buzzer'],['Maus','Umschauen'],['Mausrad','Zoom bis Ego'],['Enter','Buzzer Spieler 2']], touchControls:[['BUZZER','Zeit stoppen']],
       humans, botCount:n-humans.length, signal:this._abort.signal,
@@ -350,13 +352,13 @@ export class BuzzerShot {
   _buildHud(){
     if(!document.getElementById('mg-css-buzzershot')){ const st = document.createElement('style'); st.id = 'mg-css-buzzershot'; st.textContent = CSS; document.head.append(st); }
     const root = document.createElement('div'); root.className = 'bz mg';
-    root.innerHTML = `<div class="mg-tags"></div>
+    root.innerHTML = `<div class="bz-dunkel"></div><div class="mg-tags"></div>
       <div class="mg-top"><div class="mg-title">Buzzer Shot</div><div class="mg-chips"></div><div class="bz-ziel hidden"></div></div>
       <div class="mg-banner hidden"></div><div class="bz-taste hidden"></div>
       <div class="bz-strahl hidden"><em class="l">zu früh</em><strong></strong><em class="r">zu spät</em><u></u></div>
       <div class="mg-help">Buzzer: Leertaste · Umschauen: Maus · Zoom: Mausrad<br>2. Spieler: Enter</div>`;
     document.body.append(root); const q = s=>root.querySelector(s);
-    this.hud = { root, tags:q('.mg-tags'), chips:q('.mg-chips'), ziel:q('.bz-ziel'), banner:q('.mg-banner'), taste:q('.bz-taste'), strahl:q('.bz-strahl') };
+    this.hud = { root, tags:q('.mg-tags'), chips:q('.mg-chips'), ziel:q('.bz-ziel'), banner:q('.mg-banner'), taste:q('.bz-taste'), strahl:q('.bz-strahl'), dunkel:q('.bz-dunkel') };
     if(istTouch()){
       const b = document.createElement('button'); b.type = 'button'; b.className = 'bz-btn'; b.textContent = 'BUZZER'; b.tabIndex = -1;
       b.addEventListener('pointerdown', e=>{ e.preventDefault(); this._druck(0, e.timeStamp); }); root.append(b); this.hud.btn = b;
@@ -414,7 +416,7 @@ export class BuzzerShot {
   /** Sekunden seit dem Start, mit der echten Uhr */
   _sek(jetzt=performance.now()){ return (jetzt - this._start)/1000; }
   _los(){
-    this._start = performance.now(); this._blind = false; this._takt = 0; this._naechster = 1; this._tempo = 1; this._setPhase('lauf');
+    this._start = performance.now(); this._blind = false; this._takt = 0; this._naechster = 1; this._tempo = 1; this._stoer = null; this._stoerAb = this.weg+1.6; this._setPhase('lauf');
     this.ton.start(); this.ton.takt(0, false); this._banner('Los!', null, 700); announce('Los!');
     for(const p of this.players) p.pult.mat.map = this.lauf.tex;
     this._hinweis(istTouch() ? `Stopp bei ${this.ziel} Sekunden!` : this._zwei() ? `Leertaste / Enter: Stopp bei ${this.ziel} Sekunden!` : `Leertaste: Stopp bei ${this.ziel} Sekunden!`);
@@ -454,6 +456,7 @@ export class BuzzerShot {
         this._laufText('??,??', '#c58bff'); this._tafel('?', `Stopp bei ${this.ziel} Sekunden`, '#c58bff'); this._banner('Timer weg!', 'Zähl im Kopf weiter', 1200); announce('Timer weg!');
       }
     }
+    if(this._blind && this.ablenkung) this._stoerStep(s);
     // Takt: erst genau eine Sekunde, blind heimlich schneller oder langsamer
     if(s>=this._naechster){
       this._takt++; this.ton.takt(this._takt, this._blind); this._puls = 1;
@@ -462,8 +465,31 @@ export class BuzzerShot {
     }
     if(s>=this.schluss+(netzAn() ? 0.7 : 0) || this.players.every(p=>p.zeit!=null)) this._aufloesen();
   }
+  /** Störsender: Solange der Timer weg ist, versucht die Bühne alle rauszubringen. Nie im Sekundentakt, sonst könnte man mitzählen. */
+  _stoerStep(s){
+    const S = this._stoer;
+    if(!S){
+      if(s<this._stoerAb || s>this.schluss-1) return;
+      let art; do art = STOERUNGEN[(Math.random()*STOERUNGEN.length)|0]; while(art===this._stoerAlt); this._stoerAlt = art;
+      this._stoer = { art, von:s, bis:s+1.9+Math.random()*1.1, zahl:Math.max(1, Math.round(s+(Math.random()<0.5 ? -1 : 1)*(1.5+Math.random()*2.5))), nach:s };
+      if(art==='jetzt') this._tafel('JETZT!', 'Oder doch nicht?', '#ff5f7a');
+      if(art==='tanz'){ this._tafel('TANZEN!', 'Alle machen mit', '#7cff9b'); this.arena.st.jubel = 2.6; }
+      if(art==='dunkel'){ this._tafel('Licht aus', 'Weiterzählen!', '#8a92c8'); this.arena.st.wunsch = 1.45; this.hud.dunkel.classList.add('an'); }
+      if(art==='regen') this._tafel('Konfetti!', 'Nicht ablenken lassen', '#ffd23f');
+      return;
+    }
+    if(S.art==='zahlen' && s>=S.nach){ this._tafel(String(S.zahl), 'Stimmt das überhaupt?', '#7fe8ff'); S.zahl += Math.random()<0.22 ? -1 : 1; S.nach = s+0.35+Math.random()*0.5; }
+    if(S.art==='regen' && s>=S.nach){ S.nach = s+0.07; this._konfetti(5); }
+    if(s>=S.bis){ this._stoer = null; this._stoerAb = s+0.9+Math.random()*1.3; this.arena.st.wunsch = 1; this.hud.dunkel.classList.remove('an'); this._tafel('?', `Stopp bei ${this.ziel} Sekunden`, '#c58bff'); }
+  }
+  _konfetti(n){
+    this._kGeo ||= new THREE.PlaneGeometry(0.17, 0.11);
+    for(let i=0;i<n;i++){ const mat = new THREE.MeshBasicMaterial({ color:['#ffd23f','#ff5fa2','#59d8ff','#7cff9b','#b98bff'][(Math.random()*5)|0], transparent:true, side:THREE.DoubleSide }), m = new THREE.Mesh(this._kGeo, mat);
+      m.position.set((Math.random()-0.5)*15, 7.5+Math.random()*2, -7+Math.random()*11); m.rotation.set(Math.random()*6, Math.random()*6, 0); this.scene.add(m);
+      this.fx.push({ obj:m, mat, t:0, life:2.4, leicht:true, v:V((Math.random()-0.5)*1.5, -1.5, (Math.random()-0.5)*1.5) }); }
+  }
   _aufloesen(){
-    this._setPhase('zeigen'); this._hinweis(''); this.arena.st.wunsch = 0.45; this.zoom.zeigen(null); this.hud.btn?.classList.add('hidden');
+    this._stoer = null; this.hud.dunkel.classList.remove('an'); this._setPhase('zeigen'); this._hinweis(''); this.arena.st.wunsch = 0.45; this.zoom.zeigen(null); this.hud.btn?.classList.add('hidden');
     for(const p of this.players){
       p.diff = p.zeit==null ? null : p.zeit - this.ziel;
       p.strafe = p.diff==null ? this.schluss - this.ziel + 1 : Math.abs(p.diff);      // verpasst: schlechter als jeder, der gedrückt hat
@@ -556,14 +582,18 @@ export class BuzzerShot {
       const arm = p.c.root.getObjectByName('ArmR');
       if(arm && this.phase==='lauf'){ const bereit = p.zeit==null ? -1.75 + Math.sin(this.t*3 + p.pos.x)*0.06 : -1.05; arm.rotation.set(bereit, 0, 0); }
       p.body.position.y = s>0.55 ? Math.sin((1-s)/0.45*Math.PI)*0.22 : 0;
+      if(this._dran===0 && this.reihe?.[0]===p && p.diff!=null && (this.phase==='zeigen' || this.phase==='stand')) p.body.position.y = Math.abs(Math.sin(this.t*6.5))*0.55;      // Sieger hüpft hinter dem Pult hoch
       p.body.rotation.x = this.phase==='lauf' ? (p.zeit==null ? 0.06 : 0.02) + Math.sin(s*Math.PI)*0.16 : 0;
+      const tanzt = this._stoer?.art==='tanz' && p!==this._me();      // die eigene Figur bleibt ruhig, damit man gut drücken kann
+      p.tanz = (p.tanz||0)+((tanzt ? 1 : 0)-(p.tanz||0))*Math.min(1, dt*7);
+      if(p.tanz>0.01){ const w = this.t*7.3+p.pos.x*2; p.body.position.y += Math.abs(Math.sin(w))*0.24*p.tanz; p.body.rotation.z = Math.sin(w)*0.16*p.tanz; const l = p.c.root.getObjectByName('ArmL'); if(l) l.rotation.x = -2.6*p.tanz+Math.sin(w*2)*0.3*p.tanz; } else p.body.rotation.z = 0;
       P.druck = Math.max(0, P.druck - dt*1.6); const unten = this.phase==='lauf' && p.zeit!=null;
       const modus = this.phase==='lauf' ? (unten ? 'fertig' : this._blind ? 'blind' : 'zeit') : (this.phase==='zeigen' || this.phase==='stand') && this._dran===0 && this.reihe?.[0]===p && p.diff!=null ? 'sieg' : 'ruhe';
       P.buzzer.update(this.t, dt, { modus, anteil:this.phase==='lauf' ? this._sek()/this.ziel : 0, puls:this.phase==='lauf' ? this._puls : 0, unten:unten || modus==='sieg', envMap:this.scene.environment });
       P.licht.intensity = P.druck*2.5 + (unten ? 0.8 : 0);
       P.holo.position.y = (p===this._me() && this._third() && this.phase!=='zeigen' && this.phase!=='stand' ? 2.0 + this.zoom.schulter*0.75 : 2.75) + Math.sin(this.t*1.4 + p.pos.x)*0.03; P.holo.scale.setScalar(1 + P.druck*0.12); P.kreisMat.opacity = 0.45 + this._puls*0.4;
     }
-    for(let i=this.fx.length-1;i>=0;i--){ const f = this.fx[i]; f.t += dt; f.v.y -= 9*dt; f.obj.position.addScaledVector(f.v, dt); f.mat.opacity = Math.max(0, 1-f.t/f.life); if(f.t>f.life){ f.obj.parent?.remove(f.obj); f.mat.dispose(); this.fx.splice(i,1); } }
+    for(let i=this.fx.length-1;i>=0;i--){ const f = this.fx[i]; f.t += dt; if(f.leicht){ f.obj.rotation.x += dt*5; f.obj.rotation.y += dt*3; } else f.v.y -= 9*dt; f.obj.position.addScaledVector(f.v, dt); f.mat.opacity = Math.max(0, 1-f.t/f.life); if(f.t>f.life){ f.obj.parent?.remove(f.obj); f.mat.dispose(); this.fx.splice(i,1); } }
   }
   _funken(p, n){
     this._fGeo ||= new THREE.SphereGeometry(0.06, 6, 4); const x = p.pos.x + Math.sin(p.face)*0.95, z = p.pos.z + Math.cos(p.face)*0.95;
@@ -584,10 +614,14 @@ export class BuzzerShot {
       this.zoom.zeigen(null);
       const n = this.players.length, breit = Math.sin((n-1)/2*ABSTAND)*R + 1.6, pos = this._p, look = this._l;
       const hoch = (cam.aspect||1.6)<1; this.arena.uhr.visible = !(zeigen && hoch);          // Hochformat: Kamera steht hinter der Tafel
-      if(zeigen){ pos.set(Math.sin(this.t*0.3)*0.7, hoch ? 8 : 3.6, hoch ? 17 : 5.2); look.set(0, hoch ? 1.5 : 2.4, -8); }       // von vorn: alle Gesichter und Zeiten
+      if(zeigen){ pos.set(Math.sin(this.t*0.3)*0.7, hoch ? 8 : 5.4, hoch ? 17 : 4.4); look.set(0, hoch ? 1.5 : 1.7, -8); }       // von vorn: alle Gesichter und Zeiten
       else { pos.set(0, 5.6, -R-8); look.set(0, 2.2, 0); }                                   // zwei Menschen am Gerät: alle von hinten
       const d = zeigen ? (hoch ? 22 : 10) : 9; fov = clamp(THREE.MathUtils.radToDeg(Math.atan(breit/d/(cam.aspect||1.6)))*2, zeigen ? 40 : 54, 80);
       if(zeigen && this.phaseT<dt*1.5){ this.camPos.copy(pos); this._blick = look.clone(); }
+      // Kamerafahrt: je besser der Platz, desto näher; beim Sieger ganz nah dran
+      const dran = zeigen && !hoch && this.reihe?.[this._dran], ziel = !dran ? 0 : this._dran===0 ? (dran.diff==null ? 0 : 0.8) : this._dran<3 ? 0.5 : 0.22;
+      this._nah = zeigen ? (this._nah||0)+(ziel-(this._nah||0))*(1-Math.exp(-dt*3.2)) : 0;
+      if(dran && ziel){ pos.x += dran.pos.x*0.45*ziel; look.lerp(this._w.set(dran.pos.x, 0.95, dran.pos.z), ziel); } fov *= 1-this._nah*0.68;
       const k = 1-Math.exp(-dt*3); this.camPos.lerp(pos, k); (this._blick ||= look.clone()).lerp(look, k);
       cam.position.copy(this.camPos); cam.lookAt(this._blick);
     } else {

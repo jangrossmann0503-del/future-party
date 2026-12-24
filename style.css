@@ -24,7 +24,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 /* Titel */
 #title{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;
-  padding:12vh 16px 10vh;z-index:10;transition:opacity .8s,transform .8s;
+  padding:12vh 16px 3.5vh;z-index:10;transition:opacity .8s,transform .8s;
   background:radial-gradient(ellipse at 50% 35%,rgba(10,8,40,.0),rgba(10,8,40,.45) 80%)}
 #title.leave{opacity:0;transform:scale(1.08);pointer-events:none}
 .logo{display:flex;flex-direction:column;align-items:center;text-align:center;
@@ -538,3 +538,36 @@ input[type=range]{width:140px;accent-color:var(--accent)}
 /* Ladebildschirm eines Minispiels: sein Bild statt Schwarz */
 #fade.spiel{background:center/cover no-repeat #05060f}
 #fade.spiel p{align-self:end;margin:0 16px 11vh;padding:14px 30px;border-radius:20px;background:rgba(10,8,36,.82);font-weight:900;font-size:clamp(16px,3vh,28px);color:#fff;text-align:center}
+
+/* Party-Mix: mehrere Minispiele am Stück mit Gesamtsieger */
+.mix-leiste{display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap;padding:12px 14px;margin-bottom:4px;border-radius:18px;background:linear-gradient(100deg,rgba(255,95,162,.34),rgba(120,90,255,.3) 55%,rgba(60,190,255,.28));border:1px solid rgba(255,255,255,.2)}
+.mix-leiste.hidden{display:none}
+.mix-text{flex:1 1 220px;display:grid;gap:3px} .mix-text b{font-family:Unbounded,sans-serif;font-size:17px} .mix-text span{font-size:13px;line-height:1.35;color:#dfe5ff}
+.mix-knoepfe{display:flex;gap:6px}
+.card .mix-leiste button{width:auto;margin:0;padding:10px 14px;font-size:14px;border-radius:13px;white-space:nowrap}
+.card .mix-leiste button.haupt,#panelMix button.haupt{background:linear-gradient(180deg,#ffe27a,#ffb52e);color:#2a1a00;border-color:transparent}
+.mini-grid{max-height:min(530px,calc(92vh - 280px))}
+#fade .pt{bottom:20vh;--h:clamp(20px,calc((80vh - 130px)/var(--n) - 6px),48px)}
+#panelMix{display:grid;grid-template-rows:auto minmax(0,1fr) auto;justify-items:center;gap:0;padding:4vh 12px;background:radial-gradient(ellipse at 50% 30%,rgba(70,40,150,.72),rgba(6,8,30,.9))}
+#panelMix.hidden{display:none}
+#mixSieger{margin:0;text-align:center;font:900 clamp(24px,5.4vh,52px)/1.15 Unbounded,Rubik,sans-serif;background:linear-gradient(180deg,#fff6c8,#ffc233 60%,#ff9a2e);-webkit-background-clip:text;background-clip:text;color:transparent;animation:mixSieg .6s 2.6s cubic-bezier(.2,1.7,.4,1) both}
+@keyframes mixSieg{from{opacity:0;transform:scale(.6)}}
+#mixTafel{position:relative;width:100%;height:100%} #mixTafel .pt{background:none;--h:clamp(20px,calc((78vh - 210px)/var(--n) - 6px),52px)}
+.mix-ende{display:flex;gap:12px} #panelMix button{padding:13px 24px;border-radius:15px;font:700 16px Rubik,sans-serif;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);cursor:pointer}
+@media (prefers-reduced-motion:reduce){ #mixSieger{animation:none} }
+body.mit-controller :is(button,select,input):focus{outline:3px solid var(--cyan);outline-offset:3px}
+.mixstart{display:grid;gap:2px;width:100%;margin-bottom:10px;padding:10px 18px;border-radius:18px;border:1px solid rgba(255,255,255,.3);font:800 17px Unbounded,Rubik,sans-serif;color:#fff;background:linear-gradient(100deg,#e2418c,#7a55f0 55%,#2f9fe8);box-shadow:0 8px 22px rgba(20,10,60,.4);cursor:pointer;transition:transform .12s,filter .12s}
+.mixstart:hover{transform:translateY(-2px);filter:brightness(1.1)} .mixstart small{font:600 12px Rubik,sans-serif}
+@media (max-height:520px){ .mixstart{padding:6px 14px;margin-bottom:6px;font-size:14px} .mixstart small{display:none} }
+/* Pokale in der Minispielauswahl */
+.card .mini-grid button{position:relative}
+.abzeichen{position:absolute;top:16px;right:16px;padding:4px 10px;border-radius:99px;font:800 12px Rubik,sans-serif;color:#2a1a00;box-shadow:0 3px 10px rgba(0,0,0,.4)}
+.abzeichen.leer{display:none} .abzeichen.platz1{background:linear-gradient(#ffe48a,#ffb520)} .abzeichen.platz2{background:linear-gradient(#f4f7ff,#aeb9d6);color:#1c2444} .abzeichen.platz3{background:linear-gradient(#ffc79a,#d9813c)}
+.abzeichen.neu{background:linear-gradient(100deg,#e2418c,#7a55f0);color:#fff}
+.pokal-stand{display:inline-block;vertical-align:middle;margin-left:10px;padding:5px 12px;border-radius:99px;font:700 13px Rubik,sans-serif;color:#ffd76a;background:rgba(255,200,70,.14)}
+/* Handy quer: Platz für die Spiele statt für Text */
+@media (max-height:520px){ #panelMinispiele .card{padding:10px 18px;gap:8px} #panelMinispiele .card h2{margin:0;font-size:18px} #minispielHinweis,.mix-text span{display:none} .mix-leiste{padding:6px 12px} .mini-grid{max-height:calc(100vh - 185px)} #panelMinispiele .card>button{padding:8px} }
+/* Emotes treten zurück, solange eine große Ansage steht */
+body:has(.mg-banner:not(.hidden)) .nx-bub:not(.raus){opacity:.25!important}
+.wuensche{position:absolute;left:16px;right:16px;top:16px;display:flex;flex-wrap:wrap;gap:4px;pointer-events:none;max-width:62%}
+.wuensche i{font:700 12px Rubik,sans-serif;padding:3px 9px;border-radius:99px;color:#fff;background:rgba(10,12,40,.88);border:2px solid var(--c);max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

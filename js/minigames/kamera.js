@@ -75,3 +75,17 @@ export function hinterKopf(z, { kopf, f, pitch, seite=0.8, augen=0.3, pos, look,
     (kopf.y + schauY)*s        + (pos.y - Math.sin(ep)*3)*e,
     (kopf.z + f.z*3 + rz*sh)*s + (pos.z + f.z*Math.cos(ep)*3)*e);
 }
+
+const _sp = new THREE.Vector3(), _sr = new THREE.Vector3(), _sz = new THREE.Vector3(), _so = new THREE.Vector3(0,1,0), _sm = new THREE.Matrix4(), _sq = new THREE.Quaternion();
+/**
+ * Siegerkamera: schwenkt am Rundenende vor den Gewinner und kreist langsam weiter. Jeden Frame nach der normalen Kamera aufrufen.
+ * spiel merkt sich den Stand in _sk/_skT/_skW, p ist der Gewinner oder null. Reine Anzeige.
+ */
+export function siegerKamera(spiel, cam, dt, p, { r=5.4, hoch=1.5, warte=0.15, ueber=1.1 }={}){
+  if(!p){ spiel._sk = null; return; }
+  p.body.getWorldPosition(_sp);
+  if(spiel._sk!==p){ spiel._sk = p; spiel._skT = 0; }
+  if(spiel._skT<=warte){ p.body.getWorldDirection(_sr); spiel._skW = Math.atan2(_sr.x, _sr.z); } spiel._skT += dt; const u = glatt(warte, warte+1.1, spiel._skT); if(u<=0) return;
+  const w = spiel._skW+0.5-spiel._skT*0.16, y = _sp.y+hoch; _sr.set(_sp.x+Math.sin(w)*r, y+ueber, _sp.z+Math.cos(w)*r); _sz.set(_sp.x, y+0.35, _sp.z);
+  _sm.lookAt(_sr, _sz, _so); cam.position.lerp(_sr, u); cam.quaternion.slerp(_sq.setFromRotationMatrix(_sm), u); spiel._ego = null; if(u>0.4) p.body.visible = true; cam.updateMatrixWorld();
+}

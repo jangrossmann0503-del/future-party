@@ -18,12 +18,12 @@
 import * as THREE from 'three';
 import { buildCity } from '../city.js';
 import { createCharacter } from '../characters.js';
-import { showIntro, showPodium, announceOne, getFx, pickAwards } from './common.js';
+import { showIntro, showPodium, announceOne, getFx, pickAwards, fuehrerKrone } from './common.js';
 import { zeigeTafel, TAFEL_ZEIT } from './tafel.js';
 import { leise, spielZeit, zeitlupe, zeitlupeAus, nxRoot, geisterLeiste, geisterLook, geistTasten, geistFlugText, geistAktionText, createEmotes, istTouch } from './neu.js';
 import { mische, istMensch, eingabe, kosmetik, blickVon } from './netz.js';
 import { ActionMusik } from './actionmusik.js';
-import { createZoom, hinterKopf } from './kamera.js';
+import { createZoom, hinterKopf, siegerKamera } from './kamera.js';
 import { LAVA, ladeModelle, baue, neueMaterialien, lavaSchein, lavaTextur, glutMat, wandKristallMat } from './lavarun-modell.js';
 
 export const INFO = {
@@ -46,7 +46,15 @@ const VORSPRUNG = [11, 7, 55];                    // die neueste Plattform liegt
 const START_R = 6;                                // Startplatte
 const WEG_R = 12.5;                               // so weit darf der Weg von der Kratermitte weg
 const CHAR_SCALE = 1.1, R_PLAYER = 0.42, STRIDE = 2.0;
-const SPEED = 6.6, GRAV = 22, JUMP = 9.8, DUESE = 9.4;       // Sprung: 2,2 m hoch, rund 4,5 m weit nach oben
+let SPEED = 6.6, GRAV = 22, JUMP = 9.8, DUESE = 9.4;       // Sprung: 2,2 m hoch, rund 4,5 m weit nach oben
+// Sonderregeln: Ab Runde 2 zieht jede Runde eine Karte, die ein paar Werte ändert
+const KARTEN = [
+  { name:'Mondsprung', text:'Kaum Schwerkraft, du schwebst über die Lava', GRAV:13.5, JUMP:8.2, DUESE:7.6 },
+  { name:'Turbo', text:'Alle rennen viel schneller', SPEED:8.2 },
+  { name:'Düsenfest', text:'Alle starten mit vollem Doppelsprung', voll:true },
+  { name:'Sprungfedern', text:'Jeder Sprung geht höher', JUMP:11.6 },
+];
+const setzeKarte = k=>{ ({ SPEED, GRAV, JUMP, DUESE } = { SPEED:6.6, GRAV:22, JUMP:9.8, DUESE:9.4, ...k }); return k; };
 const A_BODEN = 52, A_LUFT = 24;                  // wie schnell man Tempo aufnimmt
 const KANTE = 0.11, PUFFER = 0.13;                // kurz nach der Kante / kurz vor der Landung zählt der Sprung noch
 const DUESE_MAX = 2;                              // so viele Düsen-Sprünge kann man höchstens dabeihaben (Start: 1)
@@ -254,7 +262,7 @@ function buildArena(mats){
     TURM.forEach((a,i)=>{ const c = Math.cos(a), s = Math.sin(a), m = new THREE.Mesh(new THREE.CylinderGeometry(0.82,1.0,L,6), tm); v.set(c*(turmR(y1)-turmR(y0)),y1-y0,s*(turmR(y1)-turmR(y0))).normalize(); m.quaternion.setFromUnitVectors(auf,v); m.position.set(c*(turmR(y0)+turmR(y1))/2,(y0+y1)/2,s*(turmR(y0)+turmR(y1))/2); m.receiveShadow = true; m.frustumCulled = false; world.add(m);
       for(let k=0;k<RN;k++){ const y = y0+1.5+k*2.6*v.y; o.position.set(c*turmR(y),y,s*turmR(y)); o.quaternion.copy(m.quaternion); o.scale.setScalar(mix(1.13,0.94,(y-y0)/(y1-y0))); o.updateMatrix(); rings.setMatrixAt(i*RN+k,o.matrix); } }); world.add(rings);
     // Große Schilder an den Türmen, auf jeder Höhe an einem anderen
-    const sm = new THREE.MeshBasicMaterial({ map:canvasTex(1024,384,(g,w,h)=>{ g.fillStyle='#190d20'; g.fillRect(0,0,w,h); const q=g.createLinearGradient(0,60,0,260); q.addColorStop(0,'#fff0b8'); q.addColorStop(.55,'#ffb03c'); q.addColorStop(1,'#ff5a1c'); g.textAlign='center'; g.textBaseline='middle'; g.font='900 142px Unbounded, Rubik, Arial, sans-serif'; const br=Math.min(1,(w-110)/g.measureText('LAVA RUN').width); g.save(); g.translate(w/2,158); g.scale(br,1); g.shadowColor='#ff6a1c'; g.shadowBlur=30; g.fillStyle=q; g.fillText('LAVA RUN',0,0); g.restore(); g.font='800 44px Rubik, Arial, sans-serif'; g.fillStyle='#ff7a3a'; g.fillText('S K Y N E S T   P A R T Y   ·   2 0 9 9',w/2,306); }), color:new THREE.Color(1.25,1.25,1.25) });
+    const sm = new THREE.MeshBasicMaterial({ map:canvasTex(1024,384,(g,w,h)=>{ g.fillStyle='#190d20'; g.fillRect(0,0,w,h); const q=g.createLinearGradient(0,60,0,260); q.addColorStop(0,'#fff0b8'); q.addColorStop(.55,'#ffb03c'); q.addColorStop(1,'#ff5a1c'); g.textAlign='center'; g.textBaseline='middle'; g.font='900 142px Unbounded, Rubik, Arial, sans-serif'; const br=Math.min(1,(w-110)/g.measureText('LAVA RUN').width); g.save(); g.translate(w/2,158); g.scale(br,1); g.shadowColor='#ff6a1c'; g.shadowBlur=30; g.fillStyle=q; g.fillText('LAVA RUN',0,0); g.restore(); g.font='800 44px Rubik, Arial, sans-serif'; g.fillStyle='#ff7a3a'; g.fillText('F U T U R E   P A R T Y   ·   2 0 9 9',w/2,306); }), color:new THREE.Color(1.25,1.25,1.25) });
     const rahmen = glowMat(1.5,0.52,0.06), HG = []; for(let i=0;i<5;i++) HG.push([TURM[i%3], ringY[i]+7.2]);
     for(const [a,y] of HG){ const g = new THREE.Group(), W = 8, HH = 3; g.position.set(Math.cos(a)*(turmR(y)-1.25),y,Math.sin(a)*(turmR(y)-1.25)); g.lookAt(0,y-3,0); tafeln.push({ a, y }); etagen.push({ o:g, y });
       const k = new THREE.Mesh(new THREE.BoxGeometry(W+0.5,HH+0.5,0.4), tm), f = new THREE.Mesh(new THREE.PlaneGeometry(W,HH), sm); f.position.z = 0.215; g.add(k,f); const e = new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,0.08), rahmen, 4); [[0,HH/2+0.11,W+0.36,0.08],[0,-HH/2-0.11,W+0.36,0.08],[W/2+0.14,0,0.08,HH+0.3],[-W/2-0.14,0,0.08,HH+0.3]].forEach(([x,yy,b,h],i)=>e.setMatrixAt(i, new THREE.Matrix4().makeScale(b,h,1).setPosition(x,yy,0.22))); g.add(e); world.add(g); } }
@@ -439,7 +447,7 @@ export class LavaRun {
   // ---------- Start / Ende ----------
   start({ players, difficulty='normal', runden=RUNDEN, onFinish, onAgain, onExit }){
     this.stop();
-    Object.assign(this, { onFinish, onAgain, onExit, active:true, t:0, spiel:0, phase:'intro', phaseT:0, _result:false, podium:null, runde:1, runden });
+    Object.assign(this, { onFinish, onAgain, onExit, active:true, t:0, spiel:0, phase:'intro', phaseT:0, _result:false, podium:null, runde:1, runden, karte:setzeKarte(null), _karten:mische([...KARTEN]) });
     this.level = BOT_LEVEL[difficulty] || BOT_LEVEL.normal; zeitlupeAus();
     const order = players.slice(0,8);
     this._buildHud(); this.nx = nxRoot(); this.geistBar = geisterLeiste(this.nx);
@@ -484,7 +492,7 @@ export class LavaRun {
       const chip = document.createElement('div'); chip.className = 'mg-chip'; chip.style.setProperty('--c', m.color); const dot = document.createElement('i'), nm = document.createElement('span'); nm.textContent = m.name; const pkt = document.createElement('b'); pkt.textContent = punkte; if(this.runden<2) pkt.hidden = true; chip.append(dot,nm,pkt); this.hud.chips.append(chip);
       const punkt = document.createElement('i'); punkt.style.setProperty('--c', m.color); if(m.human===0) punkt.className = 'ich'; this.hud.hoehe.append(punkt);
       return { m, c, body, ring, splitter, tag, chip, pkt, punkt, punkte, siege, vorher, plus, platz, bot:!istMensch(m), pos:V(x,0,z), vel:V(0,0,0), y:0, vy:0, face, alive:true, geist:null, weg:0,
-        auf:this.stufen[0].haupt, boden:true, luftT:0, absprung:0, puffer:0, duese:1, druck:true, stun:0, moving:false, von:null, vonT:0, flamme:0, landT:0, nah:false,
+        auf:this.stufen[0].haupt, boden:true, luftT:0, absprung:0, puffer:0, duese:this.karte?.voll ? DUESE_MAX : 1, druck:true, stun:0, moving:false, von:null, vonT:0, flamme:0, landT:0, nah:false,
         stats:stats || { kristalle:0, duese:0, knapp:0, bomben:0, spruenge:0, hoehe:0, baelle:0 }, ai:{ ziel:null, warte:rnd(0.15,0.9)*(0.5+this.level.think), ox:0, oz:0, sx:rnd(-1,1), sz:rnd(-1,1), fehl:false, spring:false, duese:false } };
     });
     this.players.forEach((p,i)=>setTimeout(()=>{ if(!this.active || !this.players.includes(p)) return; p.c.show(); this._strahl(p.pos.x, p.y, p.pos.z, p.m.color, 0.8, 14, 1.3); this.sfx.tone(300+i*60, 0.35, { type:'sine', vol:0.08, slide:3 }); }, 300+i*140));
@@ -512,12 +520,13 @@ export class LavaRun {
   _naechsteRunde(){
     const liste = this.players.map(p=>({ m:p.m, punkte:p.punkte, siege:p.siege, vorher:p.vorher, plus:p.plus, platz:p.platz, stats:p.stats }));
     this._raeumen(); this.geistBar?.weg(); this.runde++; this.phase = 'bereit'; this.phaseT = 0; this._zahl = 4;
-    this._aufstellen(liste); this._banner(this.runde===this.runden ? 'Letzte Runde' : `Runde ${this.runde}`, `von ${this.runden}`, 0); this._status('Gleich geht’s weiter …');
+    this.karte = setzeKarte(this._karten[(this.runde-2)%KARTEN.length]);
+    this._aufstellen(liste); fuehrerKrone(this); this._banner(this.runde===this.runden ? 'Letzte Runde' : `Runde ${this.runde}`, `Sonderregel: ${this.karte.name}`, 0); this._status('');
   }
   /** Kurzer Countdown vor Runde 2 und 3 */
   _bereit(){
-    const z = Math.ceil((3.7-this.phaseT)/0.75); if(z>=this._zahl) return; this._zahl = z;
-    if(z>0){ this._banner(String(z), '', 0); this.sfx.tone(440, 0.12, { type:'sine', vol:0.12 }); }
+    const z = Math.ceil((3.7-this.phaseT)/0.75); if(z>=this._zahl) return; this._zahl = z; this.hud.banner.classList.toggle('karte', z>0 && !!this.karte);
+    if(z>0){ this._banner(String(z), this.karte ? `${this.karte.name}: ${this.karte.text}` : '', 0); this.sfx.tone(440, 0.12, { type:'sine', vol:0.12 }); }
     else { this.phase = 'play'; this.phaseT = 0; this._banner('Los!', '', 700); this.sfx.tone(880, 0.3, { type:'sine', vol:0.14 }); }
   }
   stop(){
@@ -682,7 +691,7 @@ export class LavaRun {
     this._cam = camera; const me = this._me(), al = this._alive();
     if(this._third() && (me.alive || me.geist)) this._fokus.set(me.pos.x, me.alive ? me.y : me.geist.h, me.pos.z); else if(al.length){ this._fokus.set(0,0,0); al.forEach(p=>{ this._fokus.x += p.pos.x/al.length; this._fokus.y += p.y/al.length; this._fokus.z += p.pos.z/al.length; }); }
     this._welt(this.t, dt);
-    this.emotes?.update(dt); if(this.podium) this.podium.update(dt); else this._kamera(dt, camera);
+    this.emotes?.update(dt); if(this.podium) this.podium.update(dt); else { this._kamera(dt, camera); siegerKamera(this, camera, dt, this.phase==='end' && this._alive().length===1 ? this._alive()[0] : null, { r:4.6 }); }
     this._hudStep();
   }
   /** Krater und Lavasee aktualisieren; helle Ringe dort, wo Platten in der Lava stecken */
@@ -707,7 +716,7 @@ export class LavaRun {
     if(art==='schub'){ this.hz.push({ art, t:0 }); this.sfx.schub(); this.sfx.alarm(); this._banner('Lavaschub!', 'Die Lava schwappt gleich hoch', 1800); return; }
     // Lavabrocken: Ziel ist eine Platte, auf der jemand steht oder gleich landet
     const n = 1+(this.spiel>28 ? 1 : 0)+(this.players.length>5 ? 1 : 0), ziele = new Set(), al = this._alive().filter(p=>p.auf && !p.auf.weg);
-    for(let i=0;i<n*3 && ziele.size<n && al.length;i++){ const p = pick(al), s = this.stufen[p.auf.stufe+(Math.random()<0.45 ? 1 : 0)], q = [s?.haupt,s?.neben].filter(x=>x && (x===p.auf || spalt(p.auf,x)<3.2)).sort(()=>Math.random()-0.5)[0] || p.auf; if(!q.weg && q.zustand===0 && q.art!=='start' || q.art==='start') ziele.add(q); }
+    for(let i=0;i<n*3 && ziele.size<n && al.length;i++){ const p = pick(al), s = this.stufen[p.auf.stufe+(Math.random()<0.45 ? 1 : 0)], q = pick([s?.haupt,s?.neben].filter(x=>x && (x===p.auf || spalt(p.auf,x)<3.2))) || p.auf; if(!q.weg && q.zustand===0 && q.art!=='start' || q.art==='start') ziele.add(q); }
     if(!ziele.size) return;
     for(const p of ziele){ const a = rnd(0,6.28), r = p.art==='start' ? rnd(0,4) : rnd(0,p.r*0.22), R = Math.min(BOMBE_R, p.r*(p.form==null ? 0.92 : FORMEN[p.form].min)), g = new THREE.Group();
       const ring = new THREE.Mesh(new THREE.RingGeometry(R*0.88,R,48), glowMat(2.6,0.10,0.04,{ transparent:true, depthWrite:false })), voll = new THREE.Mesh(new THREE.CircleGeometry(R*0.88,40), glowMat(1.8,0.05,0.02,{ transparent:true, opacity:0.5, depthWrite:false }));
@@ -756,7 +765,7 @@ export class LavaRun {
       if(!Z){
         const s = this.stufen[C.stufe+1], zwei = s?.zwei, eng = q=>this.players.filter(o=>o!==p && o.alive && o.auf===q).length*0.35/q.r;
         const M = s ? [s.haupt,s.neben].filter(q=>q && !q.weg && q.zustand<2 && q.t>0.2 && !(q.zustand===1 && q.bruchT>0.25) && spalt(C,q)<3.2) : [];
-        if(M.length){ const w = q=>(q===s.haupt && !zwei ? 0.45 : 0)-(q.art==='normal' ? 0 : 0.12)+(q.kristall && p.duese<DUESE_MAX ? 0.5 : 0)-eng(q)+Math.random()*0.7-(this.hz.some(h=>h.p===q && h.t>0.2) ? 1.2*L.reflex : 0); Z = ai.ziel = M.sort((a,b)=>w(b)-w(a))[0];
+        if(M.length){ const w = q=>(q===s.haupt && !zwei ? 0.45 : 0)-(q.art==='normal' ? 0 : 0.12)+(q.kristall && p.duese<DUESE_MAX ? 0.5 : 0)-eng(q)+Math.random()*0.7-(this.hz.some(h=>h.p===q && h.t>0.2) ? 1.2*L.reflex : 0); let best = -Infinity; for(const q of M){ const note = w(q); if(note>best){ best = note; ai.ziel = q; } } Z = ai.ziel;
           const a = rnd(0,6.28), r = Math.sqrt(Math.random())*Z.r*0.5; ai.ox = Math.cos(a)*r; ai.oz = Math.sin(a)*r; ai.fehl = Math.random()<L.fehler*(1+klemm(this.spiel/70)); ai.kante = 0.25+Math.random()*0.45; ai.warte = Math.max(ai.warte, L.think*rnd(0.35,1.5)*(C.zustand===1 ? 0.4 : 1));
           if(ai.fehl){ const v = Math.hypot(Z.x-C.x,Z.z-C.z)||1, s = Math.random()<0.6 ? 1 : -0.4, q = Z.r*rnd(1.15,1.6)*s; ai.ox = (Z.x-C.x)/v*q+rnd(-1,1); ai.oz = (Z.z-C.z)/v*q+rnd(-1,1); } }
         else if(C.zustand===1){ const o = this.stufen[C.stufe]; const q = o && (o.haupt===C ? o.neben : o.haupt); if(q && !q.weg && q.zustand===0 && spalt(C,q)<3.2){ Z = ai.ziel = q; ai.ox = ai.oz = 0; ai.warte = 0; ai.kante = 0.4; ai.fehl = false; } }
@@ -916,7 +925,7 @@ export class LavaRun {
     let pf = false; if(ich && this._third() && this.phase==='play' && ich.auf){ const T = this.stufen[ich.auf.stufe+1], s = T && [T.haupt,T.neben].filter(q=>q && !q.weg && q.zustand<2).sort((a,b)=>spalt(ich.auf,a)-spalt(ich.auf,b)).slice(0,T.zwei && !this.stufen[ich.auf.stufe]?.zwei ? 2 : 1).sort((a,b)=>this._imBild(b,cam)-this._imBild(a,cam))[0]; if(s){ const w = this._w.set(s.x,s.y+0.3,s.z), v = this._v.copy(w).applyMatrix4(cam.matrixWorldInverse); w.project(cam); const hin = v.z>0; if(hin || Math.abs(w.x)>0.92 || Math.abs(w.y)>0.88){ let x = v.x, y = v.y; const l = Math.hypot(x,y)||1; x/=l; y/=l; const k = Math.min(0.80/Math.max(1e-3,Math.abs(x)), 0.62/Math.max(1e-3,Math.abs(y))); H.pfeil.style.left = (x*k+1)/2*innerWidth+'px'; H.pfeil.style.top = (1-y*k)/2*innerHeight+'px'; H.pfeil.style.transform = `rotate(${Math.atan2(x,y)}rad) scale(${1+Math.sin(this.t*7)*0.08})`; pf = true; } } } H.pfeil.classList.toggle('hidden', !pf);
     if(this.phase==='play'){ const s = this.hz.find(h=>h.art==='schub'), b = ich && this.hz.find(h=>h.p && h.p===ich.auf);
       if(ich && ich.auf?.zustand===1 && ich.boden) this._status('Die Platte bröckelt!', true); else if(b) this._status('Raus aus dem roten Kreis!', true); else if(s) this._status(s.t<SCHUB_WARN ? 'Lavaschub kommt!' : 'Lavaschub!', true); else if(nah>0.35) this._status('Die Lava ist direkt unter dir!', true);
-      else this._status(`${this.runden>1 ? `Runde ${this.runde}/${this.runden} · ` : ''}Noch ${this._alive().length} im Spiel · Tempo ×${(this._tempo()/LAVA_V0).toFixed(1).replace('.',',')}`); }
+      else this._status(`${this.runden>1 ? `Runde ${this.runde}/${this.runden} · ${this.karte ? this.karte.name+' · ' : ''}` : ''}Noch ${this._alive().length} im Spiel · Tempo ×${(this._tempo()/LAVA_V0).toFixed(1).replace('.',',')}`); }
     else if(this.phase==='end') this._status(this.runde<this.runden ? `Runde ${this.runde} vorbei` : 'Spiel vorbei');
   }
   _imBild(q, cam){ const w = this._v.set(q.x,q.y+0.3,q.z).project(cam); return w.z<1 && Math.abs(w.x)<0.92 && Math.abs(w.y)<0.88 ? 1 : 0; }
@@ -935,6 +944,9 @@ export class LavaRun {
       w.set(me.pos.x, me.geist ? me.body.position.y+1.6 : Math.max(me.y,this.lava-0.5)+1.75, me.pos.z); const h = this._head || (this._head = w.clone()); h.x += (w.x-h.x)*(1-Math.exp(-dt*18)); h.z += (w.z-h.z)*(1-Math.exp(-dt*18)); h.y += (w.y-h.y)*(1-Math.exp(-dt*(this.zoom.ego ? 30 : 9)));
       const pos = this._tp || (this._tp = V(0,0,0)), look = this._tl || (this._tl = V(0,0,0)); this.zoom.update(dt); this.zoom.zeigen(me.alive || me.geist ? me.body : null); this._ego = this.zoom.ego ? me : null; if(this._ego && !me.moving) me.face = this.camYaw;
       hinterKopf(this.zoom, { kopf:h, f:this._camFwd(), pitch:this.camPitch, seite:0.5, pos, look }); grenze(pos);
+      // Hängt eine Insel zwischen Kamera und Figur, rückt die Kamera heran (rein schnell, raus langsam)
+      let frei = 1; if(!this._ego){ const s = this._v; for(let i=3;i<=16 && frei===1;i++){ s.lerpVectors(h,pos,i/16); for(const q of this.platten){ if(q===me.auf || !q.g.visible) continue; const u = q.y+0.25-s.y, tief = q.r*1.25+0.8; if(u<-0.2 || u>tief) continue; const R = q.r*(1-klemm(u/tief)*0.8)+0.35; if((s.x-q.x)**2+(s.z-q.z)**2<R*R){ frei = Math.max(0.34,(i-1.4)/16); break; } } } }
+      this._frei = frei<(this._frei ?? 1) ? this._frei+(frei-this._frei)*(1-Math.exp(-dt*22)) : (this._frei ?? 1)+(frei-(this._frei ?? 1))*(1-Math.exp(-dt*3)); if(this._frei<0.995) pos.lerpVectors(h,pos,this._frei);
       camera.position.copy(pos); if(this.phase==='intro') camera.position.y += Math.max(0,1-this.phaseT/2.6)*10; camera.lookAt(look);
       if(Math.abs(camera.fov-64)>0.01){ camera.fov = 64; camera.updateProjectionMatrix(); }
     }

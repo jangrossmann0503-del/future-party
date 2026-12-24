@@ -20,7 +20,7 @@ import { createCharacter } from '../characters.js';
 import { showIntro, showPodium, isPodiumActive, announce, announceOne, getFx, sounds, pickAwards } from './common.js';
 import { neu, leise, spielZeit, zeitlupe, zeitlupeAus, nxRoot, geisterLeiste, geisterLook, geistTasten, geistFlugText, geistAktionText, createEmotes, istTouch } from './neu.js';
 import { ActionMusik } from './actionmusik.js';
-import { createZoom, hinterKopf } from './kamera.js';
+import { createZoom, hinterKopf, siegerKamera } from './kamera.js';
 
 export const INFO = {
   id:'kartoffel', name:'Hot Potato', kategorie:'Alle gegen alle', spieler:[2,8],
@@ -53,7 +53,7 @@ export const VARIANTS = {
   chaos:   { name:'Chaos',        text:'Die Säulen wandern durch die Arena.' },
   dunkel:  { name:'Stromausfall', text:'Licht aus! Man sieht nur noch Umrisse.', neu:'K3' },
 };
-const VARIANT_CHANCE = 0.3;
+const VARIANT_CHANCE = 0.5;
 /** Sonderrunden, die gerade eingeschaltet sind */
 export const varianten = ()=>Object.entries(VARIANTS).filter(([,v])=>!v.neu || neu(v.neu));
 // Geister-Rache (K1): Ausgeschiedene schweben über der Arena und legen Eispfützen
@@ -891,7 +891,7 @@ export class HotPotato {
       this._stepFinale(dt);
       if(this.phaseT>PAUSE){ this.phase = 'play'; this.phaseT = 0; this._newPotato(false); }
     } else if(this.phase==='end'){
-      if(this.phaseT>2.4 && !this._resultShown) this._showResult();
+      if(this.phaseT>3.2 && !this._resultShown) this._showResult();
     }
     this._stepPosts(dt);
 
@@ -900,7 +900,7 @@ export class HotPotato {
     this._updateVisuals(dt);
     this._stimmung(dt); this.emotes?.update(dt);
     if(this.podium){ this._cam = camera; this.podium.update(dt); }
-    else this._updateCamera(dt, camera);
+    else { this._updateCamera(dt, camera); siegerKamera(this, camera, dt, this.phase==='end' && this._alive().length===1 ? this._alive()[0] : null, { warte:0.7 }); }
   }
 
   _alive(){ return this.players.filter(p=>p.alive); }

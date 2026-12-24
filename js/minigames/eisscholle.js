@@ -19,12 +19,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createCharacter } from '../characters.js';
-import { showIntro, showPodium, announceOne, getFx, pickAwards } from './common.js';
+import { showIntro, showPodium, announceOne, getFx, pickAwards, fuehrerKrone } from './common.js';
 import { zeigeTafel, TAFEL_ZEIT } from './tafel.js';
 import { mische, istMensch, eingabe, blickVon, kosmetik } from './netz.js';
 import { neu, leise, spielZeit, zeitlupe, zeitlupeAus, nxRoot, geisterLeiste, geisterLook, geistTasten, geistFlugText, geistAktionText, createEmotes, istTouch } from './neu.js';
 import { ActionMusik } from './actionmusik.js';
-import { createZoom, hinterKopf } from './kamera.js';
+import { createZoom, hinterKopf, siegerKamera } from './kamera.js';
 
 export const INFO = {
   id:'eisscholle', name:'Ice Punch', kategorie:'Alle gegen alle', spieler:[2,8],
@@ -45,9 +45,17 @@ const MASKE = 18;                        // halbe Kantenlänge der Karte „wo i
 const WIND_V = 12;                       // Tempo der Flocken im Sturm (m/s): langsam genug, um die Richtung zu sehen
 const WASSER = -0.85, BECKEN = 30;       // Wasserhöhe, Radius des Beckens
 const CHAR_SCALE = 1.25, R_PLAYER = 0.5, STRIDE = 2.0;
-const SPEED = 6, GRAV = 20, JUMP = 6.6, JUMP_CD = 0.9;
-const A_LAUF = 12, A_STEH = 4.5, A_LUFT = 2.5;                          // Haftung auf dem Eis (m/s²): klein = rutschig
-const PUSH = 6.8, PUSH_R = 2.25, PUSH_W = 1.05, PUSH_CD = 0.9, STUN = 0.29;   // PUSH = Wucht des Stoßes
+let SPEED = 6, GRAV = 20; const JUMP = 6.6, JUMP_CD = 0.9;
+let A_LAUF = 12, A_STEH = 4.5; const A_LUFT = 2.5;                          // Haftung auf dem Eis (m/s²): klein = rutschig
+let PUSH = 6.8; const PUSH_R = 2.25, PUSH_W = 1.05, PUSH_CD = 0.9, STUN = 0.29;   // PUSH = Wucht des Stoßes
+// Sonderregeln: Ab Runde 2 zieht jede Runde eine Karte, die ein paar Werte ändert
+const KARTEN = [
+  { name:'Doppelte Wucht', text:'Jeder Schubs fliegt viel weiter', PUSH:9.8 },
+  { name:'Stollenschuhe', text:'Endlich Halt auf dem Eis', A_LAUF:30, A_STEH:24, SPEED:6.6 },
+  { name:'Turbo', text:'Alle rutschen viel schneller', SPEED:8, A_LAUF:15 },
+  { name:'Mondsprung', text:'Kaum Schwerkraft, alle springen riesig weit', GRAV:9.5 },
+];
+const setzeKarte = k=>{ ({ SPEED, GRAV, A_LAUF, A_STEH, PUSH } = { SPEED:6, GRAV:20, A_LAUF:12, A_STEH:4.5, PUSH:6.8, ...k }); return k; };
 const SCHUTZ = 1.1;                      // nach einem Treffer wirken weitere Stöße kurz nur halb, damit niemand chancenlos durchgereicht wird
 const WARN_RISS = 2.1;                   // so lange leuchten Risse, bevor eine Platte wegbricht
 const STURM_KRAFT = 5.2, STURM_T = 6.5, STURM_WARN = 2;
@@ -627,7 +635,7 @@ export class IceFloe {
   // ---------- Start / Ende ----------
   start({ players, difficulty='normal', runden=RUNDEN, onFinish, onAgain, onExit }){
     this.stop();
-    Object.assign(this, { onFinish, onAgain, onExit, active:true, t:0, spiel:0, phase:'intro', phaseT:0, _result:false, podium:null, runde:1, runden });
+    Object.assign(this, { onFinish, onAgain, onExit, active:true, t:0, spiel:0, phase:'intro', phaseT:0, _result:false, podium:null, runde:1, runden, karte:setzeKarte(null), _karten:mische([...KARTEN]) });
     this.level = BOT_LEVEL[difficulty] || BOT_LEVEL.normal;
     zeitlupeAus();
     const order = players.slice(0,8), n = order.length; this.T = dauer(n);
@@ -688,7 +696,7 @@ export class IceFloe {
   /** Punkte der Runde: jeder bekommt so viele, wie andere vor ihm rausgeflogen sind */
   _werten(){
     this.gewertet = true; const folge = [...this._alive(), ...this.out.slice().reverse()], n = folge.length;
-    folge.forEach((p,i)=>{ p.vorher = p.punkte; p.plus = n-1-i; p.punkte += p.plus; p.platz = i+1; if(!i) p.siege++; p.pkt.textContent = p.punkte; });
+    folge.forEach((p,i)=>{ p.vorher = p.punkte; p.plus = n-1-i+(p.kopf||0); p.punkte += p.plus; p.platz = i+1; if(!i) p.siege++; p.pkt.textContent = p.punkte; });
   }
   /** Gesamtstand; bei Gleichstand zählen Rundensiege, dann die letzte Runde */
   _stand(){ return [...this.players].sort((a,b)=>b.punkte-a.punkte || b.siege-a.siege || a.platz-b.platz); }
@@ -701,13 +709,14 @@ export class IceFloe {
   _naechsteRunde(){
     const liste = this.players.map(p=>({ m:p.m, punkte:p.punkte, siege:p.siege, vorher:p.vorher, plus:p.plus, platz:p.platz, stats:p.stats }));
     this._raeumen(); this.geistBar?.weg(); this.runde++; this.phase = 'bereit'; this.phaseT = 0; this._zahl = 4;
-    this._aufstellen(liste); this._banner(this.runde===this.runden ? 'Letzte Runde' : `Runde ${this.runde}`, `von ${this.runden}`, 0); this._status('Gleich geht’s weiter …');
+    this.karte = setzeKarte(this._karten[(this.runde-2)%KARTEN.length]);
+    this._aufstellen(liste); fuehrerKrone(this); this._banner(this.runde===this.runden ? 'Letzte Runde' : `Runde ${this.runde}`, `Sonderregel: ${this.karte.name}`, 0); this._status('');
   }
   /** Kurzer Countdown vor Runde 2 und 3 */
   _bereit(){
-    const z = Math.ceil((3.7-this.phaseT)/0.75); if(z>=this._zahl) return; this._zahl = z;
-    if(z>0){ this._banner(String(z), '', 0); this.sfx.tone(440, 0.12, { type:'sine', vol:0.12 }); }
-    else { this.phase = 'play'; this.phaseT = 0; this._banner('Los!', '', 700); this.sfx.tone(880, 0.3, { type:'sine', vol:0.14 }); }
+    const z = Math.ceil((3.7-this.phaseT)/0.75); if(z>=this._zahl) return; this._zahl = z; this.hud.banner.classList.toggle('karte', z>0 && !!this.karte);
+    if(z>0){ this._banner(String(z), this.karte ? `${this.karte.name}: ${this.karte.text}` : '', 0); this.sfx.tone(440, 0.12, { type:'sine', vol:0.12 }); }
+    else { this.phase = 'play'; this.phaseT = 0; this._banner('Los!', '', 700); if(this.koenig) this._feed(`Kopfgeld: +1 Punkt, wer ${this.koenig.m.name} ins Wasser schubst`, '#ffd23f'); this.sfx.tone(880, 0.3, { type:'sine', vol:0.14 }); }
   }
   stop(){
     this.active = false; this.musik.kill(); this._abort?.abort(); this.podium?.close(); this.podium = null; clearTimeout(this._bannerT);
@@ -772,7 +781,7 @@ export class IceFloe {
     this.deck.rotation.set(Math.sin(this.t*0.7)*0.006 + this.kippIst.z, 0, Math.cos(this.t*0.55)*0.006 - this.kippIst.x); this.deck.position.y = Math.sin(this.t*0.9)*0.05; this.deck.updateMatrixWorld(true);
     this._step(dt); this._baelle(dt); this._visuals(dt);
     this._cam = camera; this.emotes?.update(dt);
-    if(this.podium) this.podium.update(dt); else this._kamera(dt, camera);
+    if(this.podium) this.podium.update(dt); else { this._kamera(dt, camera); siegerKamera(this, camera, dt, this.phase==='end' && this._alive().length===1 ? this._alive()[0] : null); }
     this._hudStep();
   }
 
@@ -947,7 +956,7 @@ export class IceFloe {
       // Gegner aussuchen: nah dran und möglichst zwischen mir und dem Wasser
       if(ai.zielT<=0 || !ai.ziel?.alive || ai.ziel.faellt){
         ai.zielT = rnd(1.5,3.5); ai.ziel = null; ai.lust = Math.random()<L.lust*(this.spiel<5 ? 0.35 : 0.8) || (this._alive().length<=2 && Math.random()<(this.spiel<20 ? 0.25 : 0.8));
-        if(ai.lust){ let b = 1e9; for(const o of this.players){ if(o===p || !o.alive || o.faellt) continue; const d = Math.hypot(o.pos.x-p.pos.x, o.pos.z-p.pos.z)+F.tiefe(o.pos.x,o.pos.z)*0.9+rnd(0,3); if(d<b){ b = d; ai.ziel = o; } } }
+        if(ai.lust){ let b = 1e9; for(const o of this.players){ if(o===p || !o.alive || o.faellt) continue; const d = Math.hypot(o.pos.x-p.pos.x, o.pos.z-p.pos.z)+F.tiefe(o.pos.x,o.pos.z)*0.9+rnd(0,3)-(o===this.koenig ? 1.8 : 0); if(d<b){ b = d; ai.ziel = o; } } }
       }
       let gx = F.mx-p.pos.x, gz = F.mz-p.pos.z, gw = 0.5, o = ai.ziel; const meine = F.tiefe(p.pos.x, p.pos.z);
       if(o && meine>=(F.n<25 ? 1 : 2)){
@@ -1032,7 +1041,7 @@ export class IceFloe {
   _raus(p){
     p.alive = false; p.weg = 0; this.out.push(p); this._spritzer(p.pos.x, p.pos.z, 1.3); this.sfx.splash(); p.c.hide(); p.ring.visible = false; p.chip.classList.add('out'); this.arena.jubel = 1.6;
     const k = p.vonT>0 && p.von && p.von!==p ? p.von : null;
-    if(k){ k.stats.kicks++; this._feed(`${k.m.name} schubst ${p.m.name} ins Wasser`, k.m.color); if(k.m.human!=null) this._banner('Platsch!', `Du hast ${p.m.name} erwischt`, 1300); this.emotes?.bot(k, 0, 0.6); }
+    if(k){ k.stats.kicks++; this._feed(`${k.m.name} schubst ${p.m.name} ins Wasser`, k.m.color); if(p===this.koenig){ k.kopf = (k.kopf||0)+1; this._feed(`Kopfgeld: +1 Punkt für ${k.m.name}`, '#ffd23f'); } if(k.m.human!=null) this._banner('Platsch!', `Du hast ${p.m.name} erwischt`, 1300); this.emotes?.bot(k, 0, 0.6); }
     else this._feed(p.grund==='pingu' && p.stats.pingu ? `${p.m.name} wurde vom Pinguin abgeräumt` : `${p.m.name} ist ins Wasser gerutscht`, p.m.color);
     if(p.m.human!=null){ this._banner('Platsch!', k ? `${k.m.name} hat dich geschubst` : 'Du bist im Wasser', 1500); this.shake = 0.7; }
     const rest = this._alive(); if(rest.length<=1 && this.phase==='play'){
@@ -1118,7 +1127,7 @@ export class IceFloe {
     H.schnee.style.opacity = (Math.hypot(this.wind.x,this.wind.z)/STURM_KRAFT*(getFx().lights ? 0.3 : 0.2)).toFixed(2);
     H.ziel.classList.toggle('hidden', !(me?.geist && this._third() && this.phase==='play') || istTouch());
     if(this.phase==='play'){ const h = this.hz.filter(h=>h.art!=='sturm' || h.t<STURM_WARN).at(-1), c = me?.alive && this.floe.unter(me.pos.x,me.pos.z);
-      if(c && c.zustand===1) this._status('Das Eis unter dir bricht!', true); else if(h && h.t<4) this._status(h.text, true); else this._status(`${this.runden>1 ? `Runde ${this.runde}/${this.runden} · ` : ''}Noch ${this._alive().length} im Spiel · Scholle ${Math.round(this.floe.anteil()*100)} %`); }
+      if(c && c.zustand===1) this._status('Das Eis unter dir bricht!', true); else if(h && h.t<4) this._status(h.text, true); else this._status(`${this.runden>1 ? `Runde ${this.runde}/${this.runden} · ${this.karte ? this.karte.name+' · ' : ''}` : ''}Noch ${this._alive().length} im Spiel · Scholle ${Math.round(this.floe.anteil()*100)} %`); }
     else if(this.phase==='end') this._status(this.runde<this.runden ? `Runde ${this.runde} vorbei` : 'Spiel vorbei');
   }
   _kamera(dt, camera){
@@ -1164,7 +1173,7 @@ export class IceFloe {
 
   // ---------- Effekte (Koordinaten auf der Scholle) ----------
   _fx(obj, life, update, dispose){ this.deck.add(obj); this.fx.push({ obj, t:0, life, update, dispose }); }
-  _beam(pos, farbe){ const m = new THREE.Mesh(new THREE.CylinderGeometry(0.9,0.9,20,24,1,true), new THREE.MeshBasicMaterial({ color:new THREE.Color(farbe).multiplyScalar(2.5), transparent:true, opacity:0, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending })); m.position.set(pos.x,10,pos.z); this._fx(m, 1.4, f=>{ const u = f.t/f.life; m.material.opacity = Math.sin(u*Math.PI)*0.6; m.scale.set(1-u*0.6,1,1-u*0.6); }, ()=>{ m.geometry.dispose(); m.material.dispose(); }); }
+  _beam(pos, farbe){ const m = new THREE.Mesh(new THREE.CylinderGeometry(0.9,0.9,20,24,1,true), new THREE.MeshBasicMaterial({ color:new THREE.Color(farbe).multiplyScalar(1.1), transparent:true, opacity:0, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending })); m.position.set(pos.x,10,pos.z); this._fx(m, 1.4, f=>{ const u = f.t/f.life; m.material.opacity = Math.sin(u*Math.PI)*0.6; m.scale.set(1-u*0.6,1,1-u*0.6); }, ()=>{ m.geometry.dispose(); m.material.dispose(); }); }
   _funken(pos, farbe, n=8, life=0.7){
     const g = this._fGeo || (this._fGeo = new THREE.IcosahedronGeometry(0.09,0)), mat = new THREE.MeshBasicMaterial({ color:new THREE.Color(farbe).multiplyScalar(1.7) }); n = Math.round(n); const im = new THREE.InstancedMesh(g, mat, n), P = []; im.frustumCulled = false;
     for(let i=0;i<n;i++) P.push({ p:V(pos.x, (pos.y||0)+0.8, pos.z), v:V(rnd(-3.2,3.2), rnd(2,5), rnd(-3.2,3.2)) }); const m4 = new THREE.Matrix4();

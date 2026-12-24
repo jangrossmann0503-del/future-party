@@ -110,7 +110,8 @@ export function kosmetik(o, ...namen){
 }
 
 // ---------- Der Lauf ----------
-const rund = v => typeof v==='number' ? Math.round(v*1e4)/1e4 : Array.isArray(v) ? v.map(rund) : v;
+// + 0 macht aus −0 eine 0: JSON verschickt −0 als 0, und atan2(−0, −1) ist −π statt π. Sonst dreht sich eine Figur beim Host anders herum
+const rund = v => typeof v==='number' ? Math.round(v*1e4)/1e4 + 0 : Array.isArray(v) ? v.map(rund) : v;
 const gleich = (a,b)=>{ if(!a || !b) return a===b; const k = Object.keys(a); if(k.length!==Object.keys(b).length) return false; return k.every(n=>Array.isArray(a[n]) ? Array.isArray(b[n]) && a[n].length===b[n].length && a[n].every((v,i)=>v===b[n][i]) : a[n]===b[n]); };
 /** opts: { host, ich:Kennung, spieler:[…], saat, sende(msg), warnung? }. sende geht beim Host an alle, sonst an den Host. */
 export class NetzLauf {
@@ -133,7 +134,7 @@ export class NetzLauf {
   ende(){ if(lauf!==this) return; lauf = null; abbauen(); this.takt?.terminate(); this.takt = null; }
 
   // --- Eingaben dieses Geräts ---
-  befehl(name, wert){ const b = [this.ich, name, wert ?? null]; if(this.host) this.befehle.push(b); else this.sende({ t:'b', b:[name, wert ?? null] }); }
+  befehl(name, wert){ const b = [this.ich, name, wert ?? null]; if(this.host) this.befehle.push(JSON.parse(JSON.stringify(b))); else this.sende({ t:'b', b:[name, wert ?? null] }); }
   _lies(){
     if(!this.spiel?.active) return; const r = this.sperre?.() ? {} : (nurAnzeige(()=>this.spiel.netzLies?.()) || {}), e = {}; for(const k in r) if(r[k]) e[k] = rund(r[k]);
     if(gleich(e, this._alt)) return; this._alt = e; if(this.host) this._rein(this.ich, e); else this.sende({ t:'e', e });

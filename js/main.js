@@ -16,7 +16,9 @@ import { Game } from './game.js';
 import { RULE_DEFS, defaultRules, cleanRules } from './rules.js';
 import { MINISPIELE, minispiel, MinispielStarter } from './minigames/index.js';
 import { spielbild } from './slotmaschine.js';
-import { coinsFor } from './minigames/common.js';
+import { coinsFor, helfer } from './minigames/common.js';
+import { zeigeTafel } from './minigames/tafel.js';
+import { Controller } from './controller.js';
 
 const $ = id => document.getElementById(id);
 const PLAYERS = COLORS.map(color=>({ color }));
@@ -290,11 +292,24 @@ function lobbyFraming(n){
 }
 
 // ---------- Ablauf ----------
+// Auf dem Titelbild feiern schon vier zufällige Figuren. Mit der ersten Taste machen sie der Party Platz
+const band = { da:false, uhr:0, dran:-1 };
+function titelBand(){
+  if(mode!=='title' || band.da) return; band.da = true; band.uhr = 2.4;
+  const wahl = SKINS.map(s=>s.id).filter(id=>id!==mySkin); for(let i=wahl.length-1;i>0;i--){ const j = Math.random()*(i+1)|0; [wahl[i],wahl[j]] = [wahl[j],wahl[i]]; }
+  [mySkin, ...wahl].slice(0,4).forEach((id,i)=>setTimeout(()=>chars[i].setSkin(id).then(()=>{ if(mode!=='title') return; chars[i].show(); H.pads[i].occupied = true; H.pads[i].color.set(COLORS[i]); H.pads[i].flash = 1; }), 250+i*260));
+}
+function bandSchritt(dt){
+  if(!band.da || (band.uhr -= dt)>0) return; band.uhr = 1.1+Math.random()*0.9; let i = Math.random()*4|0; if(i===band.dran) i = (i+1)%4; band.dran = i;
+  const c = chars[i]; if(c.visible) [()=>c.dance(), ()=>c.cheer(), ()=>c.dance(), ()=>c.wave()][Math.random()*4|0]();
+}
+function bandWeg(){ if(!band.da) return; band.da = false; for(let i=0;i<4;i++){ chars[i].hide(); H.pads[i].occupied = false; } }
+
 let introT = 0;
 let joinedOnce = false;
 function enterLobby(){
   if(mode!=='title') return;
-  mode = 'lobby';
+  mode = 'lobby'; bandWeg();
   music.start();
   $('title').classList.add('leave');
   setTimeout(()=>{ $('title').classList.add('hidden'); $('title').classList.remove('leave'); $('hud').classList.remove('hidden'); }, 700);
@@ -316,6 +331,7 @@ function toTitle(){
   $('hud').classList.add('hidden');
   $('title').classList.remove('hidden');
   for(let i=0;i<MAX_PLAYERS;i++) chars[i].hide(), H.pads[i].occupied=false;
+  band.da = false; setTimeout(titelBand, 500);
 }
 
 // Eingabe: beliebige Taste startet
@@ -331,7 +347,7 @@ $('title').addEventListener('pointerdown', ()=>enterLobby());
 
 // Panels
 let openPanel = null;
-function showPanel(id){ closePanels(); openPanel=id; $(id).classList.remove('hidden'); $(id).querySelector('button,select')?.focus(); }
+function showPanel(id){ closePanels(); openPanel=id; $(id).classList.remove('hidden'); ($(id).querySelector('[data-fokus]') || $(id).querySelector('button,select'))?.focus(); }
 function closePanels(){ document.querySelectorAll('.panel').forEach(p=>p.classList.add('hidden')); openPanel=null; if(starter.pause) starter.pausiere(false); }
 document.querySelectorAll('.panel').forEach(p=>{
   p.addEventListener('pointerdown', e=>{ if(e.target===p) closePanels(); });
@@ -545,19 +561,19 @@ $('btnBackLobby').addEventListener('click', ()=>{ if(partyInfo.isHost) party.bac
 let mgLauf = null;           // { zurueck:'lobby'|'board', ergebnis, fertig, netz }
 const WARTE_MAX = 25000;     // so lange wartet der Host höchstens auf Geräte, die noch laden. Sie holen danach auf
 const menschen = ()=>members.filter(m=>!m.bot).length;
-function starteFuerAlle(id){
+function starteFuerAlle(id, info=null){
   const def = minispiel(id); if(!def || !party.isHost) return;
   const alte = members.filter(m=>!m.bot && !party.passt(m.id));
   if(alte.length) toast(`${alte.map(m=>m.name).join(' und ')} ${alte.length>1 ? 'haben' : 'hat'} noch die alte Version und muss die Seite neu laden. So lange spielt ein Bot.`);
   const spieler = members.slice(0, def.max).map(m=>({ id:m.id, name:m.name, color:m.color, skin:m.skin, bot:m.bot || alte.includes(m) }));
-  const m = { t:'mg', nr:Math.random().toString(36).slice(2,8), id, saat:(Math.random()*2**31)|0, diff:rules.difficulty, spieler };
+  const m = { t:'mg', nr:Math.random().toString(36).slice(2,8), id, saat:(Math.random()*2**31)|0, diff:rules.difficulty, spieler, mix:info };
   party.sende(m, spieler.filter(s=>!s.bot).map(s=>s.id)); return spieleOnline(m);
 }
-function spieleOnline(m){ return spieleMinispiel(m.id, { netz:{ nr:m.nr, spiel:m.id, saat:m.saat|0, diff:m.diff, spieler:m.spieler, host:party.isHost, da:new Set(), weg:new Set(), post:[] } }); }
+function spieleOnline(m){ wuenscheAlle = {}; return spieleMinispiel(m.id, { netz:{ nr:m.nr, spiel:m.id, saat:m.saat|0, diff:m.diff, spieler:m.spieler, mix:m.mix, host:party.isHost, da:new Set(), weg:new Set(), post:[] } }); }
 function netzNachricht(m, von){
-  const N = mgLauf?.netz;
+  const N = mgLauf?.netz; if(m.t==='mgwunsch') return wunschNachricht(m, von);
   if(party.isHost){
-    if(!N || N.nr!==m.nr && m.t!=='e' && m.t!=='b') return;
+    if(!N || N.nr!==m.nr) return;
     if(m.t==='mgda'){ N.da.add(von); N.pruefe?.(); }
     else if(m.t==='mgweg') netzWeg(von);
     else if(starter.netz && !N.weg.has(von)) starter.netz.vonGast(von, m);
@@ -569,8 +585,10 @@ function netzNachricht(m, von){
     spieleOnline(m);
   }
   else if(m.t==='mglaeuft') toast(`Die anderen spielen gerade ${minispiel(m.id)?.name || 'ein Minispiel'}. Beim nächsten Spiel bist du dabei.`);
+  else if(m.t==='mgmix'){ if(Array.isArray(m.stand) && mode!=='title') setTimeout(()=>zeigeMixEnde(m.stand, m.n|0), 900); }
   else if(!N) return;
   else if(m.t==='mgende'){ if(m.nr===N.nr || m.nr===mgLauf.naechstes?.nr) verlasseMinispiel('lobby', { still:true }); }
+  else if(m.nr!==N.nr) return;      // Nachzügler vom vorigen Spiel („Nochmal“, Party-Mix) würden sonst als erste Schritte des neuen gerechnet
   else if(starter.netz && N.bereit) starter.netz.vonHost(m); else N.post.push(m);
 }
 /** Ein Mitspieler ist aus dem laufenden Minispiel ausgestiegen */
@@ -581,8 +599,10 @@ function netzWeg(id){
   toast(`${s.name} ist ausgestiegen. Ein Bot spielt weiter.`);
 }
 function minispielSpieler(def){
-  const me = members.find(m=>m.isMe) || members[0];
-  const list = members.slice(0, def.max).map(m=>({ id:m.id, name:m.name, color:m.color, skin:m.skin, bot:m!==me, human:m===me ? 0 : null }));
+  // Solange die Verbindung noch aufgebaut wird, ist die Party leer: dann steht hier trotzdem der eigene Spieler
+  const da = members.length ? members : [{ id:'local', name:myName, color:COLORS[0], skin:mySkin, isMe:true }];
+  const me = da.find(m=>m.isMe) || da[0];
+  const list = da.slice(0, def.max).map(m=>({ id:m.id, name:m.name, color:m.color, skin:m.skin, bot:m!==me, human:m===me ? 0 : null }));
   // Allein in der Party? Dann mit Bots auf vier auffüllen
   if(list.length < def.min){
     const farben = COLORS.filter(c=>!list.some(p=>p.color===c)), skins = SKINS.filter(s=>!list.some(p=>p.skin===s.id)).sort(()=>Math.random()-0.5);
@@ -590,45 +610,48 @@ function minispielSpieler(def){
   }
   return list;
 }
-async function spieleMinispiel(id, { nochmal=true, faktor=1, netz=null }={}){
-  const def = minispiel(id);
-  if(netz && mgLauf){      // Host hat „Nochmal“ gedrückt (oder schon das nächste Spiel gestartet): hinter der Blende wechseln
+async function spieleMinispiel(id, { nochmal=true, faktor=1, netz=null, runde=null }={}){
+  const def = minispiel(id), info = netz ? netz.mix : runde, neues = netz || runde;      // info: Stand vom Party-Mix
+  if(neues && mgLauf){      // Host hat „Nochmal“ gedrückt (oder schon das nächste Spiel gestartet): hinter der Blende wechseln
     $('fadeText').textContent = (def?.name || 'Minispiel') + ' wird geladen …'; closePanels(); fade(true, true, id);
-    const alt = mgLauf; alt.naechstes = netz; await new Promise(r=>setTimeout(r, 750));
-    if(mgLauf!==alt || alt.naechstes!==netz) return null;
+    const alt = mgLauf; alt.naechstes = neues; await new Promise(r=>setTimeout(r, 750));
+    if(mgLauf!==alt || alt.naechstes!==neues) return null;
     verlasseMinispiel('lobby', { still:true, blende:true });
   }
   if(!def || mgLauf || counting || !(mode==='lobby' || (mode==='board' && game.mode==='free'))) return null;
   const lauf = mgLauf = { zurueck:mode, ergebnis:null, lohn:new Map(), faktor, netz };
   const fertig = new Promise(r=>lauf.fertig = r);
   closePanels(); setTab('lobby');
-  $('fadeText').textContent = def.name + ' wird geladen …';
+  $('fadeText').textContent = (info ? `Spiel ${info.i+1} von ${info.n}: ` : '') + def.name + (info ? '' : ' wird geladen …');
   fade(true, true, id);
+  const tafel = info?.i>0 ? mixTafel($('fade'), info.stand, info.i, info.n) : null; lauf.tafel = tafel;
   const alt = mode; mode = 'minispiel'; game.wurfAbbrechen();
   music.duck(0);
   await new Promise(r=>setTimeout(r, 750));
-  const online = netz && { host:netz.host, wirt:netz.spieler.find(s=>members.some(m=>m.host && m.id===s.id))?.id, ich:party.myId, saat:netz.saat, sende:m=>party.sende(m, netz.host ? netz.spieler.filter(s=>!s.bot && !netz.weg.has(s.id)).map(s=>s.id) : null), sperre:()=>!!openPanel || document.hidden,
+  const online = netz && { host:netz.host, wirt:netz.spieler.find(s=>members.some(m=>m.host && m.id===s.id))?.id, ich:party.myId, saat:netz.saat, sende:m=>party.sende({ ...m, nr:netz.nr }, netz.host ? netz.spieler.filter(s=>!s.bot && !netz.weg.has(s.id)).map(s=>s.id) : null), sperre:()=>!!openPanel || document.hidden,
     spieler:netz.spieler.map(s=>({ ...s, mensch:!s.bot, bot:s.id!==party.myId, human:s.id===party.myId ? 0 : null })) };
   try{ if(mgLauf===lauf) await starter.lade(id, online); }
   catch(err){
     console.error(err);
-    if(mgLauf===lauf){ mgLauf = null; mode = alt; starter.weg(); music.duck(1); fade(false); toast('Das Minispiel konnte nicht geladen werden.'); if(alt==='lobby') applyMembers(members); }
+    if(mgLauf===lauf){ mgLauf = null; mix = null; lauf.tafel?.remove(); mode = alt; starter.weg(); music.duck(1); fade(false); toast('Das Minispiel konnte nicht geladen werden.'); if(alt==='lobby') applyMembers(members); }
     lauf.fertig(null); return fertig;
   }
   if(mgLauf!==lauf){ if(!mgLauf) starter.weg(); return fertig; }      // inzwischen abgebrochen (z. B. Host startet das Brettspiel)
   $('hud').classList.add('hidden'); $('boardHud').classList.add('hidden');
   tags.forEach(el=>el.style.opacity=0);
   renderPass.scene = starter.scene; bildstil('lobby'); renderer.toneMappingExposure = 0.95; bloom.strength = starter.glow;
-  const players = online ? online.spieler : minispielSpieler(def);
+  const players = online ? online.spieler : mix ? (mix.fest ||= minispielSpieler(def)) : minispielSpieler(def);
   const los = ()=>starter.start({
     players, difficulty:netz ? netz.diff : (lauf.zurueck==='board' ? game.rules : rules).difficulty,
-    onFinish:r=>{ if(starter.netz) starter.netz.fertig = true; lauf.ergebnis = r; r.forEach(e=>lauf.lohn.set(e.id, (lauf.lohn.get(e.id)||0)+coinsFor(e.place)*faktor)); },      // jede Runde „Nochmal“ zählt dazu
-    onAgain:netz ? (netz.host ? ()=>starteFuerAlle(id) : undefined) : nochmal ? los : undefined,
+    onFinish:r=>{ if(starter.netz) starter.netz.fertig = true; lauf.ergebnis = r; pokalWerten(id, r, players); if(mix && info) mixWerten(r, players); r.forEach(e=>lauf.lohn.set(e.id, (lauf.lohn.get(e.id)||0)+coinsFor(e.place)*faktor)); },      // jede Runde „Nochmal“ zählt dazu
+    onAgain:mix && info ? mixWeiter : netz ? (netz.host ? ()=>starteFuerAlle(id) : undefined) : nochmal ? los : undefined,
     onExit:()=>verlasseMinispiel(),
   }, camera);
+  helfer.nochmal = mix && info ? (info.i+1<info.n ? 'Nächstes Spiel' : 'Endstand') : null;
   los();
   if(!netz) try{ starter.update(0, camera); }catch(e){}
   await aufwaermen(starter.scene, ()=>mgLauf===lauf && !!starter.spiel);
+  if(tafel){ await new Promise(ok=>{ const w = ()=>tafel.el.querySelector('.gold') || !tafel.el.isConnected ? setTimeout(ok, 1900) : setTimeout(w, 60); w(); }); tafel.remove(); }      // erst fertig zählen lassen, auch wenn das Laden geruckelt hat
   if(mgLauf!==lauf) return fertig;
   if(netz){ await alleDa(lauf); if(mgLauf!==lauf) return fertig; if(document.hidden) starter.netz.hintergrund(true); }
   $('btnMinispielMenue').classList.remove('hidden');
@@ -653,7 +676,7 @@ window.__minispiel = spieleMinispiel; window.__starter = starter;   // zum Teste
 /** Zurück dorthin, wo das Minispiel gestartet wurde (oder nach ziel). still: den anderen nichts davon sagen, blende: Bild bleibt verdeckt */
 function verlasseMinispiel(ziel, { still=false, blende=false }={}){
   const lauf = mgLauf; if(!lauf) return;
-  mgLauf = null; ziel ||= lauf.zurueck;
+  mgLauf = null; ziel ||= lauf.zurueck; lauf.tafel?.remove(); if(!still) mix = null;
   if(lauf.netz && !still) party.sende({ t:lauf.netz.host ? 'mgende' : 'mgweg', nr:lauf.netz.nr });
   closePanels();
   starter.weg();
@@ -677,25 +700,126 @@ function zeigeMinispielMenue(){ if(!starter.spiel) return;
 addEventListener('keydown', e=>{ if((starter.pause || mgLauf?.netz && openPanel) && e.key!=='Escape') e.stopImmediatePropagation(); }, true);
 ['mousedown','mousemove','mouseup','wheel','contextmenu'].forEach(ev=>$('panelMinispielMenue').addEventListener(ev, e=>e.stopPropagation()));
 
+// ---------- Party-Mix: mehrere zufällige Minispiele am Stück ----------
+// Nur der Host (oder wer allein spielt) führt die Punkte und startet das nächste Spiel. Die anderen bekommen den Stand mit
+// jeder mg-Nachricht (mix:{ i, n, stand }) und am Ende mit { t:'mgmix', stand }. stand: [{ id, name, color, skin, vorher, plus, punkte }]
+const MIX_PUNKTE = [10,7,5,3,2,1];
+let mix = null, mixLang = 5, zuletzt = [];
+/** n zufällige Spiele. Was gerade erst dran war, kommt möglichst nicht wieder */
+function zufallsSpiele(n){
+  const alle = MINISPIELE.map(m=>({ id:m.id, r:Math.random() + (zuletzt.includes(m.id) ? 1 : 0) })).sort((a,b)=>a.r-b.r).slice(0, n).map(x=>x.id);
+  zuletzt = [...alle, ...zuletzt].slice(0, 12); return alle;
+}
+function darfStarten(){
+  if(mode!=='lobby' || mgLauf || counting) return false;
+  if(menschen()>1 && !party.isHost){ toast('Nur der Host kann starten. Klick auf ein Spiel, dann sieht er deinen Wunsch!'); return false; }
+  return true;
+}
+/** Was sich die Gäste gewünscht haben, kommt im Party-Mix auf jeden Fall dran */
+const mischeListe = l=>{ for(let i=l.length-1;i>0;i--){ const j = (Math.random()*(i+1))|0; [l[i],l[j]] = [l[j],l[i]]; } return l; };
+function starteMix(n=mixLang){ if(!darfStarten()) return; mixLang = n; const w = [...new Set(offeneWuensche().map(e=>e[1]))].slice(0, n);
+  mix = { ids:mischeListe([...w, ...zufallsSpiele(MINISPIELE.length).filter(id=>!w.includes(id))].slice(0, n)), i:0, stand:[], fest:null }; mixSpiel(); }
+function mixSpiel(){
+  const info = { i:mix.i, n:mix.ids.length, stand:mix.stand }, id = mix.ids[mix.i];
+  return menschen()>1 ? starteFuerAlle(id, info) : spieleMinispiel(id, { runde:info });
+}
+function mixWerten(r, spieler){
+  if(mix.gewertet===mix.i) return; mix.gewertet = mix.i;
+  mix.stand = spieler.map(s=>{ const vorher = mix.stand.find(z=>z.id===s.id)?.punkte || 0, plus = MIX_PUNKTE[(r.find(e=>e.id===s.id)?.place || 99)-1] || 0; return { id:s.id, name:s.name, color:s.color, skin:s.skin, vorher, plus, punkte:vorher+plus }; })
+    .sort((a,b)=>b.punkte-a.punkte || b.plus-a.plus);
+}
+function mixWeiter(){
+  if(!mix) return verlasseMinispiel();
+  if(++mix.i<mix.ids.length) return mixSpiel();
+  const stand = mix.stand, n = mix.ids.length; if(mgLauf?.netz) party.sende({ t:'mgmix', stand, n });
+  verlasseMinispiel(); setTimeout(()=>zeigeMixEnde(stand, n), 900);
+}
+function mixTafel(root, stand, runde, runden){
+  const ich = members.find(m=>m.isMe)?.id;
+  const t = zeigeTafel({ root, titel:'Party-Mix', runde, runden, farbe:'#ffc233', zeilen:stand.map(z=>({ ...z, ich:z.id===ich })) });
+  t.el.querySelector('.pt-kopf small').textContent = `Nach Spiel ${runde} von ${runden}`; return t;
+}
+function zeigeMixEnde(stand, lang){
+  if(mode!=='lobby' || mgLauf || !stand.length) return;
+  const best = stand.filter(z=>z.punkte===stand[0].punkte).map(z=>z.name), n = $('mixTafel');
+  $('mixSieger').textContent = best.length>1 ? `${best.slice(0,-1).join(', ')} und ${best.at(-1)} gewinnen!` : `${best[0]} gewinnt den Party-Mix!`;
+  $('btnMixNeu').classList.toggle('hidden', menschen()>1 && !party.isHost);
+  showPanel('panelMix'); n.replaceChildren(); mixTafel(n, stand, lang, lang).el.querySelector('.pt-kopf small').textContent = `Endstand nach ${lang} Spielen`;
+  setTimeout(()=>stand.forEach(z=>{ if(z.punkte===stand[0].punkte) chars[members.findIndex(m=>m.id===z.id)]?.cheer?.(); }), 2600);
+}
+document.querySelectorAll('[data-mix]').forEach(b=>b.addEventListener('click', ()=>starteMix(+b.dataset.mix)));
+$('btnMixLobby').addEventListener('click', ()=>starteMix(5));
+$('btnMixNeu').addEventListener('click', ()=>starteMix());
+$('btnZufall').addEventListener('click', ()=>{ if(!darfStarten()) return; const w = offeneWuensche().map(e=>e[1]); waehleMinispiel(w.length ? w[(Math.random()*w.length)|0] : zufallsSpiele(1)[0]); });
+
+// ----- Wünsche: Gäste klicken ein Spiel an, der Host sammelt und alle sehen, wer was spielen will -----
+let wuenscheAlle = {};      // Kennung → Spiel
+const offeneWuensche = ()=>Object.entries(wuenscheAlle).filter(([id, s])=>minispiel(s) && members.some(m=>m.id===id && !m.bot));
+function wuensche(id){
+  const ich = party.myId, neu = wuenscheAlle[ich]===id ? null : id;      // noch ein Klick nimmt den Wunsch zurück
+  if(neu) wuenscheAlle[ich] = neu; else delete wuenscheAlle[ich];
+  party.sende({ t:'mgwunsch', spiel:neu }); zeigeWuensche(); if(neu) toast(`Dein Wunsch: ${minispiel(neu).name}`);
+}
+function wunschNachricht(m, von){
+  if(party.isHost){
+    const wer = members.find(p=>p.id===von), s = typeof m.spiel==='string' && minispiel(m.spiel); if(!wer) return;
+    if(s) wuenscheAlle[von] = s.id; else delete wuenscheAlle[von];
+    if(s && !mgLauf && mode==='lobby' && $('panelMinispiele').classList.contains('hidden')) toast(`${wer.name} wünscht sich ${s.name}`);
+    party.sende({ t:'mgwunsch', alle:wuenscheAlle });
+  } else if(m.alle && typeof m.alle==='object') wuenscheAlle = { ...m.alle };
+  zeigeWuensche();
+}
+function zeigeWuensche(){
+  const w = offeneWuensche();
+  for(const b of $('minispielGrid').children){
+    const l = b.querySelector('.wuensche'); l.replaceChildren(...w.filter(e=>e[1]===b.dataset.spiel).map(([id])=>{ const m = members.find(p=>p.id===id), i = document.createElement('i'); i.textContent = m.name; i.style.setProperty('--c', m.color); return i; }));
+  }
+  $('btnZufall').textContent = w.length && party.isHost ? 'Wunsch auslosen' : 'Überrasch mich';
+}
+
 /** Klick in der Liste: In der Lobby startet der Host für alle, allein oder vom Brett aus spielt man nur auf diesem Gerät */
 function waehleMinispiel(id){
   if(mode!=='lobby' || menschen()<2) return spieleMinispiel(id);
-  if(!party.isHost) return toast('Nur der Host kann ein Minispiel starten. Sag ihm, was du spielen willst!');
+  if(!party.isHost) return wuensche(id);
   if(!mgLauf && !counting) return starteFuerAlle(id);
+}
+// ----- Pokale: bestes Ergebnis je Minispiel, nur auf diesem Gerät gespeichert -----
+let pokale = {}; try{ const p = JSON.parse(localStorage.getItem('skynest-pokale')||'{}'); if(p && typeof p==='object') pokale = p; }catch(e){}
+const NEUE_SPIELE = new Set(['sparkregen','roulette','parcours','raketen','boxen','farben','wasfehlt','wand','autochaos']);
+const pokalZahl = ()=>MINISPIELE.filter(m=>pokale[m.id]?.siege>0).length;
+function pokalWerten(id, r, spieler){
+  const ich = spieler.find(s=>s.human===0), platz = ich && r.find(e=>e.id===ich.id)?.place; if(!platz) return;
+  const p = pokale[id] ||= { best:99, siege:0, spiele:0 }, erster = platz===1 && !p.siege;
+  p.spiele++; p.best = Math.min(p.best, platz); if(platz===1) p.siege++;
+  try{ localStorage.setItem('skynest-pokale', JSON.stringify(pokale)); }catch(e){}
+  if(erster) setTimeout(()=>toast(`Neuer Goldpokal! Du hast ${pokalZahl()} von ${MINISPIELE.length}.`), 2600);
+}
+function zeigePokale(){
+  for(const b of $('minispielGrid').children){
+    const p = pokale[b.dataset.spiel], a = b.querySelector('.abzeichen'), neu = !p && NEUE_SPIELE.has(b.dataset.spiel);
+    a.className = 'abzeichen '+(neu ? 'neu' : p && p.best<=3 ? 'platz'+p.best : 'leer');
+    a.textContent = neu ? 'Neu' : !p || p.best>3 ? '' : p.best===1 ? (p.siege===1 ? '1 Sieg' : p.siege+' Siege') : `Platz ${p.best}`;
+  }
+  $('pokalStand').textContent = `Goldpokale: ${pokalZahl()} von ${MINISPIELE.length}`;
 }
 function zeigeMinispiele(){
   const grid = $('minispielGrid');
-  if(!grid.children.length) MINISPIELE.forEach(m=>{
+  // Neue Spiele stehen vorn, sonst findet man sie erst ganz unten
+  if(!grid.children.length) [...MINISPIELE].sort((a,b)=>NEUE_SPIELE.has(b.id)-NEUE_SPIELE.has(a.id)).forEach(m=>{
     const b = document.createElement('button'); b.type = 'button'; b.dataset.spiel = m.id;
     const img = document.createElement('img'); img.src = spielbild(m.id); img.alt = '';
     const n = document.createElement('b'); n.textContent = m.name;
     const t = document.createElement('span'); t.textContent = m.text;
-    b.append(img, n, t); b.addEventListener('click', ()=>waehleMinispiel(m.id)); grid.append(b);
+    const a = document.createElement('i'); a.className = 'abzeichen';
+    const w = document.createElement('div'); w.className = 'wuensche';
+    b.append(img, n, t, a, w); b.addEventListener('click', ()=>waehleMinispiel(m.id)); grid.append(b);
   });
+  zeigePokale(); zeigeWuensche();
   const andere = menschen()>1, allein = members.length<2;
   $('minispielHinweis').textContent = andere && mode==='board' ? 'Vom Spielbrett aus spielst du nur auf deinem Gerät. Zusammen spielt ihr aus der Lobby.'
-    : andere ? (partyInfo.isHost ? 'Du bist der Host: Such ein Spiel aus, dann startet es für alle in der Party.' : 'Der Host sucht das Minispiel aus und startet es für alle.')
+    : andere ? (partyInfo.isHost ? 'Du bist der Host: Such ein Spiel aus, dann startet es für alle in der Party.' : 'Klick auf das Spiel, das du dir wünschst. Alle sehen deinen Wunsch, der Host startet.')
     : allein ? 'Du bist allein in der Party, deshalb spielen drei Bots mit.' : 'Es spielen alle aus deiner Party mit.';
+  $('mixLeiste').classList.toggle('hidden', mode!=='lobby');
   showPanel('panelMinispiele');
   grid.scrollTop = 0; blendeMinispiele();
 }
@@ -708,6 +832,15 @@ $('btnBrettMinispiele').addEventListener('click', zeigeMinispiele);
 $('btnMinispielMenue').addEventListener('click', zeigeMinispielMenue);
 $('btnMinispielEnde').addEventListener('click', ()=>verlasseMinispiel());
 
+// ---------- Controller ----------
+let padGruss = false;
+const pad = new Controller({
+  spielt:()=>mode==='minispiel' && !!starter.spiel && !openPanel && !$('fade').classList.contains('on'),
+  menue:()=>{ if(openPanel) closePanels(); else if(mode==='minispiel') zeigeMinispielMenue(); else if(mode==='board') game.mode==='intro' ? game.skip() : showPanel('panelBoardMenu'); else if(mode==='lobby') showPanel('panelMenu'); else enterLobby(); },
+  zurueck:()=>{ if(openPanel) closePanels(); else if(tab==='skins') setTab('lobby'); },
+  gefunden:()=>{ if(!padGruss){ padGruss = true; toast('Controller erkannt! A springt, X ist deine Aktion, B das Extra. Rechter Stick dreht die Kamera.'); } },
+});
+
 let toastTimer;
 function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.remove('hidden'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.add('hidden'), 3800); }
 
@@ -718,7 +851,7 @@ const v3 = new THREE.Vector3();
 function frame(){
   const now = performance.now(), ms = now-last, dt = Math.min(ms/1000, 0.05); last = now;
   if(waermt){ wacht.ruhe = 60; requestAnimationFrame(frame); return; }      // hinter der Blende wird noch geladen
-  t += dt; wache(ms);
+  t += dt; wache(ms); pad.lies(dt);
   if(mode==='minispiel' && starter.spiel?.active){
     starter.update(starter.netz ? Math.min(ms/1000, 0.1) : dt, camera);
     composer.render(dt);
@@ -736,6 +869,7 @@ function frame(){
   }
 
   if(mode==='title'){
+    bandSchritt(dt);
     // Langsamer Schwenk über die Skyline
     wantPos.set(Math.sin(t*0.08)*2.2, 2.4 + Math.sin(t*0.13)*0.3, 3.5);
     wantLook.set(Math.sin(t*0.05)*40, 10, -80);
@@ -791,7 +925,7 @@ const boot = (d={})=>{
   requestAnimationFrame(frame);
   setTimeout(()=>{
     $('loader').classList.add('fade');
-    $('title').classList.remove('hidden');
+    $('title').classList.remove('hidden'); if(d.mode!=='lobby') titelBand();
     if(d.mode==='lobby'){ mode='title'; enterLobby(); }
   }, 400);
 };

@@ -30,6 +30,25 @@ export const MINISPIELE = [
     lade:()=>import('./treppenlauf.js').then(m=>m.StairRun), ausblenden:g=>[kulisse(g)] },
   { id:'sniperrun', name:'Sniper Run', min:2, max:8, text:'Von Deckung zu Deckung. Oben zielt der Scharfschütze.',
     lade:()=>import('./sniperrun.js').then(m=>m.SniperRun), hoehe:6 },
+  // ---- seit 24.12.2026, alle auf basis.js und kulisse.js aufgebaut ----
+  { id:'sparkregen', name:'Spark-Regen', min:2, max:8, text:'Es regnet Sparks! Sammel mehr als alle anderen.',
+    lade:()=>import('./sparkregen.js').then(m=>m.SparkRain), ausblenden:g=>[kulisse(g)] },
+  { id:'roulette', name:'Russisch Roulette', min:2, max:8, text:'Sechs Kammern, ein Knaller. Traust du dich, abzudrücken?',
+    lade:()=>import('./roulette.js').then(m=>m.Roulette), ausblenden:g=>[kulisse(g)] },
+  { id:'parcours', name:'Hindernislauf', min:2, max:8, text:'Neun Hindernisse, vier Items, jede Runde eine neue Strecke. Wer ist zuerst im Ziel?',
+    lade:()=>import('./parcours.js').then(m=>m.Parcours), ausblenden:g=>[kulisse(g)] },
+  { id:'raketen', name:'Raketenhagel', min:2, max:8, text:'Raus aus den roten Kreisen! Oder schlag die Rakete auf jemand anderen zurück.',
+    lade:()=>import('./raketen.js').then(m=>m.RocketRain), ausblenden:g=>[kulisse(g)] },
+  { id:'boxen', name:'Boxhandschuh', min:2, max:8, text:'Federhandschuh ausfahren und alle von der Bühne boxen.',
+    lade:()=>import('./boxen.js').then(m=>m.BoxingArena), ausblenden:g=>[kulisse(g)] },
+  { id:'farben', name:'Farbboden', min:2, max:8, text:'Schnell auf die richtige Farbe, der Rest fällt weg!',
+    lade:()=>import('./farben.js').then(m=>m.ColorFloor), ausblenden:g=>[kulisse(g)] },
+  { id:'wasfehlt', name:'Was fehlt?', min:2, max:8, text:'Gut merken, Vorhang zu, und dann: Was ist weg?',
+    lade:()=>import('./wasfehlt.js').then(m=>m.MissingThing), ausblenden:g=>[kulisse(g)] },
+  { id:'wand', name:'Hole in the Wall', min:2, max:8, text:'Durchs Loch laufen, springen oder ducken, bevor dich die Wand schiebt.',
+    lade:()=>import('./wand.js').then(m=>m.HoleWall), ausblenden:g=>[kulisse(g)] },
+  { id:'autochaos', name:'Autochaos', min:2, max:8, text:'Schubs die anderen vor die Autos und lass dich selbst nicht erwischen.',
+    lade:()=>import('./autochaos.js').then(m=>m.CarChaos), ausblenden:g=>[kulisse(g)] },
 ];
 export const minispiel = id => MINISPIELE.find(m=>m.id===id);
 

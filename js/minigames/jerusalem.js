@@ -26,7 +26,7 @@ import { buildCity } from '../city.js';
 import { createCharacter } from '../characters.js';
 import { showIntro, showPodium, isPodiumActive, pickAwards, getFx, announce } from './common.js';
 import { neu, leise, spielZeit, zeitlupe, zeitlupeAus, nxRoot, geisterLeiste, createEmotes, istTouch } from './neu.js';
-import { createZoom, hinterKopf } from './kamera.js';
+import { createZoom, hinterKopf, siegerKamera } from './kamera.js';
 // Ansagen laufen über announce() aus common.js: nur hinterlegte Aufnahmen (registerVoice), sonst stumm.
 // Jan liefert dafür die Game-Master-Stimme (dieselbe wie die Spielansage im Hauptspiel).
 
@@ -1313,7 +1313,7 @@ export class MusicalSeats {
     this._updateVisuals(dt);
     this.emotes?.update(dt);
     if(this.pod) this.pod.update(dt);
-    if(!this.pod || !isPodiumActive()) this._updateCamera(dt, camera);
+    if(!this.pod || !isPodiumActive()){ this._updateCamera(dt, camera); siegerKamera(this, camera, dt, this.phase==='end' && this._alive().length===1 ? this._alive()[0] : null, { warte:0.5 }); }
   }
 
   _alive(){ return this.players.filter(p=>p.alive); }

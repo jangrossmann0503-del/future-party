@@ -27,7 +27,7 @@ export class Slotmaschine {
    */
   async dreh({ id, auswahl, wer, titel, icon, farbe, zusatz='', klang, fahre, warte }){
     const M = i=>MINISPIELE.find(m=>m.id===i), ring = mische(new Set([id,...auswahl])); while(ring.length<8) ring.push(...ring);
-    const n = ring.length, ziel = Math.ceil(RUNDEN/n)*n+ring.indexOf(id);
+    const n = ring.length, nr = ring.indexOf(id), ziel = nr+Math.max(1,Math.ceil((RUNDEN-nr)/n))*n;
     const { kacheln, walze, hebel, name, text, fenster } = this._baue({ ring, M, wer, titel, icon, farbe });
     const hoch = kacheln[0].el.offsetHeight, radius = hoch*1.17;
     const stelle = (pos, tempo)=>kacheln.forEach((k,i)=>{

@@ -20,10 +20,10 @@
 // (Lenken -1…1, Boost an/aus). Für den Online-Modus läuft sie später nur beim Host, die Geräte schicken
 // nur ihre Eingaben und bekommen Positionen + neue Spurpunkte zurück.
 import * as THREE from 'three';
-import { istMensch, eingabe, kosmetik } from './netz.js';
+import { mische, istMensch, eingabe, kosmetik } from './netz.js';
 import { buildCity } from '../city.js';
 import { createCharacter } from '../characters.js';
-import { showIntro, showPodium, isPodiumActive, pickAwards, getFx, sounds, announce } from './common.js';
+import { showIntro, showPodium, isPodiumActive, pickAwards, getFx, sounds, announce, fuehrerKrone } from './common.js';
 import { neu, spielZeit, zeitlupe, zeitlupeAus, nxRoot, createEmotes } from './neu.js';
 import { createZoom } from './kamera.js';
 import { zeigeTafel, TAFEL_ZEIT } from './tafel.js';
@@ -40,8 +40,8 @@ const V = (x,y,z)=>new THREE.Vector3(x,y,z);
 const arenaRadius = n => Math.round(18 + n*3.6);   // halbe Seitenlänge: 2 Spieler 50×50 m · 4: 64×64 · 6: 80×80 · 8: 94×94 (Jan 23.12.: vorher viel zu klein)
 /** Abstand zur Mitte im Quadrat: gleich groß auf der ganzen Außenkante */
 const eck = (x, z) => Math.max(Math.abs(x), Math.abs(z));
-const SPEED = 10;                       // normale Fahrt (m/s)
-const BOOST = 16.5;                     // mit Boost
+let SPEED = 10;                         // normale Fahrt (m/s)
+let BOOST = 16.5;                       // mit Boost
 const TURN = 2.5;                       // Lenkgeschwindigkeit (rad/s) → Wendekreis ca. 4 m
 const STEP = 1/120;                     // fester Physik-Zeitschritt
 const SEG = 0.5;                        // Abstand der Spurpunkte (m)
@@ -58,7 +58,14 @@ const START_IN = 0.45;                 // Startwinkel nach innen (0 = tangential
 // Drei Runden (B1): Punkte je Runde = Anzahl der Fahrer, die vor einem raus waren, Sieger +1. Dazu je Abschneider 1 (B3).
 const RUNDEN = 3, PAUSE_T = TAFEL_ZEIT;
 // Kugeln (B2)
-const KUGEL_MAX = 4, KUGEL_ALLE = 3.6, KUGEL_R = 1.7, GEIST_T = 2.4, WEG_R = 8;
+let KUGEL_MAX = 4, KUGEL_ALLE = 3.6; const KUGEL_R = 1.7, GEIST_T = 2.4, WEG_R = 8;
+// Sonderregeln: Ab Runde 2 zieht jede Runde eine Karte
+const KARTEN = [
+  { name:'Turbo', text:'Alle Motorräder fahren viel schneller', SPEED:12.5, BOOST:20 },
+  { name:'Dauerboost', text:'Der Boost lädt rasend schnell nach', laden:5 },
+  { name:'Kugelregen', text:'Überall liegen Extras', KUGEL_MAX:10, KUGEL_ALLE:1.1 },
+];
+const setzeKarte = k=>{ ({ SPEED, BOOST, KUGEL_MAX, KUGEL_ALLE } = { SPEED:10, BOOST:16.5, KUGEL_MAX:4, KUGEL_ALLE:3.6, ...k }); return k; };
 const KUGELN = { boost:{ e:'⚡', c:'#ffd23f', t:'Voller Boost!' }, geist:{ e:'👻', c:'#9fe8ff', t:'Fahr durch die Spuren!' }, weg:{ e:'💥', c:'#ff7a5a', t:'Spuren in der Nähe weg!' } };
 const GN = 72, OC = 1.5, O0 = -GN*OC/2;   // grobes Belegungsraster für die Bot-Planung
 
@@ -674,7 +681,7 @@ export class BikeLine {
     document.activeElement?.blur?.();
     this._buildHud();
     const order = players.slice(0, 8), n = order.length;
-    this.nx = nxRoot(); zeitlupeAus(); this.runde = 1; this.runden = neu('B1') ? RUNDEN : 1; this.kugeln = []; this.kugelT = 3;
+    this.nx = nxRoot(); zeitlupeAus(); this.runde = 1; this.runden = neu('B1') ? RUNDEN : 1; this.karte = setzeKarte(null); this._karten = mische([...KARTEN]); this.kugeln = []; this.kugelT = 3;
     this.emotes = createEmotes({ root:this.nx, spieler:()=>this.players, kamera:()=>this._cam, pos:p=>({ x:p.pos.x, y:3.2, z:p.pos.z }), sichtbar:p=>p.alive, still:()=>true });
     this.R = arenaRadius(n); this.ring = this.R; this.shrinkAt = neu('B1') ? 26 + n*3 : 32 + n*4; this.shrinking = false; this.finalMood = false;
     this.arena.setRing(this.ring, 0); this.arena.setSize(this.R); this.arena.setMood(MOOD.calm);
@@ -840,7 +847,7 @@ export class BikeLine {
     this.arena.setRing(this.ring, this.shrinking ? 1 : 0);
     if(this.phase==='race'){
       const left = Math.max(0, Math.ceil(this.shrinkAt - this.raceT));
-      const rd = this.runden>1 ? `Runde ${this.runde}/${this.runden} · ` : '';
+      const rd = this.runden>1 ? `Runde ${this.runde}/${this.runden} · ${this.karte ? this.karte.name+' · ' : ''}` : '';
       this._status(rd + (this.shrinking ? `${alive} auf der Bahn · Feld schrumpft!` : `${alive} auf der Bahn · Feld schrumpft in ${left} s`), this.shrinking);
     }
   }
@@ -861,11 +868,11 @@ export class BikeLine {
       return;
     }
     // kurzer Countdown
-    const n = 3 - Math.floor(this.phaseT/0.7);
-    if(n!==this._zahl){ this._zahl = n; if(n>0){ this._banner(String(n), null, 650); sounds.count(false); } else { sounds.count(true); this._go(); } }
+    const n = 3 - Math.floor(this.phaseT/(this.karte ? 0.9 : 0.7));
+    if(n!==this._zahl){ this._zahl = n; this.hud.banner.classList.toggle('karte', n>0 && !!this.karte); if(n>0){ this._banner(String(n), this.karte ? `${this.karte.name}: ${this.karte.text}` : null, 880); sounds.count(false); } else { sounds.count(true); this._go(); } }
   }
   _neueRunde(){
-    this.runde++; this.phase = 'bereit'; this.phaseT = 0; this._zahl = 4;
+    this.runde++; this.phase = 'bereit'; this.phaseT = 0; this._zahl = 4; this.karte = setzeKarte(this._karten[(this.runde-2)%KARTEN.length]);
     this.fx.forEach(f=>{ f.obj.parent?.remove(f.obj); f.dispose?.(); }); this.fx = [];
     this.kugeln.forEach(q=>this._kugelWeg(q)); this.kugeln = []; this.kugelT = 2.5;
     this.out = []; this.grid.clear(); this.occ.fill(0); this.acc = 0; this.raceT = 0;
@@ -880,6 +887,7 @@ export class BikeLine {
       trailNeu(p.trail); p.bike.group.visible = true; p.bike.group.scale.setScalar(0.001);
       p.chip.classList.remove('out'); this._beam(p.pos, p.m.color);
     });
+    this.players.forEach(p=>p.chip.classList.remove('fuehrt')); fuehrerKrone(this);
     const me = this._me(); if(me) this.camYaw = me.h;
     this._status(`Runde ${this.runde} von ${this.runden}`);
   }
@@ -1106,7 +1114,7 @@ export class BikeLine {
       const wasBoost = p.boosting;
       p.boosting = inp.boost && p.energy > 0.02;
       if(p.boosting){ p.energy = Math.max(0, p.energy - dt*0.5); if(!wasBoost){ p.st.boosts++; if(p.m.human!=null) this.audio.boost(); } }
-      else p.energy = Math.min(1, p.energy + dt*(p.near ? 0.32 : 0.09));
+      else p.energy = Math.min(1, p.energy + dt*(p.near ? 0.32 : 0.09)*(this.karte?.laden || 1));
       const target = p.boosting ? BOOST : SPEED;
       p.speed += (target - p.speed)*Math.min(1, dt*(p.boosting ? 5 : 2.5));
       p.h += p.steer*TURN*dt;

@@ -12,6 +12,78 @@
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
 </script>
+<!-- Alles, was der Start braucht, gleichzeitig holen statt Datei für Datei nacheinander -->
+<link rel="modulepreload" href="js/board.js">
+<link rel="modulepreload" href="js/characters.js">
+<link rel="modulepreload" href="js/city.js">
+<link rel="modulepreload" href="js/controller.js">
+<link rel="modulepreload" href="js/ereignisse.js">
+<link rel="modulepreload" href="js/funk.js">
+<link rel="modulepreload" href="js/game.js">
+<link rel="modulepreload" href="js/hall.js">
+<link rel="modulepreload" href="js/items.js">
+<link rel="modulepreload" href="js/karte/anflug.js">
+<link rel="modulepreload" href="js/karte/blick.js">
+<link rel="modulepreload" href="js/karte/drache.js">
+<link rel="modulepreload" href="js/karte/feldbilder.js">
+<link rel="modulepreload" href="js/karte/felder.js">
+<link rel="modulepreload" href="js/karte/flieger-modell.js">
+<link rel="modulepreload" href="js/karte/flieger.js">
+<link rel="modulepreload" href="js/karte/fuehrerstand.js">
+<link rel="modulepreload" href="js/karte/introton.js">
+<link rel="modulepreload" href="js/karte/laden.js">
+<link rel="modulepreload" href="js/karte/lader.js">
+<link rel="modulepreload" href="js/karte/leben.js">
+<link rel="modulepreload" href="js/karte/mass.js">
+<link rel="modulepreload" href="js/karte/metro-modell.js">
+<link rel="modulepreload" href="js/karte/metro.js">
+<link rel="modulepreload" href="js/karte/partikel.js">
+<link rel="modulepreload" href="js/karte/relief.js">
+<link rel="modulepreload" href="js/karte/stadt.js">
+<link rel="modulepreload" href="js/karte/stoffe.js">
+<link rel="modulepreload" href="js/karte/tempo.js">
+<link rel="modulepreload" href="js/karte/umgebung.js">
+<link rel="modulepreload" href="js/kopfsprung.js">
+<link rel="modulepreload" href="js/laeden.js">
+<link rel="modulepreload" href="js/laufen.js">
+<link rel="modulepreload" href="js/lobbywelt.js">
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/minigames/common.js">
+<link rel="modulepreload" href="js/minigames/index.js">
+<link rel="modulepreload" href="js/minigames/netz.js">
+<link rel="modulepreload" href="js/minigames/neu.js">
+<link rel="modulepreload" href="js/minigames/tafel.js">
+<link rel="modulepreload" href="js/music.js">
+<link rel="modulepreload" href="js/net.js">
+<link rel="modulepreload" href="js/powercores.js">
+<link rel="modulepreload" href="js/rules.js">
+<link rel="modulepreload" href="js/runden.js">
+<link rel="modulepreload" href="js/skins.js">
+<link rel="modulepreload" href="js/slotmaschine.js">
+<link rel="modulepreload" href="js/spark-modell.js">
+<link rel="modulepreload" href="js/spark.js">
+<link rel="modulepreload" href="js/umschauen.js">
+<link rel="modulepreload" href="js/wuerfel-effekte.js">
+<link rel="modulepreload" href="js/wuerfel-modell.js">
+<link rel="modulepreload" href="js/wuerfel-physik.js">
+<link rel="modulepreload" href="js/wuerfel.js">
+<link rel="modulepreload" href="js/wurf-anzeige.js">
+<link rel="modulepreload" href="vendor/addons/loaders/GLTFLoader.js">
+<link rel="modulepreload" href="vendor/addons/objects/Reflector.js">
+<link rel="modulepreload" href="vendor/addons/postprocessing/EffectComposer.js">
+<link rel="modulepreload" href="vendor/addons/postprocessing/MaskPass.js">
+<link rel="modulepreload" href="vendor/addons/postprocessing/OutputPass.js">
+<link rel="modulepreload" href="vendor/addons/postprocessing/Pass.js">
+<link rel="modulepreload" href="vendor/addons/postprocessing/RenderPass.js">
+<link rel="modulepreload" href="vendor/addons/postprocessing/ShaderPass.js">
+<link rel="modulepreload" href="vendor/addons/postprocessing/UnrealBloomPass.js">
+<link rel="modulepreload" href="vendor/addons/shaders/CopyShader.js">
+<link rel="modulepreload" href="vendor/addons/shaders/LuminosityHighPassShader.js">
+<link rel="modulepreload" href="vendor/addons/shaders/OutputShader.js">
+<link rel="modulepreload" href="vendor/addons/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="vendor/addons/utils/SkeletonUtils.js">
+<link rel="modulepreload" href="vendor/three.core.js">
+<link rel="modulepreload" href="vendor/three.module.js">
 </head>
 <body>
 <canvas id="scene"></canvas>
@@ -72,6 +144,7 @@
       <small id="netStatus"></small>
     </div>
     <div class="start-wrap">
+      <button id="btnMixLobby" type="button" class="mixstart">Party-Mix<small>5 Minispiele am Stück</small></button>
       <div class="mode"><b>Partymodus</b><span>Brettspiel · bis zu 8 Spieler</span></div>
       <button id="btnStart" class="start">Spiel starten</button>
     </div>
@@ -85,7 +158,7 @@
     <button data-close>Zurück zur Lobby</button>
     <button id="btnToTitle">Zum Titelbildschirm</button>
     <button id="btnHelp">Steuerung</button>
-    <p id="helpText" class="hint hidden">Maus bewegen: Kamera neigt sich leicht. Esc: Menü öffnen oder schließen. Leertaste/Enter: Spiel starten (nur der Host). Freunde joinen über den Party-Link oder den 5-stelligen Code.</p>
+    <p id="helpText" class="hint hidden">Maus bewegen: Kamera neigt sich leicht. Esc: Menü öffnen oder schließen. Leertaste/Enter: Spiel starten (nur der Host). Freunde joinen über den Party-Link oder den 5-stelligen Code. Controller: einfach anschließen und eine Taste drücken. Linker Stick läuft, rechter Stick dreht die Kamera, A springt, X ist die Aktion, B das Extra, Start öffnet das Menü.</p>
   </div>
 </div>
 
@@ -186,11 +259,21 @@
 <!-- Minispiele -->
 <div id="panelMinispiele" class="panel hidden" role="dialog" aria-label="Minispiele">
   <div class="card breit">
-    <h2>Minispiele</h2>
+    <h2>Minispiele <span id="pokalStand" class="pokal-stand"></span></h2>
     <p id="minispielHinweis" class="hint"></p>
+    <div id="mixLeiste" class="mix-leiste">
+      <div class="mix-text"><b>Party-Mix</b><span>Zufällige Spiele am Stück, wer am Ende die meisten Punkte hat, gewinnt.</span></div>
+      <div class="mix-knoepfe"><button type="button" data-mix="3">3 Spiele</button><button type="button" data-mix="5" class="haupt" data-fokus>5 Spiele</button><button type="button" data-mix="8">8 Spiele</button></div>
+      <button type="button" id="btnZufall">Überrasch mich</button>
+    </div>
     <div id="minispielGrid" class="mini-grid"></div>
     <button data-close>Schließen</button>
   </div>
+</div>
+<div id="panelMix" class="panel hidden" role="dialog" aria-label="Endstand vom Party-Mix">
+  <h2 id="mixSieger"></h2>
+  <div id="mixTafel"></div>
+  <div class="mix-ende"><button type="button" data-close>Zur Lobby</button><button type="button" id="btnMixNeu" class="haupt">Neuer Mix</button></div>
 </div>
 <button id="btnMinispielMenue" class="round hidden" aria-label="Pause">
   <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>

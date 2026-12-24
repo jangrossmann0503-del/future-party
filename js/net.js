@@ -7,7 +7,7 @@ const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const PREFIX = 'skynest-party-v1-';
 export const MAX_PLAYERS = 8;
 /** Bei jeder Änderung an js/minigames/ hochzählen: Nur Geräte mit demselben Stand können ein Minispiel gemeinsam rechnen. */
-export const SPIELSTAND = 1;
+export const SPIELSTAND = 2;
 export const COLORS = ['#ffcc33','#3fd0ff','#ff5fa2','#7cff6b','#b18cff','#ff8a3d','#4ef2c8','#ff4d5e'];
 import { FunkPeer, zufallsId } from './funk.js';
 import { SKINS, SKIN_IDS } from './skins.js';
