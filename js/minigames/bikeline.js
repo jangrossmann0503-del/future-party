@@ -24,7 +24,7 @@ import { mische, istMensch, eingabe, kosmetik } from './netz.js';
 import { buildCity } from '../city.js';
 import { createCharacter } from '../characters.js';
 import { showIntro, showPodium, isPodiumActive, pickAwards, getFx, sounds, announce, fuehrerKrone } from './common.js';
-import { neu, spielZeit, zeitlupe, zeitlupeAus, nxRoot, createEmotes } from './neu.js';
+import { neu, spielZeit, zeitlupe, zeitlupeAus, nxRoot, createEmotes, geisterLeiste, geisterLook, geistTasten, geistFlugText, geistAktionText, istTouch } from './neu.js';
 import { createZoom } from './kamera.js';
 import { zeigeTafel, TAFEL_ZEIT } from './tafel.js';
 import { baueMotorrad, motorradBereit } from './motorrad.js';
@@ -44,6 +44,10 @@ let SPEED = 10;                         // normale Fahrt (m/s)
 let BOOST = 16.5;                       // mit Boost
 const TURN = 2.5;                       // Lenkgeschwindigkeit (rad/s) → Wendekreis ca. 4 m
 const STEP = 1/120;                     // fester Physik-Zeitschritt
+// Störgeist (Jan 25.12.: auch wer raus ist, soll noch etwas tun können, aber nicht zu stark):
+// Ausgeschiedene fliegen als Geist über die Bahn und werfen Störfelder auf den Boden. Wer durch ein aktives Feld fährt,
+// wird kurz langsamer und verliert Boost-Energie – tödlich ist es nie. Vor dem Aktivwerden blinkt das Feld zur Warnung.
+const GEIST = { warte:1.6, tempo:17, hMin:2.5, hMax:18, cd:6.5, cdBot:8, warn:1.0, aktiv:2.4, r:2.4, bremse:0.55, saugen:0.25 };
 const SEG = 0.5;                        // Abstand der Spurpunkte (m)
 const TRAIL_H = 1.25;                   // Höhe der Lichtwand
 const HIT = 0.36;                       // Trefferabstand Vorderrad ↔ Spur
@@ -636,7 +640,8 @@ export class BikeLine {
         this.keys.add(k);
       } else this.keys.delete(k);
     };
-    this._onBlur = ()=>this.keys.clear();
+    this._onBlur = ()=>{ this.keys.clear(); this._maus = false; };
+    this._onMaus = e=>{ if(e.button!==0) return; this._maus = e.type==='mousedown' && !e.target.closest?.('button,select,input,.mg-touch,#setup,.mgc'); };
     // Umschauen mit der Maus (Third Person): Bewegung reicht, kein Klick nötig; am Bildrand dreht die Kamera weiter.
     // Klick ins Bild fängt den Zeiger (dann unbegrenzt drehen). Nach 1,5 s ohne Mausbewegung schwenkt sie langsam zurück hinter das Motorrad.
     this.lookYaw = 0; this.lookPitch = 0; this._mouseT = -99;
@@ -663,7 +668,7 @@ export class BikeLine {
   _thirdActive(){ return !this.players.some(q=>q.m.human===1) && !!this._me(); }
   /** Wem die Kamera folgt: dem eigenen Motorrad, nach dem Crash einem, der noch fährt */
   _ziel(){
-    const me = this._me(); if(me.alive || me.outT > this.t - 1.6){ this._folge = null; return me; }
+    const me = this._me(); if(me.alive || me.gst || me.outT > this.t - 1.6){ this._folge = null; return me; }
     if(!this._folge?.alive){ const l = this.players.filter(q=>q.alive); if(l.length) this._folge = l[(Math.random()*l.length)|0]; }
     return this._folge || me;
   }
@@ -681,7 +686,7 @@ export class BikeLine {
     document.activeElement?.blur?.();
     this._buildHud();
     const order = players.slice(0, 8), n = order.length;
-    this.nx = nxRoot(); zeitlupeAus(); this.runde = 1; this.runden = neu('B1') ? RUNDEN : 1; this.karte = setzeKarte(null); this._karten = mische([...KARTEN]); this.kugeln = []; this.kugelT = 3;
+    this.nx = nxRoot(); zeitlupeAus(); this.runde = 1; this.runden = neu('B1') ? RUNDEN : 1; this.karte = setzeKarte(null); this._karten = mische([...KARTEN]); this.kugeln = []; this.kugelT = 3; this.felder = []; this.simT = 0; this.geistBar = geisterLeiste(this.nx);
     this.emotes = createEmotes({ root:this.nx, spieler:()=>this.players, kamera:()=>this._cam, pos:p=>({ x:p.pos.x, y:3.2, z:p.pos.z }), sichtbar:p=>p.alive, still:()=>true });
     this.R = arenaRadius(n); this.ring = this.R; this.shrinkAt = neu('B1') ? 26 + n*3 : 32 + n*4; this.shrinking = false; this.finalMood = false;
     this.arena.setRing(this.ring, 0); this.arena.setSize(this.R); this.arena.setMood(MOOD.calm);
@@ -705,7 +710,7 @@ export class BikeLine {
         alive:true, pos, h, steer:0, speed:SPEED, energy:0.6, boosting:false, near:false, show:0,
         outT:-99, dist:0, lean:0, bones:null, boneCheck:0,
         ai:{ t:Math.random()*0.2, steer:0, boost:false, hand:Math.random()<0.5 ? -1 : 1 },
-        geist:0, punkte:0, siege:0, st:{ dist:0, cuts:0, close:0, boosts:0, kugeln:0 },
+        geist:0, punkte:0, siege:0, st:{ dist:0, cuts:0, close:0, boosts:0, kugeln:0, stoer:0, gestoert:0 },
       };
     });
     // Boost-Anzeigen für Menschen
@@ -725,6 +730,7 @@ export class BikeLine {
         { title:'🌈 Lichtspur', text:'Dein Motorrad zieht eine Wand in deiner Farbe. Jede Spur ist tödlich, auch deine eigene.' },
         { title:'✂️ Abschneiden', text:'Fahr den anderen vor die Nase, bis sie keinen Platz mehr haben.' },
         { title:'✦ Funkenflug', text:'Knapp an einer Spur entlang lädt deinen Boost dreimal so schnell.' },
+        { title:'👻 Störgeist', text:'Wer raus ist, fliegt als Geist weiter und wirft Störfelder: wer durchfährt, wird kurz langsamer.' },
         ...(neu('B2') ? [{ title:'🔮 Kugeln', text:'⚡ voller Boost · 👻 kurz durch Spuren fahren · 💥 Spuren in der Nähe weg.' }] : []),
       ],
       controls:[['A / D','Lenken'],['Leertaste / W','Boost'],['Maus','Umschauen'],['Mausrad','Zoom bis Ego'],['Pfeile + Enter','Spieler 2']],
@@ -733,7 +739,7 @@ export class BikeLine {
       signal:this._abort.signal,
     }).then(()=>{ if(this.active && this.phase==='intro') this._go(); });
     addEventListener('keydown', this._onKey); addEventListener('keyup', this._onKey); addEventListener('blur', this._onBlur);
-    addEventListener('mousedown', this._onMouse); addEventListener('mousemove', this._onMouse);
+    addEventListener('mousedown', this._onMouse); addEventListener('mousemove', this._onMouse); addEventListener('mouseup', this._onMaus); addEventListener('mousedown', this._onMaus);
     this.lookYaw = 0; this.lookPitch = 0; this._mx = null;
     this.zoom.an();
     const me = this._me(); this.camYaw = me ? me.h : 0;
@@ -742,12 +748,13 @@ export class BikeLine {
 
   stop(){
     this.audio.kill();
+    this._geisterWeg?.(); this.geistBar = null;
     this.emotes?.dispose(); this.emotes = null; this.nx?.remove(); this.nx = null; zeitlupeAus(); this.kugeln?.forEach(q=>this._kugelWeg(q)); this.kugeln = [];
     if(!this.active && !this.players.length) return;
     this.active = false;
     this.zoom.aus(); this._folge = null;
     removeEventListener('keydown', this._onKey); removeEventListener('keyup', this._onKey); removeEventListener('blur', this._onBlur);
-    removeEventListener('mousedown', this._onMouse); removeEventListener('mousemove', this._onMouse);
+    removeEventListener('mousedown', this._onMouse); removeEventListener('mousemove', this._onMouse); removeEventListener('mouseup', this._onMaus); removeEventListener('mousedown', this._onMaus); this._maus = false;
     try{ if(document.pointerLockElement) document.exitPointerLock(); }catch(e){}
     this.players.forEach(p=>{
       p.bike.group.parent?.remove(p.bike.group); p.bike.materials.forEach(m=>m.dispose());
@@ -875,6 +882,7 @@ export class BikeLine {
     this.runde++; this.phase = 'bereit'; this.phaseT = 0; this._zahl = 4; this.karte = setzeKarte(this._karten[(this.runde-2)%KARTEN.length]);
     this.fx.forEach(f=>{ f.obj.parent?.remove(f.obj); f.dispose?.(); }); this.fx = [];
     this.kugeln.forEach(q=>this._kugelWeg(q)); this.kugeln = []; this.kugelT = 2.5;
+    this._geisterWeg();
     this.out = []; this.grid.clear(); this.occ.fill(0); this.acc = 0; this.raceT = 0;
     this.ring = this.R; this.shrinking = false; this.finalMood = false; this.audio.level = 0;
     this.arena.setRing(this.ring, 0); this.arena.setMood(MOOD.calm); this.lookYaw = 0; this.lookPitch = 0;
@@ -882,7 +890,7 @@ export class BikeLine {
     this.players.forEach((p,i)=>{
       const a = i/n*Math.PI*2 + Math.PI/2 + dreh;
       p.pos.set(Math.cos(a)*rs, 0, Math.sin(a)*rs); p.h = Math.atan2(-Math.cos(a), -Math.sin(a)) - (Math.PI/2 - START_IN)*rum;
-      Object.assign(p, { alive:true, steer:0, speed:SPEED, energy:0.6, boosting:false, near:false, show:0, showing:true, outT:-99, lean:0, geist:0, schnitt:0 });
+      Object.assign(p, { alive:true, steer:0, speed:SPEED, energy:0.6, boosting:false, near:false, show:0, showing:true, outT:-99, outS:-99, lean:0, geist:0, schnitt:0, stoer:0 });
       p.ai.t = Math.random()*0.2; p.ai.steer = 0; p.ai.boost = false; p.ai.hand = -p.ai.hand;
       trailNeu(p.trail); p.bike.group.visible = true; p.bike.group.scale.setScalar(0.001);
       p.chip.classList.remove('out'); this._beam(p.pos, p.m.color);
@@ -890,6 +898,127 @@ export class BikeLine {
     this.players.forEach(p=>p.chip.classList.remove('fuehrt')); fuehrerKrone(this);
     const me = this._me(); if(me) this.camYaw = me.h;
     this._status(`Runde ${this.runde} von ${this.runden}`);
+  }
+  // ---------- Störgeist ----------
+  _werdeGeist(p){
+    const k = Math.min(1, (this.ring - 2)/Math.max(1, eck(p.pos.x, p.pos.z)));
+    p.gst = { x:p.pos.x*k, z:p.pos.z*k, y:6, vx:0, vz:0, cd:p.bot ? 3 : 1.5, t:0 };
+  }
+  _geistStep(p, dt){
+    const g = p.gst, inp = p.bot ? this._geistBot(p, dt) : this._humanInput(p);
+    g.t += dt; g.cd -= dt;
+    let mx = inp.gx||0, mz = inp.gz||0; const l = Math.hypot(mx, mz); if(l>1){ mx /= l; mz /= l; }
+    const k = Math.min(1, dt*6);
+    g.vx += (mx*GEIST.tempo - g.vx)*k; g.vz += (mz*GEIST.tempo - g.vz)*k;
+    const lim = this.ring + 2;
+    g.x = Math.max(-lim, Math.min(lim, g.x + g.vx*dt)); g.z = Math.max(-lim, Math.min(lim, g.z + g.vz*dt));
+    g.y = Math.max(GEIST.hMin, Math.min(GEIST.hMax, g.y + (inp.gy||0)*8*dt));
+    if(inp.ga && g.cd<=0 && this.phase==='race'){
+      g.cd = p.bot ? GEIST.cdBot : GEIST.cd;
+      const r = this.ring - 1, fx = Math.max(-r, Math.min(r, g.x)), fz = Math.max(-r, Math.min(r, g.z));
+      this.felder.push({ x:fx, z:fz, t:0, von:p, hit:[], obj:null, neu:null });
+    }
+  }
+  /** Bot als Geist: fliegt vor ein Motorrad und lässt das Feld fallen, wenn er gut steht */
+  _geistBot(p, dt){
+    const g = p.gst, ai = p.ai;
+    ai.gt = (ai.gt||0) - dt;
+    if(ai.gt<=0){ ai.gt = 0.5; if(!ai.opfer?.alive || Math.random()<0.12){ let best = null, bd = Infinity; for(const o of this._alive()){ const d = Math.hypot(o.pos.x-g.x, o.pos.z-g.z) + Math.random()*15; if(d<bd){ bd = d; best = o; } } ai.opfer = best; } }
+    const o = ai.opfer; if(!o?.alive) return { gx:0, gz:0, gy:0, ga:false };
+    const vor = o.speed*(GEIST.warn + 0.4), tx = o.pos.x + Math.sin(o.h)*vor, tz = o.pos.z + Math.cos(o.h)*vor;
+    const dx = tx - g.x, dz = tz - g.z, d = Math.hypot(dx, dz) || 1, s = Math.min(1, d/3);
+    const lust = 0.35 + this.level.aggro*0.6;
+    return { gx:dx/d*s, gz:dz/d*s, gy:g.y>7 ? -1 : g.y<5 ? 1 : 0, ga:d<3.5 && Math.random() < dt*lust*4 };
+  }
+  _feldWeg(f){ if(f.obj){ f.obj.parent?.remove(f.obj); f.obj.material.dispose(); } }
+  _geisterWeg(){
+    for(const f of this.felder||[]) this._feldWeg(f);
+    this.felder = [];
+    for(const p of this.players){
+      if(p.gsLook){ p.gsLook.forEach(([o, m])=>{ o.material = m; }); p.gsMats?.forEach(m=>m.dispose()); p.gsLook = null; p.gsMats = null; }
+      if(p.c?.root && p.c.root.parent!==p.bike.rider){ p.bike.rider.add(p.c.root); p.c.root.position.set(0, p.c.root.position.y, 0); p.c.root.rotation.set(0, 0, 0); }
+      p.gst = null; p.gVis = null;
+    }
+    this._gMark?.removeFromParent(); this._gMark = null;
+    this.geistBar?.weg();
+  }
+  /** Bild der Geister und Felder (nur Anzeige) */
+  _geisterBild(dt){
+    const t = this.t, me = this._me();
+    for(const p of this.players){
+      const g = p.gst; if(!g) continue;
+      const root = p.c.root;
+      if(!p.gsLook){
+        const alt = []; root.traverse(o=>{ if(o.isMesh && o.material && !Array.isArray(o.material)) alt.push([o, o.material]); });
+        p.gsMats = geisterLook(root, '#b8a6ff', 0.7); p.gsLook = alt;
+        this.scene.add(root); root.position.set(g.x, g.y, g.z); root.rotation.set(0, 0, 0); p.c.show?.();
+        p.gVis = V(g.x, g.y, g.z);
+        if(p.m.human===0){ this.camYaw = Math.atan2(-g.x, -g.z); this.lookYaw = 0; this.lookPitch = 0.35; this._banner('Du bist ein Störgeist!', `WASD fliegen · ${geistFlugText()} · ${geistAktionText()} wirft ein Störfeld`, 2600); }
+        else if(p.m.human===1) this._banner(`${p.m.name} ist ein Störgeist!`, `Pfeile fliegen · ${geistFlugText(1)} · ${geistAktionText(1)}: Störfeld`, 2600);
+      }
+      const k = 1 - Math.exp(-dt*12); p.gVis.x += (g.x - p.gVis.x)*k; p.gVis.y += (g.y - p.gVis.y)*k; p.gVis.z += (g.z - p.gVis.z)*k;
+      root.position.set(p.gVis.x, p.gVis.y + Math.sin(t*2.2 + p.i)*0.2, p.gVis.z);
+      const sp = Math.hypot(g.vx, g.vz), face = sp>0.5 ? Math.atan2(g.vx, g.vz) : (p.m.human===0 ? this.camYaw + this.lookYaw : root.rotation.y);
+      let d = face - root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); root.rotation.y += d*Math.min(1, dt*8);
+      root.rotation.x = Math.min(0.4, sp*0.03);
+    }
+    // Zielkreis unter dem eigenen Geist
+    const mg = me?.gst;
+    if(mg && this.phase==='race'){
+      if(!this._gMark){
+        this._gMark = new THREE.Mesh(new THREE.RingGeometry(GEIST.r - 0.18, GEIST.r, 48).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({ color:new THREE.Color('#b8a6ff').multiplyScalar(1.6), transparent:true, depthWrite:false }));
+        this.scene.add(this._gMark);
+      }
+      const r = this.ring - 1;
+      this._gMark.position.set(Math.max(-r, Math.min(r, me.gVis?.x ?? mg.x)), 0.06, Math.max(-r, Math.min(r, me.gVis?.z ?? mg.z)));
+      this._gMark.material.opacity = mg.cd>0 ? 0.25 : 0.55 + Math.sin(t*8)*0.25;
+      this.geistBar?.zeige('👻 Störgeist', mg.cd>0 ? 'Gleich wieder bereit …' : istTouch() ? 'BOOST: Störfeld' : `${geistAktionText()}: Störfeld · WASD fliegen · ${geistFlugText()}`, 1 - Math.max(0, mg.cd)/GEIST.cd);
+    } else { if(this._gMark) this._gMark.visible = false; this.geistBar?.weg(); }
+    if(this._gMark && mg && this.phase==='race') this._gMark.visible = true;
+    // Störfelder
+    for(const f of this.felder){
+      if(!f.obj){
+        const col = new THREE.Color(f.von.m.color).lerp(new THREE.Color('#b26bff'), 0.5);
+        const mat = new THREE.ShaderMaterial({
+          transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide,
+          uniforms:{ uT:{value:0}, uA:{value:0}, uCol:{value:col} },
+          vertexShader:`varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+          fragmentShader:`varying vec2 vP; uniform float uT, uA; uniform vec3 uCol;
+            void main(){
+              float r = length(vP), a = atan(vP.y, vP.x);
+              float rand = smoothstep(.86, .97, r)*(1.-smoothstep(.97, 1., r));
+              float spiral = smoothstep(.6, 1., sin(a*6. + r*14. - uT*9.))*(1.-r)*uA;
+              float blink = (1.-uA)*(.5+.5*sin(uT*22.));
+              float innen = (1.-smoothstep(0., 1., r))*(.12 + .25*uA);
+              vec3 c = uCol*(rand*(1.2 + blink*1.5 + uA) + spiral*1.4 + innen*(1.+blink));
+              gl_FragColor = vec4(c, 1.);
+            }`
+        });
+        f.obj = new THREE.Mesh(new THREE.CircleGeometry(GEIST.r, 48).rotateX(-Math.PI/2), mat);
+        f.obj.position.set(f.x, 0.05, f.z); f.obj.renderOrder = 3; this.scene.add(f.obj);
+        this._sparkle(V(f.x, 0.4, f.z), '#c9b5ff', 10, 0.6);
+      }
+      const u = f.obj.material.uniforms; u.uT.value = f.t; u.uA.value = f.t < GEIST.warn ? 0 : 1;
+      const k = f.t < GEIST.warn ? 0.6 + 0.4*f.t/GEIST.warn : 1 - Math.max(0, f.t - GEIST.warn - GEIST.aktiv + 0.3)/0.3;
+      f.obj.scale.setScalar(Math.max(0.01, k));
+      if(f.neu){ const p = f.neu; f.neu = null; this._sparkle(V(p.pos.x, 0.5, p.pos.z), '#c9b5ff', 8, 0.5); if(p.m.human===0){ this._flash('#b26bff'); this._shake = Math.max(this._shake||0, 0.25); } if(f.von.m.human===0) this._banner('Gestört!', p.m.name, 700); }
+    }
+  }
+  _geistKamera(dt, camera, me, sx, sy){
+    const z = Math.max(4, this.zoom.update(dt)), g = me.gVis || V(me.gst.x, me.gst.y, me.gst.z);
+    this.zoom.zeigen(me.c.root); this._ego = null;
+    // keine automatische Rückkehr: der Geist schaut, wohin die Maus zeigt
+    if(!document.pointerLockElement && this._mx!=null && !this.pod){
+      const e = this._mx<0.06 ? -(0.06-this._mx)/0.06 : this._mx>0.94 ? (this._mx-0.94)/0.06 : 0;
+      if(e) this.lookYaw -= e*dt*2.4;
+    }
+    const yaw = this.camYaw + this.lookYaw, pitch = this.lookPitch, fx = Math.sin(yaw), fz = Math.cos(yaw);
+    const back = z*(1 - Math.max(0, pitch)*0.35);
+    const pos = V(g.x - fx*back + sx, Math.max(0.8, g.y + 1.2 + pitch*z*0.9) + sy, g.z - fz*back);
+    const look = V(g.x + fx*4, g.y + 0.6 - pitch*6, g.z + fz*4);
+    const k = 1 - Math.exp(-dt*14); this.camPos.lerp(pos, k); this.camLook.lerp(look, k);
+    camera.position.copy(this.camPos); camera.lookAt(this.camLook);
+    if(Math.abs(camera.fov-64)>0.01){ camera.fov = 64; camera.updateProjectionMatrix(); }
   }
   // ---------- Kugeln (B2) ----------
   _kugelWeg(q){ q.obj.parent?.remove(q.obj); q.mats.forEach(m=>{ m.map?.dispose(); m.dispose(); }); }
@@ -941,10 +1070,22 @@ export class BikeLine {
   _alive(){ return this.players.filter(p=>p.alive); }
 
   // ---------- Eingaben ----------
-  _humanInput(p){ const N = eingabe(p); return N ? { steer:N.x||0, boost:!!N.b } : this._tasten(p); }
-  netzLies(){ const p = this._me(); if(!p) return null; const i = this._tasten(p); return { x:i.steer, b:i.boost }; }
+  _humanInput(p){ const N = eingabe(p); return N ? { steer:N.x||0, boost:!!N.b, gx:N.gx||0, gz:N.gz||0, gy:N.gy||0, ga:!!N.ga } : this._tasten(p); }
+  netzLies(){ const p = this._me(); if(!p) return null; const i = this._tasten(p); return { x:i.steer, b:i.boost, gx:i.gx, gz:i.gz, gy:i.gy, ga:i.ga }; }
   _tasten(p){
     const K = this.keys, solo = !this.players.some(o=>o.m.human===1);
+    if(p.gst){
+      // Geist: fliegt wie eine normale Figur – WASD relativ zum Blick, Leertaste hoch, Shift runter, Linksklick/F Störfeld
+      const set = p.m.human, G = geistTasten(K, set, !solo), T = this.touch;
+      let f = 0, r = 0;
+      if(set===1){ f = (K.has('ArrowUp')?1:0) - (K.has('ArrowDown')?1:0); r = (K.has('ArrowRight')?1:0) - (K.has('ArrowLeft')?1:0); }
+      else { f = (K.has('KeyW') || solo && K.has('ArrowUp') ? 1 : 0) - (K.has('KeyS') || solo && K.has('ArrowDown') ? 1 : 0) + (T.b ? 1 : 0); r = (K.has('KeyD') || solo && K.has('ArrowRight') || T.r ? 1 : 0) - (K.has('KeyA') || solo && K.has('ArrowLeft') || T.l ? 1 : 0); }
+      // Blickrichtung: Third Person = Kamera, gemeinsame Kamera von oben = Bildschirm (oben = −z)
+      const yaw = this._thirdActive() ? this.camYaw + this.lookYaw : Math.PI, fx = Math.sin(yaw), fz = Math.cos(yaw);
+      const gx = fx*f - fz*r, gz = fz*f + fx*r, l = Math.hypot(gx, gz) || 1;
+      const ga = G.aktion || (set===0 && (this._maus || T.b && istTouch()));
+      return { steer:0, boost:false, gx:+(gx/l*Math.min(1,l)).toFixed(3), gz:+(gz/l*Math.min(1,l)).toFixed(3), gy:G.hoch, ga };
+    }
     let l, r, b;
     if(p.m.human===0){
       l = K.has('KeyA') || (solo && K.has('ArrowLeft')) || this.touch.l;
@@ -968,6 +1109,7 @@ export class BikeLine {
       const fx = x + Math.sin(h)*NOSE, fz = z + Math.cos(h)*NOSE;
       if(eck(fx, fz) > rr) return s;
       if(!(p.geist > s/speed + 0.3) && this._nearest(fx, fz, 0.75, p) < 0.75) return s;
+      if(this.level.look>=14) for(const f of this.felder){ const rr2 = GEIST.r + 0.8; if((fx-f.x)*(fx-f.x) + (fz-f.z)*(fz-f.z) < rr2*rr2) return s; }
       // andere Motorräder: wo sind sie ungefähr, wenn ich hier ankomme?
       const tt = s/speed;
       for(const o of this.players){
@@ -1112,10 +1254,11 @@ export class BikeLine {
       const inp = p.bot ? this._botInput(p, dt) : this._humanInput(p);
       p.steer += (inp.steer - p.steer)*Math.min(1, dt*(p.bot ? 9 : 12));
       const wasBoost = p.boosting;
-      p.boosting = inp.boost && p.energy > 0.02;
+      if(p.stoer>0) p.stoer -= dt;
+      p.boosting = inp.boost && p.energy > 0.02 && !(p.stoer>0);
       if(p.boosting){ p.energy = Math.max(0, p.energy - dt*0.5); if(!wasBoost){ p.st.boosts++; if(p.m.human!=null) this.audio.boost(); } }
       else p.energy = Math.min(1, p.energy + dt*(p.near ? 0.32 : 0.09)*(this.karte?.laden || 1));
-      const target = p.boosting ? BOOST : SPEED;
+      const target = p.stoer>0 ? SPEED*GEIST.bremse : p.boosting ? BOOST : SPEED;
       p.speed += (target - p.speed)*Math.min(1, dt*(p.boosting ? 5 : 2.5));
       p.h += p.steer*TURN*dt;
       p.pos.x += Math.sin(p.h)*p.speed*dt; p.pos.z += Math.cos(p.h)*p.speed*dt;
@@ -1123,7 +1266,20 @@ export class BikeLine {
       const tr = p.trail;
       const rx = p.pos.x - Math.sin(p.h)*TAIL, rz = p.pos.z - Math.cos(p.h)*TAIL;
       if(Math.hypot(rx - tr.xs[tr.n-1], rz - tr.zs[tr.n-1]) >= SEG) this._pushPoint(p);
+      // Störfelder der Geister
+      for(const f of this.felder){
+        if(f.t < GEIST.warn || (p.pos.x-f.x)*(p.pos.x-f.x) + (p.pos.z-f.z)*(p.pos.z-f.z) > GEIST.r*GEIST.r) continue;
+        p.stoer = 0.35;
+        if(!f.hit.includes(p)){ f.hit.push(p); p.energy = Math.max(0, p.energy - GEIST.saugen); p.st.gestoert = (p.st.gestoert||0) + 1; f.von.st.stoer = (f.von.st.stoer||0) + 1; f.neu = p; }
+      }
     }
+    this.simT = (this.simT||0) + dt;
+    for(const p of this.players){
+      if(p.alive) continue;
+      if(!p.gst && this.simT - p.outS > GEIST.warte) this._werdeGeist(p);
+      if(p.gst) this._geistStep(p, dt);
+    }
+    for(let i=this.felder.length-1;i>=0;i--){ const f = this.felder[i]; f.t += dt; if(f.t > GEIST.warn + GEIST.aktiv){ this._feldWeg(f); this.felder.splice(i, 1); } }
     // Zusammenstöße
     const crashed = [];
     for(const p of this.players){
@@ -1149,7 +1305,7 @@ export class BikeLine {
   }
   _eliminate(p, by, why){
     if(!p.alive) return;
-    p.alive = false; p.outT = this.t; p.boosting = false;
+    p.alive = false; p.outT = this.t; p.outS = this.simT||0; p.boosting = false; p.stoer = 0;
     this.out.push(p);
     if(by && by!==p){ by.st.cuts++; by.schnitt = (by.schnitt||0) + (why==='trail' ? 1 : 0); }
     this.emotes?.menge(0, p, 0.1); if(by && by!==p && why==='trail') this.emotes?.bot(by, 3, 0.6, 0.1);
@@ -1202,6 +1358,7 @@ export class BikeLine {
     return p.bones;
   }
   _updateVisuals(dt){
+    this._geisterBild(dt);
     const t = this.t;
     for(const p of this.players){
       const bk = p.bike;
@@ -1220,8 +1377,7 @@ export class BikeLine {
         if(bones.armL) bones.armL.rotation.set(arm, 0, L.armZ);
         if(bones.armR) bones.armR.rotation.set(arm, 0, -L.armZ);
         // Figur so absenken, dass die Hüfte auf dem Sitz liegt
-        bones.legL.getWorldPosition(this._v); bk.rider.worldToLocal(this._v);
-        p.c.root.position.y -= this._v.y*Math.min(1, dt*10);
+        if(!p.gst){ bones.legL.getWorldPosition(this._v); bk.rider.worldToLocal(this._v); p.c.root.position.y -= this._v.y*Math.min(1, dt*10); }
       }
       if(this.phase!=='end') p.c.run(false);
       if(p.alive || this.t - p.outT < 0.01){
@@ -1292,6 +1448,8 @@ export class BikeLine {
       g.stroke();
     }
     for(const q of this.kugeln){ g.fillStyle = KUGELN[q.art].c; g.beginPath(); g.arc(q.x*s, q.z*s, 5, 0, Math.PI*2); g.fill(); }
+    for(const f of this.felder){ g.fillStyle = f.t < GEIST.warn ? 'rgba(178,107,255,.35)' : 'rgba(178,107,255,.7)'; g.beginPath(); g.arc(f.x*s, f.z*s, GEIST.r*s, 0, Math.PI*2); g.fill(); }
+    for(const p of this.players){ if(!p.gst) continue; g.globalAlpha = 0.6; g.fillStyle = p.m.color; g.font = '15px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('👻', p.gst.x*s, p.gst.z*s); g.globalAlpha = 1; }
     for(const p of this.players){
       if(!p.alive) continue;
       g.fillStyle = '#fff'; g.beginPath(); g.arc(p.pos.x*s, p.pos.z*s, p.m.human===0 ? 6 : 4, 0, Math.PI*2); g.fill();
@@ -1308,6 +1466,7 @@ export class BikeLine {
     const intro = this.phase==='intro' ? Math.max(0, 1 - this.phaseT/2.6) : 0;
     let sx = 0, sy = 0;
     if(this._shake>0){ this._shake = Math.max(0, this._shake - dt); sx = (Math.random()-0.5)*this._shake*0.8; sy = (Math.random()-0.5)*this._shake*0.8; }
+    if(third && this._ziel().gst){ this._geistKamera(dt, camera, this._ziel(), sx, sy); return; }
     if(third){
       const me = this._ziel(), z0 = this.zoom.update(dt), crash = !me.alive && z0<7;
       const z = crash ? 7 : z0, s = crash ? 1 : this.zoom.schulter;   // beim Crash aus der Ego-Perspektive zurückziehen
@@ -1371,6 +1530,7 @@ export class BikeLine {
       { title:'✂️ Abschneider', stat:'cuts', min:1, text:v=>`${v} Gegner in die eigene Spur gelockt` },
       { title:'✦ Haarscharf', stat:'close', min:1.5, text:v=>`${v.toFixed(1).replace('.',',')} s knapp an Spuren entlang` },
       { title:'🔮 Kugelsammler', stat:'kugeln', min:2, text:v=>`${v} Kugeln eingesammelt` },
+      { title:'👻 Störenfried', stat:'stoer', min:2, text:v=>`${v}× als Geist jemanden ausgebremst` },
       { title:'🏍️ Kilometerfresser', stat:'dist', min:30, text:v=>`${Math.round(v)} m gefahren` },
     ], stats);
     this.arena.setDome(0.15, 0.1);
