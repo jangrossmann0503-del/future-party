@@ -572,7 +572,14 @@ const CSS = `
 .mg.es .es-feed{position:absolute;left:14px;top:84px;display:grid;gap:5px;justify-items:start}
 .mg.es .es-feed div{font-size:13px;font-weight:600;padding:5px 11px;border-radius:11px;background:rgba(8,12,34,.62);border-left:3px solid var(--c);animation:esFeed 5s both}
 @keyframes esFeed{0%{opacity:0;transform:translateX(-14px)}6%,85%{opacity:1;transform:none}100%{opacity:0}}
-.mg.es .es-wind{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:9px 18px;border-radius:16px;background:rgba(8,12,34,.68);border:1px solid rgba(190,225,255,.45);font-weight:700;font-size:15px}
+.mg.es .es-pause{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:10px}
+.mg.es .es-pause div{display:flex;align-items:center;gap:9px;padding:5px 12px;border-radius:99px;background:rgba(8,12,34,.68);border:1px solid rgba(190,225,255,.25);font-weight:700;font-size:12px;white-space:nowrap;color:#aebbe0}
+.mg.es .es-pause i{display:block;width:130px;height:8px;border-radius:5px;background:rgba(255,255,255,.16);overflow:hidden}
+.mg.es .es-pause i::before{content:"";display:block;height:100%;border-radius:5px;background:#7f93c9;transform-origin:left;transform:scaleX(var(--p,1))}
+.mg.es .es-pause .an{color:#fff;border-color:var(--c);animation:esBereit .28s ease-out}
+.mg.es .es-pause .an i::before{background:var(--c);box-shadow:0 0 10px var(--c)}
+@keyframes esBereit{40%{transform:scale(1.1)}}
+.mg.es .es-wind{position:absolute;left:50%;bottom:62px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:9px 18px;border-radius:16px;background:rgba(8,12,34,.68);border:1px solid rgba(190,225,255,.45);font-weight:700;font-size:15px}
 .mg.es .es-wind svg{width:38px;height:38px}
 .mg.es .es-wind.warn{border-color:#ff8a5c;color:#ffd0b8}
 .mg.es .es-wucht{position:absolute;inset:0;opacity:0;pointer-events:none}
@@ -584,9 +591,10 @@ const CSS = `
 .mg.es .mg-btn{position:absolute;width:98px;height:98px;border-radius:50%;border:2px solid rgba(255,255,255,.35);display:grid;place-items:center;font-family:Unbounded,sans-serif;font-weight:700;font-size:12px;pointer-events:auto;touch-action:none;color:#fff;user-select:none}
 .mg.es .mg-btn.push{right:20px;bottom:20px;background:radial-gradient(circle at 50% 35%,rgba(255,150,90,.85),rgba(150,50,20,.85))}
 .mg.es .mg-btn.jump{right:128px;bottom:26px;width:80px;height:80px;background:radial-gradient(circle at 50% 35%,rgba(110,220,255,.8),rgba(20,80,140,.85))}
-@media (max-width:700px){ .mg.es .mg-top{top:70px} .mg.es .mg-chip{font-size:11px;padding:3px 8px} .mg.es .mg-help{display:none} .mg.es .es-feed{top:190px} .mg.es .es-wind{bottom:170px} }
-@media (pointer:coarse){ .mg.es .mg-help{display:none} .mg.es .es-wind{bottom:170px} }
-@media (pointer:coarse) and (orientation:landscape){ .mg.es .es-wind{bottom:14px} }
+@media (min-width:1301px) and (max-width:1480px){ .mg.es .es-pause:has(div+div){bottom:78px} .mg.es:has(.es-pause div+div) .es-wind{bottom:118px} }   /* zwei Balken: über der Tastenhilfe */
+@media (max-width:700px){ .mg.es .mg-top{top:70px} .mg.es .mg-chip{font-size:11px;padding:3px 8px} .mg.es .mg-help{display:none} .mg.es .es-feed{top:190px} .mg.es .es-pause{bottom:160px} .mg.es .es-pause i{width:96px} .mg.es .es-wind{bottom:200px} }
+@media (pointer:coarse){ .mg.es .mg-help{display:none} .mg.es .es-pause{bottom:160px} .mg.es .es-wind{bottom:200px} }
+@media (pointer:coarse) and (orientation:landscape){ .mg.es .es-pause{bottom:14px} .mg.es .es-wind{bottom:52px} }
 `;
 const EREIGNIS = {
   loch:   { name:'Risse im Eis!',   text:'Weg von den roten Stellen' },
@@ -673,7 +681,7 @@ export class IceFloe {
     const n = liste.length;
     Object.assign(this, { spiel:0, out:[], hz:[], balls:[], finale:false, shake:0, tafel:null, gewertet:false, evT:6, evLetzt:null, evNr:0, kalbT:9, wucht:null, sturmSeite:Math.random()<0.5 ? 1 : -1 });
     this.wind.x = this.wind.z = this.kipp.x = this.kipp.z = 0; this.mouse.down = this.mouse.klick = false;
-    this.floe.dispose(); this.floe = buildFloe(floeR(n)); this.deck.add(this.floe.mesh); this.hud.tags.replaceChildren(); this.hud.chips.replaceChildren();
+    this.floe.dispose(); this.floe = buildFloe(floeR(n)); this.deck.add(this.floe.mesh); this.hud.tags.replaceChildren(); this.hud.chips.replaceChildren(); this.hud.pause.replaceChildren(); this._pausen = null;
     const dreh = rnd(0, 6.28);
     this.players = liste.map(({ m, punkte, siege, vorher, plus, platz, stats },i)=>{
       const a = dreh + i/n*Math.PI*2, r = this.floe.R*0.6, x = Math.cos(a)*r, z = Math.sin(a)*r;
@@ -739,11 +747,11 @@ export class IceFloe {
     const root = document.createElement('div'); root.className = 'mg es';
     root.innerHTML = `<div class="es-schnee"></div><div class="es-wucht"></div><div class="mg-tags"></div>
       <div class="mg-top"><div class="mg-title">Ice Punch</div><div class="mg-chips"></div><div class="mg-status"></div></div>
-      <div class="es-feed"></div><div class="mg-banner hidden"></div><div class="es-ziel hidden"></div>
+      <div class="es-feed"></div><div class="mg-banner hidden"></div><div class="es-ziel hidden"></div><div class="es-pause"></div>
       <div class="es-wind hidden"><svg viewBox="0 0 24 24"><path d="M12 2l7 9h-4.5v11h-5V11H5z" fill="currentColor"/></svg><span></span></div>
       <div class="mg-help">Laufen: WASD · Schubsen: Linksklick oder F · Springen: Leertaste · Mausrad: Zoom<br>2. Spieler: Pfeiltasten · Springen: Enter · Schubsen: rechte Umschalttaste</div>`;
     document.body.append(root); const q = s=>root.querySelector(s);
-    this.hud = { root, tags:q('.mg-tags'), chips:q('.mg-chips'), status:q('.mg-status'), banner:q('.mg-banner'), feed:q('.es-feed'), wind:q('.es-wind'), pfeil:q('.es-wind svg'), windT:q('.es-wind span'), schnee:q('.es-schnee'), wucht:q('.es-wucht'), ziel:q('.es-ziel') };
+    this.hud = { root, tags:q('.mg-tags'), chips:q('.mg-chips'), status:q('.mg-status'), banner:q('.mg-banner'), feed:q('.es-feed'), wind:q('.es-wind'), pfeil:q('.es-wind svg'), windT:q('.es-wind span'), schnee:q('.es-schnee'), wucht:q('.es-wucht'), ziel:q('.es-ziel'), pause:q('.es-pause') };
     if(istTouch()) this._buildTouch(root);
   }
   _buildTouch(root){
@@ -1125,6 +1133,9 @@ export class IceFloe {
       if((!p.alive && !p.geist) || this.podium){ p.tag.style.opacity = 0; continue; } const w = this._welt(p.body.position.x, p.body.position.y+2.7, p.body.position.z).project(this._cam);
       p.tag.style.left = (w.x+1)/2*innerWidth+'px'; p.tag.style.top = (1-w.y)/2*innerHeight+'px'; p.tag.style.opacity = w.z>1 || this._ego===p || (p.geist && p.m.human===0) ? 0 : p.geist ? 0.6 : 1;
     }
+    // Balken je Mensch an diesem Gerät: voll und farbig = der nächste Schubser geht. Er zählt die Pause nach dem Schubsen und das Taumeln nach einem Treffer
+    if(!this._pausen){ const l = this.players.filter(p=>p.m.human!=null); this._pausen = l.map(p=>{ const e = document.createElement('div'); e.style.setProperty('--c', l.length>1 ? p.m.color : '#ffc93f'); e.append(l.length>1 ? p.m.name : 'Schubsen', document.createElement('i')); H.pause.append(e); return { p, e }; }); }
+    for(const { p, e } of this._pausen){ const rest = Math.max(0, p.cd, p.stun), da = p.alive && !p.faellt && this.phase==='play'; e.classList.toggle('hidden', !da); e.classList.toggle('an', da && rest<=0); e.style.setProperty('--p', Math.max(0, 1-rest/PUSH_CD).toFixed(3)); }
     // Wind-Anzeige mit Pfeil aus Sicht der Kamera
     const s = this.hz.find(h=>h.art==='sturm'); H.wind.classList.toggle('hidden', !s || !this.players.some(p=>!p.bot && p.alive));
     if(s){ const c = this._cam.getWorldDirection(this._v), l = Math.hypot(c.x,c.z)||1, fx = c.x/l, fz = c.z/l, v = s.dx*fx+s.dz*fz, r = s.dx*-fz+s.dz*fx; H.pfeil.style.transform = `rotate(${Math.atan2(r,v)}rad)`; const w = s.t<STURM_WARN; H.wind.classList.toggle('warn', w); const T = w ? 'Sturm kommt!' : 'Schneesturm'; if(H.windT.textContent!==T) H.windT.textContent = T; }
