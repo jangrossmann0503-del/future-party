@@ -785,7 +785,7 @@ function waehleMinispiel(id){
 }
 // ----- Pokale: bestes Ergebnis je Minispiel, nur auf diesem Gerät gespeichert -----
 let pokale = {}; try{ const p = JSON.parse(localStorage.getItem('skynest-pokale')||'{}'); if(p && typeof p==='object') pokale = p; }catch(e){}
-const NEUE_SPIELE = new Set(['sparkregen','roulette','parcours','raketen','boxen','farben','wasfehlt','wand','autochaos']);
+const NEUE_SPIELE = new Set(['tueren','nah','strecke','hantel','rundlauf','verstecken']);
 const pokalZahl = ()=>MINISPIELE.filter(m=>pokale[m.id]?.siege>0).length;
 function pokalWerten(id, r, spieler){
   const ich = spieler.find(s=>s.human===0), platz = ich && r.find(e=>e.id===ich.id)?.place; if(!platz) return;
