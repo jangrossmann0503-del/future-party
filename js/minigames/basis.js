@@ -305,7 +305,7 @@ export class Basis {
 
   // ----- Anzeige -----
   _hudBau(){
-    for(const [id,css] of [['mg-css-bs',CSS],['mg-css-'+this.I.id,this.I.css]]) if(css && !document.getElementById(id)){ const s = document.createElement('style'); s.id = id; s.textContent = css; document.head.append(s); }   // jedes Spiel bringt sein eigenes CSS mit, auch wenn vorher schon ein anderes lief
+    for(const [id,css] of [['mg-css-bs',CSS],['mg-css-bs-'+this.I.id,this.I.css]]) if(css && !document.getElementById(id)){ const s = document.createElement('style'); s.id = id; s.textContent = css; document.head.append(s); }   // jedes Spiel bringt sein eigenes CSS mit
     const I = this.I, akt = I.tasten || {}, root = document.createElement('div'); root.className = 'mg bs '+I.id; root.style.setProperty('--a', I.akzent);
     root.innerHTML = `<div class="bs-rand"></div><div class="mg-tags"></div><div class="mg-top"><div class="mg-title"></div><div class="mg-chips"></div><div class="mg-status"></div></div><div class="bs-uhr hidden"></div><div class="bs-feed"></div><div class="mg-banner hidden"></div><div class="bs-ziel hidden"></div><div class="bs-koennen"></div><div class="bs-extra"></div><div class="mg-help"></div>`;
     const q = s=>root.querySelector(s); q('.mg-title').textContent = I.name; q('.mg-help').textContent = I.hilfe || ['Laufen: WASD', akt.d && `${akt.d}: Linksklick oder F`, akt.b && `${akt.b}: Rechtsklick oder E`, I.springen && 'Springen: Leertaste', akt.duck && `${akt.duck}: Shift`, 'Zoom: Mausrad'].filter(Boolean).join(' · ');
