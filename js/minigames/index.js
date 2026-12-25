@@ -50,6 +50,8 @@ export const MINISPIELE = [
     lade:()=>import('./wand.js').then(m=>m.HoleWall), ausblenden:g=>[kulisse(g)] },
   { id:'autochaos', name:'Autochaos', min:2, max:8, text:'Schubs die anderen vor die Autos und lass dich selbst nicht erwischen.',
     lade:()=>import('./autochaos.js').then(m=>m.CarChaos), ausblenden:g=>[kulisse(g)] },
+  { id:'tueren', name:'Türchaos', min:2, max:8, text:'Zwei, drei, vier, fünf Türen, und immer nur eine ist richtig. Wer ist zuerst durch?',
+    lade:()=>import('./tueren.js').then(m=>m.DoorChaos), ausblenden:g=>[kulisse(g)] },
 ];
 export const minispiel = id => MINISPIELE.find(m=>m.id===id);
 
