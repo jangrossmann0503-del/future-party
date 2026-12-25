@@ -122,7 +122,7 @@ export class MissingThing extends Basis {
     const z = this.z, mx = this.mouse.inside ? this.mouse.x : 0, my = this.mouse.inside ? this.mouse.y : 0, hk = cam.aspect<1.2 ? 1.35 : 1; let P = V(mx*1.6,7.6+my*0.7,14.6*hk), L = V(mx*0.5,2.0,-4), k = 3.2; this._fov(cam,43);
     if(z?.st==='zeig'){ P.z -= 1.6*weich(z.t/z.T); } if(z?.st==='frage') L.y = 1.3; if(z?.st==='los'){ if(z.t<SCHAU){ const p = z.pl[z.platz]; P.set(p.x*0.8,p.y+2.9,p.z+7.6); L.set(p.x,p.y+1.1,p.z); k = 5; } }
     // Auflösung und Rundenende: alle Pulte von vorn, so weit weg, dass jeder ganz im Bild ist. Sockel und Vorhang sind dann weg (siehe optik)
-    const schau = this.phase==='end' || z?.st==='los' && z.t>=SCHAU; if(schau){ const b = Math.max(3.2,...this.players.map(p=>Math.abs(p.pos.x)))+1.5, d = Math.max(9,b/(Math.tan(21.5*Math.PI/180)*cam.aspect)); P.set(Math.sin(this.t*0.35)*1.1,1.9+d*0.2,7-d); L.set(0,1.75,7); }
+    const schau = this.phase==='end' || z?.st==='los' && z.t>=SCHAU; if(schau){ const b = Math.max(3.2,...this.players.map(p=>Math.abs(p.pos.x)))+2.2, d = Math.max(9,b/(Math.tan(21.5*Math.PI/180)*cam.aspect)); P.set(Math.sin(this.t*0.35)*1.1,1.9+d*0.2,7-d); L.set(0,0.7,7); }
     const seite = P.z<L.z; if(seite!==this._seite){ this._seite = seite; this._kp = this._kl = null; }   // Schnitt statt Schwenk, sonst kippt die Kamera beim Seitenwechsel zum Boden
     const q = 1-Math.exp(-dt*k); this._kp = (this._kp||P.clone()).lerp(P,q); this._kl = (this._kl||L.clone()).lerp(L,q); cam.position.copy(this._kp); cam.lookAt(this._kl); return true;
   }

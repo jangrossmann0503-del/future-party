@@ -432,7 +432,7 @@ export class Basis {
       else { const i = this._mensch(p); x = i.x; z = i.z; hoch = i.hoch||0; const neuD = i.wurf && !g.held; g.held = i.wurf; const bk = i.bk || (!eingabe(p) && this._third() && this._cam && blickVon(this._cam)); if(neuD && g.cd<=0) ziel = this._zielpunkt(p, g, bk, hE); }
     }
     if(ziel){ g.cd = I.cd; p.armT = 0.3; p.face = Math.atan2(ziel.x-p.pos.x, ziel.z-p.pos.z); this.geistTat(p, ziel); }
-    const k = 1-Math.exp(-dt*(p.bot ? 6 : 16)); p.vel.x += (x*11-p.vel.x)*k; p.vel.z += (z*11-p.vel.z)*k; p.pos.x += p.vel.x*dt; p.pos.z += p.vel.z*dt; g.h = klemm(g.h+hoch*7*dt, hE+1.2, hE+13); const mx = I.mitte?.x||0, mz = I.mitte?.z||0, d = hyp(p.pos.x-mx,p.pos.z-mz), R = I.weit ?? 22; if(d>R){ p.pos.x = mx+(p.pos.x-mx)*R/d; p.pos.z = mz+(p.pos.z-mz)*R/d; }
+    const k = 1-Math.exp(-dt*(p.bot ? 6 : 16)); const gt = I.tempo ?? 11; p.vel.x += (x*gt-p.vel.x)*k; p.vel.z += (z*gt-p.vel.z)*k; p.pos.x += p.vel.x*dt; p.pos.z += p.vel.z*dt; g.h = klemm(g.h+hoch*7*dt, hE+1.2, hE+13); const mx = I.mitte?.x||0, mz = I.mitte?.z||0, d = hyp(p.pos.x-mx,p.pos.z-mz), R = I.weit ?? 22; if(d>R){ p.pos.x = mx+(p.pos.x-mx)*R/d; p.pos.z = mz+(p.pos.z-mz)*R/d; }
     if(p.armT<=0){ if(p.bot) p.face = Math.atan2(mx-p.pos.x,mz-p.pos.z); else if(p.vel.lengthSq()>0.6) p.face = Math.atan2(p.vel.x,p.vel.z); } p.y = g.h;
     if(p.m.human===0){ if(this.phase==='end') this.geistBar?.weg(); else this.geistBar?.zeige('👻 Geist', g.cd>0 ? 'Gleich wieder bereit …' : istTouch() ? I.text : `${geistAktionText()}: ${I.text} · ${geistFlugText()}`, 1-Math.max(0,g.cd)/I.cd); }
   }
