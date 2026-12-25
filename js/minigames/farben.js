@@ -82,7 +82,7 @@ export class ColorFloor extends Basis {
   }
   immer(dt){ for(const q of this.f){ q.neu = Math.max(0,q.neu-dt); q.nebel = Math.max(0,q.nebel-dt); if(!q.da){ q.vy -= 22*dt; q.y = Math.max(-30,q.y+q.vy*dt); } else if(q.y<0){ q.y += (0-q.y)*Math.min(1,dt*12); if(q.y>-0.01) q.y = 0; } } }
   vorbei(){ this.z = null; this._zeig = true; for(const q of this.f) q.da = true; }
-  /** Geist: Nebel statt Wasserbombe, damit niemand geschubst wird */
+  /** Geist: Nebel statt Schockkugel, damit niemand geschubst wird */
   bombeTrifft(b){ for(const q of this.f) if(q.da && hyp(q.x-b.x,q.z-b.z)<NEBEL_R){ q.nebel = NEBEL; b.p.stats.nebel++; } for(let i=0;i<10;i++) this.effekt.hauch({ x:b.x+rnd(-2.4,2.4), y:0.4, z:b.z+rnd(-2.4,2.4) },'#d8d0f4',1,{ gross:1.9, hoch:0.5, leben:1.3, a:0.5 }); this.klang.rausch(0.5,{ vol:0.2, f:900, bis:160 }); return true; }
   rausText(p){ return [`${p.m.name} stand auf der falschen Farbe`, 'Falsche Farbe!']; }
 

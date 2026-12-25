@@ -24,6 +24,7 @@ import { leise, spielZeit, zeitlupeAus, nxRoot, createEmotes, istTouch } from '.
 import { createZoom, hinterKopf } from './kamera.js';
 import { Begleitmusik } from './musik.js';
 import { zeigeTafel, TAFEL_ZEIT } from './tafel.js';
+import { zuschauer } from './kulisse.js';
 import { createBuzzer } from './buzzer-modell.js';
 import { istMensch, netzAn, befehl, nurAnzeige, kosmetik } from './netz.js';
 import { showIntro, showPodium, isPodiumActive, pickAwards, getFx, announce } from './common.js';
@@ -171,16 +172,14 @@ function buildWorld(){
     }
   }
 
-  // Zuschauer-Roboter auf zwei schwebenden Tribünen
-  const N = 36, leib = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.34, 0.4, 6, 14), new THREE.MeshStandardMaterial({ roughness:0.45 }), N);
-  const visier = new THREE.InstancedMesh(new THREE.BoxGeometry(0.46, 0.16, 0.12), glow('#7fe8ff', 1.8), N);
-  const fans = [], pal = ['#ffcc33','#3fd0ff','#ff5fa2','#7cff6b','#b18cff','#ff8a3d'];
+  // Zuschauer (Skins aus dem Spiel) auf zwei schwebenden Tribünen
+  const orte = [];
   for(const s of [-1,1]) for(let r=0;r<3;r++){
     const stufe = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.3, 8.4), dunkel); stufe.position.set(s*(16.6+r*1.5), 0.6+r*0.9, 5); world.add(stufe);
     const kante = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 8.4), randMat); kante.position.set(s*(15.85+r*1.5), 0.78+r*0.9, 5); world.add(kante);
-    for(let i=0;i<6;i++) fans.push({ x:s*(16.6+r*1.5), y:1.28+r*0.9, z:1.6+i*1.36, ry:-s*Math.PI/2 - s*0.5, ph:Math.random()*6 });
+    for(let i=0;i<6;i++) orte.push({ x:s*(16.6+r*1.5), y:0.75+r*0.9, z:1.6+i*1.36, a:-s*Math.PI/2 - s*0.5 });
   }
-  fans.forEach((f,i)=>leib.setColorAt(i, new THREE.Color(pal[i%pal.length]))); leib.frustumCulled = visier.frustumCulled = false; world.add(leib, visier);
+  const fans = zuschauer(orte); world.add(fans);
 
   const st = { blind:0, wunsch:0, jubel:0, lampe:-1 };
   const cA = new THREE.Color('#59d8ff'), cB = new THREE.Color('#b04dff'), c = new THREE.Color(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0,1,0), p3 = V(0,0,0), eins = V(1,1,1), vor = V(0,0,0);
@@ -198,10 +197,7 @@ function buildWorld(){
       c.copy(cA).lerp(cB, b); bodenMat.emissive.copy(c); randMat.color.copy(c).multiplyScalar(2.2);
       const voll = getFx().lights;
       strahlen.forEach(o=>{ o.g.rotation.x = Math.sin(t*0.5+o.ph)*0.28; o.g.rotation.z = Math.cos(t*0.4+o.ph)*0.2; o.m.opacity = (voll ? 0.1 : 0.04)*(1+b*0.9) + (voll ? Math.min(1,st.jubel)*0.06 : 0); });
-      const hoch = 0.05 + Math.min(1, st.jubel)*0.5;
-      fans.forEach((f,i)=>{ const y = f.y + Math.abs(Math.sin(t*(st.jubel>0 ? 7 : 2)+f.ph))*hoch; q.setFromAxisAngle(up, f.ry); m4.compose(p3.set(f.x, y, f.z), q, eins); leib.setMatrixAt(i, m4);
-        vor.set(0, 0.25, 0.3).applyQuaternion(q); m4.compose(p3.add(vor), q, eins); visier.setMatrixAt(i, m4); });
-      leib.instanceMatrix.needsUpdate = visier.instanceMatrix.needsUpdate = true;
+      if(st.jubel>0) fans.userData.jubel(Math.min(1, st.jubel)); fans.userData.tick(t, dt);
     },
   };
 }

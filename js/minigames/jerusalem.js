@@ -27,6 +27,7 @@ import { createCharacter } from '../characters.js';
 import { showIntro, showPodium, isPodiumActive, pickAwards, getFx, announce } from './common.js';
 import { neu, leise, spielZeit, zeitlupe, zeitlupeAus, nxRoot, geisterLeiste, createEmotes, istTouch } from './neu.js';
 import { createZoom, hinterKopf, siegerKamera } from './kamera.js';
+import { zuschauer } from './kulisse.js';
 // Ansagen laufen über announce() aus common.js: nur hinterlegte Aufnahmen (registerVoice), sonst stumm.
 // Jan liefert dafür die Game-Master-Stimme (dieselbe wie die Spielansage im Hauptspiel).
 
@@ -728,37 +729,13 @@ function buildArena(){
   const ringTop = new THREE.Mesh(new THREE.RingGeometry(11.75, R_ARENA+4.6, 128), new THREE.MeshStandardMaterial({ color:'#2c2650', metalness:0.6, roughness:0.4 }));
   ringTop.rotation.x = -Math.PI/2; ringTop.position.y = -0.03; ringTop.receiveShadow = true; world.add(ringTop);
   const ringLed = new THREE.Mesh(new THREE.TorusGeometry(R_ARENA+4.6, 0.07, 6, 160), glowMat(0.75,0.45,1.3)); ringLed.rotation.x = Math.PI/2; world.add(ringLed);
-  const fanBody = new THREE.CapsuleGeometry(0.26, 0.38, 4, 10), fanHead = new THREE.SphereGeometry(0.25, 14, 10), fanEye = new THREE.BoxGeometry(0.3, 0.07, 0.04);
-  const fanHeadMat = new THREE.MeshStandardMaterial({ color:'#eef1ff', metalness:0.4, roughness:0.35 });
-  const fanEyeMat = glowMat(0.6,1.8,2.2);
-  const fans = [];
-  const NF = 30;
+  const NF = 30, orte = [];   // Zuschauer: die Skins aus dem Spiel
   for(let i=0;i<NF;i++){
-    const a = (i+0.5)/NF*Math.PI*2;
-    if(Math.abs(Math.atan2(Math.sin(a-DJ_A), Math.cos(a-DJ_A))) < 0.42) continue;
-    const r = 13.0 + (i%2)*1.1;
-    const g = new THREE.Group(); g.position.set(Math.cos(a)*r, 0, Math.sin(a)*r); g.lookAt(0, 0, 0); world.add(g);
-    const b = new THREE.Mesh(fanBody, new THREE.MeshStandardMaterial({ color:new THREE.Color().setHSL(i/NF, 0.7, 0.6), metalness:0.3, roughness:0.4 }));
-    b.position.y = 0.45; b.castShadow = true; g.add(b);
-    const h = new THREE.Mesh(fanHead, fanHeadMat); h.position.y = 1.05; g.add(h);
-    const e = new THREE.Mesh(fanEye, fanEyeMat); e.position.set(0, 1.07, 0.23); g.add(e);
-    const armG = new THREE.BoxGeometry(0.09, 0.42, 0.09); armG.translate(0, 0.2, 0);
-    const al = new THREE.Mesh(armG, b.material), ar = new THREE.Mesh(armG, b.material);
-    al.position.set(-0.32, 0.65, 0); ar.position.set(0.32, 0.65, 0); g.add(al, ar);
-    // Leuchtstab in der Hand (jeder Fan hat eine Farbe)
-    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.4,6), glowMat(...[[2.6,0.4,1.4],[0.4,1.6,2.6],[2.4,2.0,0.4]][i%3])); stick.position.y = 0.45; ar.add(stick);
-    const sc = 0.9 + Math.random()*0.25;
-    fans.push({ g, al, ar, off:Math.random() }); g.scale.setScalar(sc);
+    const a = (i+0.5)/NF*Math.PI*2; if(Math.abs(Math.atan2(Math.sin(a-DJ_A), Math.cos(a-DJ_A))) < 0.42) continue;
+    const r = 13.0 + (i%2)*1.1; orte.push({ x:Math.cos(a)*r, y:0, z:Math.sin(a)*r, a:Math.atan2(-Math.cos(a),-Math.sin(a)) });
   }
-  anim.push((t,dt)=>{
-    fans.forEach(f=>{
-      const hop = Math.abs(Math.sin(Math.PI*(beat.pos + f.off*0.5)));
-      f.g.position.y = hop*(0.04 + beat.on*0.16 + beat.cheer*0.55);
-      const up = Math.min(1, beat.cheer + beat.on*0.45*hop);
-      f.al.rotation.z = THREE.MathUtils.lerp(Math.PI-0.15, 0.4, up) + (beat.cheer>0.2 ? Math.sin(t*12+f.off*6)*0.3 : 0);
-      f.ar.rotation.z = -THREE.MathUtils.lerp(Math.PI-0.15, 0.25 + Math.sin(t*6+f.off*9)*0.25*beat.on, Math.min(1, up + 0.4*beat.on));
-    });
-  });
+  const fans = zuschauer(orte); world.add(fans);
+  anim.push((t,dt)=>{ const u = fans.userData; if(beat.cheer+beat.on>0.1) u.jubel(Math.min(1, beat.cheer + beat.on*0.4)); u.tick(t, dt||0); });
 
   // Holo-Werbetafeln draußen
   const boards = [['NEUSTADT','#3fd0ff'],['FUTURE PARTY','#ff5fa2'],['DISCO 2099','#ffd23f']].map(([txt,col],i)=>{

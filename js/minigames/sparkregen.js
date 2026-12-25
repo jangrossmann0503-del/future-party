@@ -33,7 +33,7 @@ export class SparkRain extends Basis {
     // Geländer aus Licht
     const pf = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09,0.12,1,8), stoff('#6a5fd0'), 40), M = new THREE.Matrix4(); for(let i=0;i<40;i++) pf.setMatrixAt(i, M.makeTranslation(Math.cos(i/40*TAU)*(R+0.2),0.5,Math.sin(i/40*TAU)*(R+0.2))); w.add(pf);
     for(const [y,f] of [[1,'#ffc93c'],[0.55,'#ff5fa2']]){ const g = new THREE.Mesh(new THREE.TorusGeometry(R+0.2,0.045,6,120), neon(f,1.9)); g.rotation.x = Math.PI/2; g.position.y = y; w.add(g); }
-    const T = tribuene({ r:R+4.2, stufen:3, y:-1.4, bogen:[[0.12,1.45],[1.7,3.03],[3.26,4.59],[4.83,6.16]], farbe:'#3a2a80', licht:'#ff9a3c' }); this.fans = zuschauer(T.orte, ['#ffd23f','#ff8a3d','#ff5fa2','#ffffff','#b98bff']); w.add(T.netz, this.fans); this.jubel = k=>this.fans.userData.jubel(k);
+    const T = tribuene({ r:R+4.2, stufen:3, y:-1.4, bogen:[[0.12,1.45],[1.7,3.03],[3.26,4.59],[4.83,6.16]], farbe:'#3a2a80', licht:'#ff9a3c' }); this.fans = zuschauer(T.orte); w.add(T.netz, this.fans); this.jubel = k=>this.fans.userData.jubel(k);
     // Das Wolkenschiff, aus dem es regnet
     const sch = this.schiff = new THREE.Group(); sch.position.y = 19; w.add(sch);
     const leib = new THREE.Mesh(new THREE.LatheGeometry([[0.1,1.8],[3.2,1.6],[6.4,0.7],[7.4,0],[6.6,-0.6],[4.2,-0.9],[4.0,-0.5],[0.1,-0.4]].map(p=>new THREE.Vector2(...p)),64), stoff('#5344c0', { metalness:0.6, roughness:0.28, side:THREE.DoubleSide })); sch.add(leib);

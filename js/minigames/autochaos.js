@@ -12,7 +12,7 @@ export const INFO = {
   id:'autochaos', name:'Autochaos', kategorie:'Alle gegen alle', spieler:[2,8], ort:'Neon-Autobahn', akzent:'#ff8a3d', musik:'auto',
   regeln:'Autos rasen über die Autobahn. Weich den leuchtenden Spuren aus und schubs die anderen hinein. Wer erwischt wird, ist raus.',
   tempo:7.4, sprung:9.4, schwer:22, maxStoss:26, zoom:{ start:9, max:24 }, flug:{ r:30, h:15, blick:1 }, tod:-7, keinFall:true, staub:'#c9d2ff',
-  tasten:{ d:'Schubsen', D:'SCHUBS', b:'Ausweichen', B:'SPRUNG' }, geist:{ text:'Wasserbombe', cd:3, kreis:12, weit:18, wucht:6 },
+  tasten:{ d:'Schubsen', D:'SCHUBS', b:'Ausweichen', B:'SPRUNG' }, geist:{ text:'Schockkugel', cd:3, kreis:12, weit:18 },
   hilfe:'WASD: Laufen · Leertaste: Springen · Linksklick: Schubsen · Rechtsklick: Ausweichen',
   anleitung:[ { title:'Pass auf die Spuren auf', text:'Leuchtet ein Streifen am Boden, kommt dort gleich ein Auto. Rot heißt: sehr schnell.' }, { title:'Schubsen', text:'Schubs andere mit Linksklick vor die Autos. Weicht dir ein Auto knapp aus, lädt sich dein Superschubs auf.' }, { title:'Aufs Dach springen', text:'Landest du von oben auf einem Auto, katapultiert es dich hoch. Der Airbag rettet dich vor einem Treffer.' } ],
 };

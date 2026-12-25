@@ -34,8 +34,6 @@ export const MINISPIELE = [
   // ---- seit 24.12.2026, alle auf basis.js und kulisse.js aufgebaut ----
   { id:'sparkregen', name:'Spark-Regen', min:2, max:8, text:'Es regnet Sparks! Sammel mehr als alle anderen.',
     lade:()=>import('./sparkregen.js').then(m=>m.SparkRain), ausblenden:g=>[kulisse(g)] },
-  { id:'roulette', name:'Russisch Roulette', min:2, max:8, text:'Renn in eine Kammer der Riesentrommel. Klick heißt Glück, Bumm heißt Abflug.',
-    lade:()=>import('./roulette.js').then(m=>m.Roulette), ausblenden:g=>[kulisse(g)] },
   { id:'parcours', name:'Hindernislauf', min:2, max:8, text:'Vier Welten, neun Hindernisse pro Strecke. Wer im Ziel ist, spukt den anderen hinterher.',
     lade:()=>import('./parcours.js').then(m=>m.Parcours), ausblenden:g=>[kulisse(g)] },
   { id:'raketen', name:'Raketenhagel', min:2, max:8, text:'Raus aus den roten Kreisen! Zur Not hilft dein Schild, aber der lädt lange.',
@@ -51,7 +49,12 @@ export const MINISPIELE = [
   { id:'autochaos', name:'Autochaos', min:2, max:8, text:'Schubs die anderen vor die Autos und lass dich selbst nicht erwischen.',
     lade:()=>import('./autochaos.js').then(m=>m.CarChaos), ausblenden:g=>[kulisse(g)] },
 ];
-export const minispiel = id => MINISPIELE.find(m=>m.id===id);
+/** Pausiert: taucht nirgends auf und wird nie ausgelost, der Code bleibt aber da. Zum Zurückholen die Zeilen nach MINISPIELE verschieben. (Russisch Roulette: Jan, 25.12.2026) */
+export const PAUSIERT = [
+  { id:'roulette', name:'Russisch Roulette', min:2, max:8, text:'Renn in eine Kammer der Riesentrommel. Klick heißt Glück, Bumm heißt Abflug.',
+    lade:()=>import('./roulette.js').then(m=>m.Roulette), ausblenden:g=>[kulisse(g)] },
+];
+export const minispiel = id => MINISPIELE.find(m=>m.id===id) || PAUSIERT.find(m=>m.id===id);
 
 /** Hält immer nur ein Minispiel im Speicher. */
 export class MinispielStarter {

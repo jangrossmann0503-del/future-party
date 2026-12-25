@@ -11,7 +11,7 @@ export const INFO = {
   id:'roulette', name:'Russisch Roulette', kategorie:'Alle gegen alle', spieler:[2,8], ort:'Neonwüste', akzent:'#ff6a4a', musik:'roulette',
   regeln:'Ihr steht auf einer riesigen Revolvertrommel. Einige der sechs Kammern sind geladen. Renn in eine Kammer, bevor die Zeit abläuft. Klick heißt Glück, Bumm heißt Abflug.',
   tempo:7.6, sprung:7.6, schwer:21, zoom:{ start:9.5, max:24 }, flug:{ r:25, h:13, blick:0.5 }, neigung:0.5, tod:-14, keinFall:true, nachlauf:3, staub:'#ffd9a0',
-  geist:{ text:'Wasserbombe', cd:4, kreis:10, weit:12, wucht:5 }, rundenText:'Wer länger übrig bleibt, bekommt mehr Punkte. Gold bringt je einen dazu.',
+  geist:{ text:'Schockkugel', cd:4, kreis:10, weit:12 }, rundenText:'Wer länger übrig bleibt, bekommt mehr Punkte. Gold bringt je einen dazu.',
   tasten:{ d:'Schubsen', D:'SCHUBS', b:'Reinschauen', B:'SCHAUEN' },
   anleitung:[ { title:'Such dir eine Kammer', text:'Oben steht, wie viele geladen sind. In jede Kammer passen höchstens zwei.' }, { title:'Reinschauen', text:'Mit E siehst du einmal, ob deine Kammer geladen ist. Nur du siehst es, also bluff ruhig.' }, { title:'Gold', text:'Die goldene Kammer bringt einen Extrapunkt, ist aber doppelt so oft geladen.' } ],
   css:`.mg.bs .ro{position:absolute;left:50%;top:126px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;padding:8px 20px 8px 10px;border-radius:20px;background:rgba(28,12,30,.86);border:2px solid rgba(255,190,110,.45);box-shadow:0 10px 34px rgba(10,2,24,.5)}
@@ -47,7 +47,7 @@ export class Roulette extends Basis {
     const kette = []; for(let i=0;i<8;i++){ const a = (i+0.5)*Math.PI/4, b = (i+1.5)*Math.PI/4, Q = R+4.2; T.push(teil(klotz(0.42,9.5,0.42,0.12),'#f0d8b8',mat4(Math.cos(a)*Q,-1.5,Math.sin(a)*Q))); for(let k=1;k<9;k++){ const u = k/9; kette.push([Math.cos(a)*Q*(1-u)+Math.cos(b)*Q*u,7.7-Math.sin(u*Math.PI)*1.5,Math.sin(a)*Q*(1-u)+Math.sin(b)*Q*u]); } }
     this.kette = new THREE.InstancedMesh(new THREE.SphereGeometry(0.17,10,8), new THREE.MeshBasicMaterial(), kette.length); kette.forEach((p,i)=>{ this.kette.setMatrixAt(i,mat4(...p)); this.kette.setColorAt(i,new THREE.Color(GOLD)); }); w.add(this.kette);
     const m = new THREE.Mesh(fuege(T),M); m.castShadow = m.receiveShadow = true; w.add(m, new THREE.Mesh(fuege(N),G));
-    const Tb = tribuene({ r:R+6.4, stufen:3, y:-1.4, bogen:[[2.05,3.0],[3.28,4.58],[4.84,6.14],[0.14,1.08]], farbe:'#8a4a3e', licht:'#ffb04a' }); this.fans = zuschauer(Tb.orte,['#ffc94f','#ff6a4a','#ffffff','#5fd8ff','#ff7ab8']); w.add(Tb.netz,this.fans); this.jubel = k=>this.fans.userData.jubel(k);
+    const Tb = tribuene({ r:R+6.4, stufen:3, y:-1.4, bogen:[[2.05,3.0],[3.28,4.58],[4.84,6.14],[0.14,1.08]], farbe:'#8a4a3e', licht:'#ffb04a' }); this.fans = zuschauer(Tb.orte); w.add(Tb.netz,this.fans); this.jubel = k=>this.fans.userData.jubel(k);
     this.tafel_ = schild(13,2.5,'RUSSISCH ROULETTE',ROT,{ klein:'Neon-Saloon' }); this.tafel_.position.set(sx,9.2,sz-1.6); this.tafel_.rotation.y = Math.PI; w.add(this.tafel_);
     this._trommel();
   }

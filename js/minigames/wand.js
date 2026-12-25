@@ -10,7 +10,7 @@ export const INFO = {
   id:'wand', name:'Hole in the Wall', kategorie:'Alle gegen alle', spieler:[2,8], ort:'Wand-Show', akzent:'#4fb8ff', musik:'wand',
   regeln:'Wände rasen auf euch zu. Lauf, spring oder duck dich durch die Löcher, sonst schiebt dich die Wand ins Schleimbecken. Rissige Blöcke kannst du zerschlagen.',
   flugblick:true, tempo:7.2, sprung:8.1, schwer:21, ducken:true, zoom:{ start:8.8, max:22 }, flug:{ r:25, h:13, blick:1 }, neigung:0.42, tod:-5.6, staub:'#c0e4ff', keinFall:false,
-  tasten:{ d:'Schlagen', D:'SCHLAG', duck:'Ducken' }, geist:{ text:'Wasserbombe', cd:3, kreis:11, weit:15, wucht:5 },
+  tasten:{ d:'Schlagen', D:'SCHLAG', duck:'Ducken' }, geist:{ text:'Schockkugel', cd:3, kreis:11, weit:15 },
   hilfe:'WASD: Laufen · Leertaste: Springen · Shift: Ducken · Linksklick: Schlagen',
   anleitung:[ { title:'Find das Loch', text:'Grün: durchlaufen. Blau: springen. Orange: mit Shift ducken. Die Farben siehst du auch am Boden.' }, { title:'Zerschlagen', text:'Rissige Blöcke gehen mit einem Linksklick kaputt. Der Schlag geht rundherum und schubst alle weg, die neben, vor oder hinter dir stehen.' }, { title:'Nicht schieben lassen', text:'Drückt dich eine Wand, rutsch an ihr entlang zum nächsten Loch.' } ],
 };
