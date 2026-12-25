@@ -559,12 +559,9 @@ body.mit-controller :is(button,select,input):focus{outline:3px solid var(--cyan)
 .mixstart{display:grid;gap:2px;width:100%;margin-bottom:10px;padding:10px 18px;border-radius:18px;border:1px solid rgba(255,255,255,.3);font:800 17px Unbounded,Rubik,sans-serif;color:#fff;background:linear-gradient(100deg,#e2418c,#7a55f0 55%,#2f9fe8);box-shadow:0 8px 22px rgba(20,10,60,.4);cursor:pointer;transition:transform .12s,filter .12s}
 .mixstart:hover{transform:translateY(-2px);filter:brightness(1.1)} .mixstart small{font:600 12px Rubik,sans-serif}
 @media (max-height:520px){ .mixstart{padding:6px 14px;margin-bottom:6px;font-size:14px} .mixstart small{display:none} }
-/* Pokale in der Minispielauswahl */
+/* „Neu“ in der Minispielauswahl */
 .card .mini-grid button{position:relative}
-.abzeichen{position:absolute;top:16px;right:16px;padding:4px 10px;border-radius:99px;font:800 12px Rubik,sans-serif;color:#2a1a00;box-shadow:0 3px 10px rgba(0,0,0,.4)}
-.abzeichen.leer{display:none} .abzeichen.platz1{background:linear-gradient(#ffe48a,#ffb520)} .abzeichen.platz2{background:linear-gradient(#f4f7ff,#aeb9d6);color:#1c2444} .abzeichen.platz3{background:linear-gradient(#ffc79a,#d9813c)}
-.abzeichen.neu{background:linear-gradient(100deg,#e2418c,#7a55f0);color:#fff}
-.pokal-stand{display:inline-block;vertical-align:middle;margin-left:10px;padding:5px 12px;border-radius:99px;font:700 13px Rubik,sans-serif;color:#ffd76a;background:rgba(255,200,70,.14)}
+.abzeichen{position:absolute;top:16px;right:16px;padding:4px 10px;border-radius:99px;font:800 12px Rubik,sans-serif;color:#fff;background:linear-gradient(100deg,#e2418c,#7a55f0);box-shadow:0 3px 10px rgba(0,0,0,.4)}
 /* Handy quer: Platz für die Spiele statt für Text */
 @media (max-height:520px){ #panelMinispiele .card{padding:10px 18px;gap:8px} #panelMinispiele .card h2{margin:0;font-size:18px} #minispielHinweis,.mix-text span{display:none} .mix-leiste{padding:6px 12px} .mini-grid{max-height:calc(100vh - 185px)} #panelMinispiele .card>button{padding:8px} }
 /* Emotes treten zurück, solange eine große Ansage steht */

@@ -13,10 +13,10 @@ import { V, rnd, TAU, himmel, neonstadt, verkehr, scheinwerfer, zuschauer, tribu
 export const INFO = {
   id:'rundlauf', name:'Rundlauf', kategorie:'Alle gegen alle', spieler:[2,8], ort:'Center Court', akzent:'#4fe8c8', musik:'rundlauf', runden:3,
   regeln:'Schlag den Ball zurück, renn um den Tisch und stell dich hinten an. Wer den Ball verfehlt oder am Tisch vorbeischlägt, ist raus.', rechtsklick:true,
-  springen:false, geist:{ text:'Schockkugel', cd:3.4, kreis:10, weit:13 }, stupsen:false, freieMaus:false, tod:-1e9, keinFall:true, nachlauf:2.6, tafel:'Rundlauf-Wertung', kopfgeld:false, flug:{ r:16, h:9, blick:1 },
+  springen:false, geist:{ text:'Anfeuern', cd:1.6, kreis:10, weit:13 }, stupsen:false, freieMaus:false, tod:-1e9, keinFall:true, nachlauf:2.6, tafel:'Rundlauf-Wertung', kopfgeld:false, flug:{ r:16, h:9, blick:1 },
   hilfe:'Laufen: W halten · Linksklick: nach links schlagen · Rechtsklick: nach rechts', rundenText:'Wer länger drin bleibt, bekommt mehr Punkte. Die höchste Summe gewinnt.',
   eigeneTasten:[['W','Um den Tisch laufen'],['Linksklick','Nach links schlagen'],['Rechtsklick','Nach rechts schlagen']],
-  anleitung:[ { title:'Schlagen', text:'Bist du dran, zieht sich ein Ring um den Ball zusammen. Schlag genau dann: Linksklick nach links, Rechtsklick nach rechts.' }, { title:'Nicht vorbei', text:'Kommt der Ball ganz links an, schlag ihn nach rechts. Noch weiter nach links fliegt er am Tisch vorbei!' }, { title:'Laufen', text:'Nach dem Schlag sofort W halten, um den Tisch rennen und auf der anderen Seite anstellen.' }, { title:'Raus', text:'Ball verfehlt, vorbeigeschlagen oder zu spät am Tisch? Raus. Perfekte Schläge machen den Ball schneller.' } ],
+  anleitung:[ { title:'Schlagen', text:'Bist du dran, zieht sich ein Ring um den Ball zusammen. Schlag genau dann: Linksklick nach links, Rechtsklick nach rechts.' }, { title:'Nicht vorbei', text:'Kommt der Ball ganz links an, schlag ihn nach rechts. Noch weiter nach links fliegt er am Tisch vorbei!' }, { title:'Laufen', text:'Nach dem Schlag sofort W halten, um den Tisch rennen und auf der anderen Seite anstellen.' }, { title:'Raus', text:'Ball verfehlt, vorbeigeschlagen oder zu spät am Tisch? Raus. Perfekte Schläge machen den Ball schneller. Geister schauen zu und feuern an.' } ],
   css:`.mg.bs.rundlauf .mg-banner{top:30%} .mg.bs .ru-dran{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);font:900 25px Unbounded,Rubik,sans-serif;padding:8px 26px;border-radius:99px;background:rgba(6,26,38,.84);border:2px solid var(--a);white-space:nowrap} .mg.bs .ru-dran kbd{font:inherit;font-size:.72em;padding:3px 12px;margin:0 6px;border-radius:9px;background:rgba(255,255,255,.18)} .mg.bs .ru-dran.jetzt kbd{background:rgba(60,30,0,.2)} .mg.bs .ru-dran.jetzt{background:linear-gradient(180deg,#ffe27a,#ffb42e);color:#2a1600;border-color:#fff} .mg.bs .ru-dran.renn{background:#d8263c;border-color:#fff}
   @media (max-width:700px){ .mg.bs .ru-dran{bottom:190px;font-size:18px} }`,
 };
@@ -79,7 +79,7 @@ export class RoundTheTable extends Schiene {
   regie(dt){
     if(this.b){
       const b = this.b, h = this.dran(); b.t += dt; if(b.aus){ if(b.t>b.T*1.05) this._vorbei(b); return; } if(!h){ this.b = null; this.pause = 1; return; }
-      if(h.bot && !b.fertig){ const da = this.amTisch(h) && !(h.starr>0); if(!b.patzt && b.t>=b.T+b.ab && b.t<b.T+SPAET && da) this._schlag(h,b.t-b.T,b.seite); }
+      if(h.bot && !b.fertig){ const da = this.amTisch(h); if(!b.patzt && b.t>=b.T+b.ab && b.t<b.T+SPAET && da) this._schlag(h,b.t-b.T,b.seite); }
       if(this.b===b && b.t>b.T+(h.bot ? SPAET : FRIST)) this._daneben(h);
       return;
     }
@@ -123,9 +123,10 @@ export class RoundTheTable extends Schiene {
     for(const q of [0,1]) while(this.reihe[q].length>this.reihe[1-q].length+1){ const m = this.reihe[q].pop(); this.reihe[1-q].push(m); m.k++; }
   }
   /** Ein getroffener Läufer stolpert nur kurz, sonst wäre jeder Geister-Treffer das Aus */
-  _betaeube(o, b){ super._betaeube?.(o,b); if(o.starr>0.5) o.starr = 0.5; }
+  /** Geister schauen zu und dürfen nur jubeln: Konfetti über dem eigenen Kopf, ohne Wirkung auf die Spieler */
+  geistTat(p){ p.c.cheer(); this.effekt.konfetti({ x:p.pos.x, y:p.y+2.2, z:p.pos.z },26,{ v:3.4, hoch:5 }); this.klang.ton(620,0.14,{ art:'triangle', vol:0.05, zu:1.6 }); this.jubel(0.25); }
   tat(p, w){
-    if(w[0]==='f'){ if(p.alive){ p.schw = 1; p.sperr = 0.4; } return; } if(w[0]!=='s') return; const [,nr,ab,d] = w.split(':').map(Number), b = this.b; if(!b || b.nr!==nr || !isFinite(ab) || this.dran()!==p || p.sperr>0 || p.starr>0) return; if(!this.amTisch(p)){ p.schw = 1; if(p.m.human!=null) this.zahl({ x:p.pos.x, y:2.6, z:p.pos.z },'Zu weit weg','#ff8a94'); return; } this._schlag(p,klemm(ab,FRUEH,SPAET),d<0 ? -1 : 1);
+    if(w[0]==='f'){ if(p.alive){ p.schw = 1; p.sperr = 0.4; } return; } if(w[0]!=='s') return; const [,nr,ab,d] = w.split(':').map(Number), b = this.b; if(!b || b.nr!==nr || !isFinite(ab) || this.dran()!==p || p.sperr>0) return; if(!this.amTisch(p)){ p.schw = 1; if(p.m.human!=null) this.zahl({ x:p.pos.x, y:2.6, z:p.pos.z },'Zu weit weg','#ff8a94'); return; } this._schlag(p,klemm(ab,FRUEH,SPAET),d<0 ? -1 : 1);
   }
   /** a: -1 nach links (Linksklick oder A), 1 nach rechts (Rechtsklick oder D) */
   druck(p, a){
@@ -134,7 +135,7 @@ export class RoundTheTable extends Schiene {
   klick(x, y, e){ const me = this._me(); if(me) this.druck(me,istTouch() ? (x<0 ? -1 : 1) : e.button===2 ? 1 : -1); }
   zug(p, dt){
     const G = this.ziel_(p), rest = G-p.a, spielt = this.phase==='play', auto = !this.b; p.sperr -= dt; p.schw = Math.max(0,p.schw-dt*3.2); let lauf = false;
-    if(spielt && !p.bot){ const i = this._mensch(p); lauf = hyp(i.x,i.z)>0.3; } if(p.bot){ p.warte -= dt; lauf = p.warte<=0; } if(auto && spielt && this.pause<1.3) lauf = true; if(p.starr>0) lauf = false;
+    if(spielt && !p.bot){ const i = this._mensch(p); lauf = hyp(i.x,i.z)>0.3; } if(p.bot){ p.warte -= dt; lauf = p.warte<=0; } if(auto && spielt && this.pause<1.3) lauf = true;
     p.rennt = lauf && rest>0.004; p.v_ = p.rennt ? Math.min(LAUF*p.tempo_,(p.v_||0)+46*dt) : 0; if(p.rennt){ const d = Math.min(rest,p.v_*dt/bogen(p.a)); p.a += d; p.stats.meter += d*bogen(p.a); }
     const o = ort(p.a), h = this.dran()===p && G-p.a<0.5, ziel = h ? this.b.x1*0.85 : 0; p.lx = zu(p.lx,ziel,9,dt); const tx = Math.cos(p.a)*X, tz = -Math.sin(p.a)*Z, L = hyp(tx,tz)||1; p.pos.x = o.x+p.lx; p.pos.z = o.z; p.y = 0; p.moving = p.rennt || Math.abs(ziel-p.lx)>0.25; p.vel.set(p.rennt ? tx/L*p.v_ : 0,0,p.rennt ? tz/L*p.v_ : 0); p.face = p.rennt && rest*X>0.5 ? Math.atan2(tx,tz) : Math.atan2(-o.x*0.4-p.lx*0.3,-o.z);
   }

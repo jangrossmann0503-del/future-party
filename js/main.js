@@ -645,7 +645,7 @@ async function spieleMinispiel(id, { nochmal=true, faktor=1, netz=null, runde=nu
   const players = online ? online.spieler : mix ? (mix.fest ||= minispielSpieler(def)) : minispielSpieler(def);
   const los = ()=>starter.start({
     players, difficulty:netz ? netz.diff : (lauf.zurueck==='board' ? game.rules : rules).difficulty,
-    onFinish:r=>{ if(starter.netz) starter.netz.fertig = true; lauf.ergebnis = r; pokalWerten(id, r, players); if(mix && info) mixWerten(r, players); r.forEach(e=>lauf.lohn.set(e.id, (lauf.lohn.get(e.id)||0)+coinsFor(e.place)*faktor)); },      // jede Runde „Nochmal“ zählt dazu
+    onFinish:r=>{ if(starter.netz) starter.netz.fertig = true; lauf.ergebnis = r; merkeGespielt(id); if(mix && info) mixWerten(r, players); r.forEach(e=>lauf.lohn.set(e.id, (lauf.lohn.get(e.id)||0)+coinsFor(e.place)*faktor)); },      // jede Runde „Nochmal“ zählt dazu
     onAgain:mix && info ? mixWeiter : netz ? (netz.host ? ()=>starteFuerAlle(id) : undefined) : nochmal ? los : undefined,
     onExit:()=>verlasseMinispiel(),
   }, camera);
@@ -785,25 +785,11 @@ function waehleMinispiel(id){
   if(!party.isHost) return wuensche(id);
   if(!mgLauf && !counting) return starteFuerAlle(id);
 }
-// ----- Pokale: bestes Ergebnis je Minispiel, nur auf diesem Gerät gespeichert -----
-let pokale = {}; try{ const p = JSON.parse(localStorage.getItem('skynest-pokale')||'{}'); if(p && typeof p==='object') pokale = p; }catch(e){}
+// ----- „Neu“ steht an neuen Spielen, bis man sie auf diesem Gerät einmal gespielt hat -----
+let gespielt = {}; try{ const p = JSON.parse(localStorage.getItem('skynest-pokale')||'{}'); if(p && typeof p==='object') gespielt = p; }catch(e){}
 const NEUE_SPIELE = new Set(['tueren','nah','strecke','hantel','rundlauf','verstecken']);
-const pokalZahl = ()=>MINISPIELE.filter(m=>pokale[m.id]?.siege>0).length;
-function pokalWerten(id, r, spieler){
-  const ich = spieler.find(s=>s.human===0), platz = ich && r.find(e=>e.id===ich.id)?.place; if(!platz) return;
-  const p = pokale[id] ||= { best:99, siege:0, spiele:0 }, erster = platz===1 && !p.siege;
-  p.spiele++; p.best = Math.min(p.best, platz); if(platz===1) p.siege++;
-  try{ localStorage.setItem('skynest-pokale', JSON.stringify(pokale)); }catch(e){}
-  if(erster) setTimeout(()=>toast(`Neuer Goldpokal! Du hast ${pokalZahl()} von ${MINISPIELE.length}.`), 2600);
-}
-function zeigePokale(){
-  for(const b of $('minispielGrid').children){
-    const p = pokale[b.dataset.spiel], a = b.querySelector('.abzeichen'), neu = !p && NEUE_SPIELE.has(b.dataset.spiel);
-    a.className = 'abzeichen '+(neu ? 'neu' : p && p.best<=3 ? 'platz'+p.best : 'leer');
-    a.textContent = neu ? 'Neu' : !p || p.best>3 ? '' : p.best===1 ? (p.siege===1 ? '1 Sieg' : p.siege+' Siege') : `Platz ${p.best}`;
-  }
-  $('pokalStand').textContent = `Goldpokale: ${pokalZahl()} von ${MINISPIELE.length}`;
-}
+function merkeGespielt(id){ if(gespielt[id]) return; gespielt[id] = 1; try{ localStorage.setItem('skynest-pokale', JSON.stringify(gespielt)); }catch(e){} }
+function zeigeNeu(){ for(const b of $('minispielGrid').children) b.querySelector('.abzeichen').classList.toggle('hidden', !!gespielt[b.dataset.spiel] || !NEUE_SPIELE.has(b.dataset.spiel)); }
 function zeigeMinispiele(){
   const grid = $('minispielGrid');
   // Neue Spiele stehen vorn, sonst findet man sie erst ganz unten
@@ -812,11 +798,11 @@ function zeigeMinispiele(){
     const img = document.createElement('img'); img.src = spielbild(m.id); img.alt = '';
     const n = document.createElement('b'); n.textContent = m.name;
     const t = document.createElement('span'); t.textContent = m.text;
-    const a = document.createElement('i'); a.className = 'abzeichen';
+    const a = document.createElement('i'); a.className = 'abzeichen'; a.textContent = 'Neu';
     const w = document.createElement('div'); w.className = 'wuensche';
     b.append(img, n, t, a, w); b.addEventListener('click', ()=>waehleMinispiel(m.id)); grid.append(b);
   });
-  zeigePokale(); zeigeWuensche();
+  zeigeNeu(); zeigeWuensche();
   const andere = menschen()>1, allein = members.length<2;
   $('minispielHinweis').textContent = andere && mode==='board' ? 'Vom Spielbrett aus spielst du nur auf deinem Gerät. Zusammen spielt ihr aus der Lobby.'
     : andere ? (partyInfo.isHost ? 'Du bist der Host: Such ein Spiel aus, dann startet es für alle in der Party.' : 'Klick auf das Spiel, das du dir wünschst. Alle sehen deinen Wunsch, der Host startet.')

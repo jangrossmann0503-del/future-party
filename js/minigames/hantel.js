@@ -1,7 +1,8 @@
 // Minispiel „Muskelprobe“ (alle gegen alle, 2–8 Spieler, Jans Idee vom 25.12.2026): Halte die Hantel oben, sie wird immer schwerer.
-// Drei Runden, drei Arten in zufälliger Reihenfolge: Rhythmus (A und D im Takt), Power (Linksklick hämmern) und Reaktion.
+// Drei Runden, drei Arten in zufälliger Reihenfolge: Rhythmus (W, A, S, D im Takt), Power (Linksklick hämmern) und Reaktion.
 // Reaktion: Eine der Tasten W, A, S, D leuchtet grün auf, wer sie schnell drückt, hält durch. Leuchtet sie rot, darf man sie nicht drücken.
 // Die Reihenfolge ist für alle gleich, die Zeit zum Drücken wird immer kürzer.
+// Rhythmus: Es beginnt mit A und D, nach ein paar Sekunden kommen W und S dazu, dann schnelle Doppelschläge. Der Takt zieht immer weiter an.
 // Alle paar Sekunden kommen neue Scheiben dazu. Wem die Hantel fällt, der ist raus. Wer zuletzt oben hält, gewinnt die Runde.
 import * as THREE from 'three';
 import { klemm, weich, istTouch } from './basis.js';
@@ -13,20 +14,23 @@ export const INFO = {
   id:'hantel', name:'Muskelprobe', kategorie:'Alle gegen alle', spieler:[2,8], ort:'Muscle Beach 2100', akzent:'#ff7a3a', musik:'hantel', runden:3,
   regeln:'Halte die immer schwerere Hantel oben: mit schneller Reaktion, im Rhythmus oder mit purer Kraft. Wer sie fallen lässt, ist raus.',
   springen:false, geist:null, stupsen:false, freieMaus:true, tod:-1e9, keinFall:true, nachlauf:2.4, tafel:'Kraftwertung', kopfgeld:false, flug:{ r:22, h:10, blick:2 },
-  hilfe:'Reaktion: die grüne Taste drücken · Rhythmus: A und D im Takt · Power: Linksklick hämmern', rundenText:'Reaktion, Rhythmus und Power kommen je einmal dran, die Reihenfolge ist zufällig. Wer länger hält, bekommt mehr Punkte.',
-  eigeneTasten:[['W A S D','Leuchtende Taste drücken'],['A / D','Takt treffen'],['Linksklick','Hämmern (Power)']],
-  anleitung:[ { title:'Reaktion', text:'Eine Taste leuchtet grün? Drück sie, so schnell du kannst. Leuchtet sie rot: Finger weg!' }, { title:'Rhythmus', text:'Drück A oder D genau dann, wenn das Zeichen im Ring ist.' }, { title:'Power', text:'Hämmere auf die linke Maustaste, so schnell du kannst. Die Hantel wird immer schwerer!' } ],
+  hilfe:'Reaktion: die grüne Taste drücken · Rhythmus: W, A, S, D im Takt · Power: Linksklick hämmern', rundenText:'Reaktion, Rhythmus und Power kommen je einmal dran, die Reihenfolge ist zufällig. Wer länger hält, bekommt mehr Punkte.',
+  eigeneTasten:[['W A S D','Leuchtende Taste drücken (Reaktion)'],['W A S D','Im Takt treffen (Rhythmus)'],['Linksklick','Hämmern (Power)']],
+  anleitung:[ { title:'Reaktion', text:'Eine Taste leuchtet grün? Drück sie, so schnell du kannst. Leuchtet sie rot: Finger weg!' }, { title:'Rhythmus', text:'Drück die Taste genau dann, wenn sie im Ring ist. Erst A und D, dann auch W und S, dazu Doppelschläge. Der Takt wird immer schneller!' }, { title:'Power', text:'Hämmere auf die linke Maustaste, so schnell du kannst. Die Hantel wird immer schwerer!' } ],
   css:`.mg.bs.hantel .mg-stick{display:none} .mg.bs .ha{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);display:grid;justify-items:center;gap:10px;width:min(560px,94vw)} .mg.bs .ha-kg{font:900 26px Unbounded,Rubik,sans-serif;padding:5px 20px;border-radius:99px;background:rgba(40,16,8,.82);border:2px solid var(--a)} .mg.bs .ha-kg.neu{animation:bsPop2 .4s} @keyframes bsPop2{40%{transform:scale(1.35);background:var(--a)}}
   .mg.bs .ha-r{position:relative;width:100%;height:82px;border-radius:24px;background:rgba(24,10,34,.84);border:2px solid rgba(255,255,255,.2);overflow:hidden} .mg.bs .ha-r u{position:absolute;left:110px;top:50%;width:66px;height:66px;margin:-33px;border-radius:50%;border:5px solid #fff;box-sizing:border-box;box-shadow:0 0 18px rgba(255,255,255,.4)} .mg.bs .ha-r u.gut{border-color:#6dff8a;box-shadow:0 0 26px #6dff8a} .mg.bs .ha-r u.mies{border-color:#ff5a6a;box-shadow:0 0 26px #ff5a6a}
-  .mg.bs .ha-r i{position:absolute;left:0;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;display:grid;place-items:center;font:900 22px Unbounded,Rubik,sans-serif;font-style:normal;color:#10081c;will-change:transform} .mg.bs .ha-r i.l{background:#4fd8ff} .mg.bs .ha-r i.r{background:#ffb03a}
+  .mg.bs .ha-r i{position:absolute;left:0;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;display:grid;place-items:center;font:900 22px Unbounded,Rubik,sans-serif;font-style:normal;color:#10081c;will-change:transform} .mg.bs .ha-r i.l{background:#4fd8ff} .mg.bs .ha-r i.r{background:#ffb03a} .mg.bs .ha-r i.o{background:#ff6fb4} .mg.bs .ha-r i.u{background:#8dff7a} .mg.bs .ha-r i{box-shadow:0 0 0 3px rgba(24,10,34,.9)}
   .mg.bs .ha-w{display:grid;grid-template-columns:repeat(3,74px);grid-auto-rows:70px;gap:9px} .mg.bs .ha-w b{position:relative;display:grid;place-content:center;justify-items:center;border-radius:17px;font:900 27px/1 Unbounded,Rubik,sans-serif;color:rgba(255,255,255,.55);background:rgba(24,10,34,.8);border:3px solid rgba(255,255,255,.22);box-shadow:0 6px 0 rgba(10,4,18,.75);transition:transform .07s;overflow:hidden;pointer-events:auto;touch-action:none} .mg.bs .ha-w b small{font-size:13px;margin-top:4px;opacity:.8} .mg.bs .ha-w b:first-child{grid-column:2} .mg.bs .ha-w b:nth-child(2){grid-column:1}
   .mg.bs .ha-w b.an{color:#04230d;background:#4dff7a;border-color:#fff;transform:scale(1.16);box-shadow:0 0 34px #4dff7a,0 6px 0 #14803a;z-index:1} .mg.bs .ha-w b.rot{color:#fff;background:#f01f3c;border-color:#fff;transform:scale(1.16);box-shadow:0 0 34px #ff3a55,0 6px 0 #7a0a1c;z-index:1} .mg.bs .ha-w b i{position:absolute;left:0;bottom:0;height:7px;width:100%;background:#fff;transform-origin:left;transform:scaleX(var(--z,0))} .mg.bs .ha-w b.ok{background:#fff;color:#0a7a30} .mg.bs .ha-w b.weg{background:#5a1020;color:#ff9aa8}
   .mg.bs .ha-k{width:100%;height:26px;border-radius:13px;background:rgba(24,10,34,.84);border:3px solid rgba(255,255,255,.3);overflow:hidden} .mg.bs .ha-k i{display:block;height:100%;transform-origin:left;transform:scaleX(var(--p,1));background:linear-gradient(90deg,#ff3a4a,#ffb03a 45%,#6dff8a)} .mg.bs .ha-t{font:900 24px Unbounded,Rubik,sans-serif;padding:12px 40px;border-radius:16px;background:linear-gradient(180deg,#fff,#d8dcf4);color:#1a1030;box-shadow:0 8px 0 #7a80a8,0 14px 26px rgba(20,8,0,.5)} .mg.bs .ha-t.ab{transform:translateY(6px);box-shadow:0 2px 0 #7a80a8}
+  .mg.bs .ha.takt .ha-w{grid-template-columns:repeat(4,74px)} .mg.bs .ha.takt .ha-w b{grid-row:1}
+  @media (max-height:520px){ .mg.bs .ha{gap:7px;bottom:12px} .mg.bs .ha.takt .ha-kg{display:none} .mg.bs .ha.takt .ha-w{grid-auto-rows:56px} .mg.bs .ha.takt .ha-r{height:70px} .mg.bs .ha-k{height:18px} }
   .mg.bs .mg-tag s{display:block;height:5px;margin-top:2px;border-radius:3px;background:linear-gradient(90deg,#ff3a4a,#ffb03a,#6dff8a);transform-origin:left;text-decoration:none} .mg.bs.hantel .mg-banner{top:32%}`,
 };
-const MODI = { reaktion:{ n:'Reaktion', t:'Grün: schnell drücken. Rot: nicht drücken!' }, rhythmus:{ n:'Rhythmus', t:'A und D genau im Ring drücken' }, power:{ n:'Power', t:'Linke Maustaste hämmern!' } };
-const TAKT = 6, OBEN = 3.18, VOR = 1.7, PX = 210;     // TAKT: alle so viele Sekunden neue Scheiben
+const MODI = { reaktion:{ n:'Reaktion', t:'Grün: schnell drücken. Rot: nicht drücken!' }, rhythmus:{ n:'Rhythmus', t:'Taste genau im Ring drücken, erst A und D, dann alle vier!' }, power:{ n:'Power', t:'Linke Maustaste hämmern!' } };
+const TAKT = 6, OBEN = 3.18, VOR = 1.7, PX = 250;     // TAKT: alle so viele Sekunden neue Scheiben
 const TASTEN = [['W','▲',2],['A','◀',-1],['S','▼',3],['D','▶',1]];     // Reaktion: Beschriftung und Tastennummer aus schiene.js
+const GUT = 0.12, PERFEKT = 0.045;     // Rhythmus: erlaubte Abweichung in Sekunden
 const SCH = ['#e8303a','#2f7ae8','#ffc52a','#2fb85a','#f4f4fa','#7a3ae0'];
 
 export class DumbbellHold extends Schiene {
@@ -67,7 +71,8 @@ export class DumbbellHold extends Schiene {
   auszeichnungen(){ return [ { title:'Taktgefühl', stat:'perfekt', min:6, text:v=>`${v} perfekte Treffer im Rhythmus` }, { title:'Presslufthammer', stat:'druecke', min:40, text:v=>`${v} Mal auf die Taste gehämmert` }, { title:'Blitzfinger', stat:'blitz', min:6, text:v=>`${v} Mal blitzschnell reagiert` }, { title:'Stärkster Mensch', stat:'kg', min:60, text:v=>`${v} Kilo gestemmt` } ]; }
   aufbau(n){ this._wahl = null; this._sig = -1;
     if(this.runde===1 || !this.plan) this.plan = mische(['reaktion','rhythmus','power']); this.modus = this.plan[(this.runde-1)%3]; this.mt = -VOR; this.stufe = 0; this.beben = 0;
-    if(this.modus==='rhythmus'){ this.noten = []; let t = 1.6, alt = 0; for(let i=0;i<260;i++){ const s = Math.random()<0.62 ? (alt ? 0 : 1) : alt; alt = s; this.noten.push({ t, s }); const a = Math.max(0.33,0.78-t*0.0085); t += t>14 && Math.random()<0.18 ? a*0.5 : a; } }
+    // Noten: t = Zeitpunkt, s = Taste (Platz in TASTEN). Doppelschläge liegen immer auf derselben Taste, damit sie spielbar bleiben
+    if(this.modus==='rhythmus'){ this.noten = []; let t = 1.5, s = 1, doppelt = false; for(let i=0;i<260;i++){ if(!doppelt) s = t<7 ? (Math.random()<0.6 ? 4-s : s) : Math.random()<0.22 ? s : (s+1+((Math.random()*3)|0))%4; this.noten.push({ t, s }); const a = Math.max(0.29,0.64-t*0.0105); doppelt = !doppelt && t>10 && Math.random()<0.13+t*0.004; t += doppelt ? Math.max(0.17,a*0.5) : a; } }
     // Signale: t = Beginn, d = Zeit zum Drücken, k = Taste, rot = nicht drücken. Zwischen zwei Signalen liegt immer eine kurze Pause
     if(this.modus==='reaktion'){ this.noten = []; let t = 1.2, k = -1; for(let i=0;i<220;i++){ const d = Math.max(0.5,1.4-t*0.027), rot = i>4 && Math.random()<0.2 && !this.noten[i-1].rot; k = (k+1+((Math.random()*3)|0))%4; this.noten.push({ t, d, k, rot }); t += d+Math.max(0.27,0.55-t*0.007); } }
     this.han.forEach((g,i)=>{ g.visible = i<n; Object.assign(g.userData,{ vy:0, unten:false, y:null }); g.userData.sch.forEach((m,k)=>{ m.visible = k<1; m.userData.f = 0; }); }); this.pod.forEach((m,i)=>m.visible = i<n);
@@ -94,15 +99,15 @@ export class DumbbellHold extends Schiene {
       else if(N && t>N.t+N.d+0.2){ p.bi++; if(!N.rot){ p.kraft -= 0.17; p.serie = 0; if(p.m.human===0) this._urteil('Zu langsam',false); } else { p.kraft += 0.05; if(p.m.human===0) this._urteil('Gut gewartet',true); } }
       if(p.kraft<=0) this.fallen(p);
     } else if(this.modus==='rhythmus'){
-      p.kraft -= dt*(0.012+t*0.0006); const N = this.noten[p.bi]; if(N && t>N.t+0.3){ p.bi++; p.kraft -= 0.17; p.serie = 0; if(p.m.human===0) this._urteil('Verpasst',false); } if(p.bot && N){ if(p.nt!==p.bi+1){ p.nt = p.bi+1; const g = Math.random()+Math.random()-1; p.ab = g*(0.07+this.level.denk*0.42)*(1+t/55); p.patzt = Math.random()<0.015+this.level.fehler*0.09+t*0.0012; } if(!p.patzt && t>=N.t+p.ab) this._note(p,p.bi,p.ab,N.s); }
+      p.kraft -= dt*(0.02+t*0.0016); const N = this.noten[p.bi]; if(N && t>N.t+0.2){ p.bi++; p.kraft -= 0.17; p.serie = 0; if(p.m.human===0) this._urteil('Verpasst',false); } if(p.bot && N){ if(p.nt!==p.bi+1){ p.nt = p.bi+1; const g = Math.random()+Math.random()-1; p.ab = g*(0.05+this.level.denk*0.3)*(1+t/60); p.patzt = Math.random()<0.012+this.level.fehler*0.08+t*0.0014; } if(!p.patzt && t>=N.t+p.ab) this._note(p,p.bi,p.ab,N.s); }
       if(p.kraft<=0) this.fallen(p);
     } else { p.kraft -= dt*(0.17+t*0.0125); if(p.bot){ p.nt -= dt; if(p.nt<=0){ const r = (6.1+(1-this.level.denk*2)*2.6)*p.tempoB*(1-Math.min(0.22,t*0.004)); p.nt = 1/r*rnd(0.8,1.2); this._druck(p); } } if(p.kraft<=0) this.fallen(p); }
     p.kraft = klemm(p.kraft,0,1);
   }
   _druck(p){ p.kraft = Math.min(1,p.kraft+0.056); p.puls = 1; p.stats.druecke++; if(p.m.human===0) this.klang.ton(200+p.kraft*260,0.06,{ art:'square', vol:0.04 }); }
   _note(p, i, ab, s){
-    const N = this.noten[i]; if(!N || i<p.bi) return; const a = Math.abs(ab); p.puls = 1; p.bi = i+1; if(i>p.bi) p.kraft -= 0.1; if(s!==N.s || a>0.17){ p.kraft -= 0.13; p.serie = 0; if(p.m.human===0) this._urteil(s!==N.s ? 'Falsche Seite' : ab<0 ? 'Zu früh' : 'Zu spät',false); return; }
-    p.serie++; if(a<0.065){ p.kraft += 0.075; p.stats.perfekt++; if(p.m.human===0) this._urteil(p.serie>4 ? `Perfekt ×${p.serie}` : 'Perfekt!',true); } else { p.kraft += 0.035; if(p.m.human===0) this._urteil('Gut',true); } if(p.m.human===0) this.klang.muenze(p.serie);
+    const N = this.noten[i]; if(!N || i<p.bi) return; const a = Math.abs(ab); p.puls = 1; p.bi = i+1; if(i>p.bi) p.kraft -= 0.1; if(s!==N.s || a>GUT){ p.kraft -= 0.14; p.serie = 0; if(p.m.human===0) this._urteil(s!==N.s ? 'Falsche Taste' : ab<0 ? 'Zu früh' : 'Zu spät',false); return; }
+    p.serie++; if(a<PERFEKT){ p.kraft += 0.06; p.stats.perfekt++; if(p.m.human===0) this._urteil(p.serie>4 ? `Perfekt ×${p.serie}` : 'Perfekt!',true); } else { p.kraft += 0.025; if(p.m.human===0) this._urteil('Gut',true); } if(p.m.human===0) this.klang.muenze(p.serie);
   }
   /** Reaktion: Taste k nach ab Sekunden gedrückt */
   _signal(p, i, ab, k){
@@ -116,10 +121,10 @@ export class DumbbellHold extends Schiene {
   druck(p, a){
     if(p.unten || this.mt<0) return; if(this.modus==='power'){ if(a===0 && p.m.human===1) this.will(p,'d'); return; }
     if(this.modus==='reaktion'){ const k = TASTEN.findIndex(q=>q[2]===a); if(k<0) return; const i = this.noten.findIndex((N,j)=>j>=p.bi && this.mt>=N.t && this.mt<=N.t+N.d); if(i<0 || p.los_===i) return; p.los_ = i; if(p.m.human===0) this._wahl = { i, k }; this.will(p,`r:${i}:${(this.mt-this.noten[i].t).toFixed(3)}:${k}`); return; }
-    if(this.modus!=='rhythmus' || a!==-1 && a!==1) return;
-    let b = -1, bd = 0.3; for(let i=p.bi;i<p.bi+3;i++){ const N = this.noten[i]; if(!N) break; const d = this.mt-N.t; if(Math.abs(d)<bd){ bd = Math.abs(d); b = i; } } if(b<0) return; this.will(p,`n:${b}:${(this.mt-this.noten[b].t).toFixed(3)}:${a===1 ? 1 : 0}`);
+    const k = TASTEN.findIndex(q=>q[2]===a); if(this.modus!=='rhythmus' || k<0) return;
+    let b = -1, bd = 0.3; for(let i=p.bi;i<p.bi+3;i++){ const N = this.noten[i]; if(!N) break; const d = this.mt-N.t; if(Math.abs(d)<bd){ bd = Math.abs(d); b = i; } } if(b<0) return; this.will(p,`n:${b}:${(this.mt-this.noten[b].t).toFixed(3)}:${k}`);
   }
-  klick(x){ const me = this._me(); if(!me) return; if(this.modus==='rhythmus') this.druck(me,x<0 ? -1 : 1); else if(this.modus==='power' && !me.unten && this.mt>=0) this.will(me,'d'); }
+  klick(x){ const me = this._me(); if(!me) return; if(this.modus==='power' && !me.unten && this.mt>=0) this.will(me,'d'); }
 
   // ----- Figuren und Hanteln -----
   _arme(J, p){ const unten = p.unten, z = (1-p.kraft)*0.16, t = this.t; for(const n of ['ArmL','ArmR']) if(J[n]) J[n].rotation.x = unten ? -0.7 : -3.0+Math.sin(t*38+(n==='ArmR' ? 2 : 0))*z+(this.modus!=='power' ? 0.22*p.puls : 0); const b = unten ? 1.35 : 0; if(J.LegL) J.LegL.rotation.x = unten ? -b : 0.12; if(J.LegR) J.LegR.rotation.x = unten ? -b : -0.12; }
@@ -131,10 +136,10 @@ export class DumbbellHold extends Schiene {
   }
   stufeR(){ return Math.min(5,this.stufe); }
   optik(dt){
-    const t = this.t, H = this.ha, me = this._me() || null, an = !!H && this.phase==='play' && !!me && !me.unten && !this.zweiMenschen(), M = this.modus; if(H){ const zeigKg = this.phase==='play'; H.d.classList.toggle('hidden',!zeigKg); if(zeigKg){ const k = this.kg()+' kg'; if(H.kg.textContent!==k){ H.kg.textContent = k; H.kg.classList.remove('neu'); void H.kg.offsetWidth; H.kg.classList.add('neu'); } const zwei = this.zweiMenschen(); H.w.classList.toggle('hidden',!(an || zwei) || M!=='reaktion'); H.r.classList.toggle('hidden',!(an || this.zweiMenschen()) || M!=='rhythmus'); H.k.classList.toggle('hidden',!an); H.t.classList.toggle('hidden',!an || M!=='power');
+    const t = this.t, H = this.ha, me = this._me() || null, an = !!H && this.phase==='play' && !!me && !me.unten && !this.zweiMenschen(), M = this.modus; if(H){ const zeigKg = this.phase==='play'; H.d.classList.toggle('hidden',!zeigKg); if(zeigKg){ const k = this.kg()+' kg'; if(H.kg.textContent!==k){ H.kg.textContent = k; H.kg.classList.remove('neu'); void H.kg.offsetWidth; H.kg.classList.add('neu'); } const zwei = this.zweiMenschen(); H.w.classList.toggle('hidden',!(an || zwei) || M!=='reaktion' && !(M==='rhythmus' && istTouch())); H.r.classList.toggle('hidden',!(an || this.zweiMenschen()) || M!=='rhythmus'); H.k.classList.toggle('hidden',!an); H.d.classList.toggle('takt',M==='rhythmus'); H.t.classList.toggle('hidden',!an || M!=='power');
       if(an){ H.ki.style.setProperty('--p',me.kraft.toFixed(3)); H.t.classList.toggle('ab',me.puls>0.35 || Math.sin(t*22)>0); }
       if(M==='reaktion'){ const N = this.noten.find(n=>this.mt<n.t+n.d), i = this.noten.indexOf(N), an_ = N && this.mt>=N.t, W = this._wahl, weg = an_ && !zwei && W?.i===i; if(an_ && this._sig!==i){ this._sig = i; this.klang.ton(N.rot ? 170 : 880,0.08,{ art:N.rot ? 'square' : 'sine', vol:0.07 }); } H.wt.forEach((e,k)=>{ const da = an_ && k===N.k && !weg, c = da ? (N.rot ? 'rot' : 'an') : weg && k===W.k ? (N.rot || W.k!==N.k ? 'weg' : 'ok') : ''; if(e.className!==c) e.className = c; if(da) e.lastChild.style.setProperty('--z',klemm(1-(this.mt-N.t)/N.d,0,1).toFixed(3)); else e.lastChild.style.setProperty('--z',0); }); }
-      if(M==='rhythmus'){ const b0 = me ? me.bi : 0; H.noten.forEach((e,i)=>{ const N = this.noten[b0+i], x = N ? 110+(N.t-this.mt)*PX : -99; if(!N || x>600 || x<20){ e.style.visibility = 'hidden'; return; } e.style.visibility = 'visible'; e.className = N.s ? 'r' : 'l'; const s = N.s ? 'D' : 'A'; if(e.textContent!==s) e.textContent = s; e.style.transform = `translateX(${x.toFixed(1)}px)`; }); } } }
+      if(M==='rhythmus'){ if(istTouch()) H.wt.forEach(e=>{ if(e.className) e.className = ''; e.lastChild.style.setProperty('--z',0); }); const b0 = me ? me.bi : 0; H.noten.forEach((e,i)=>{ const N = this.noten[b0+i], x = N ? 110+(N.t-this.mt)*PX : -99; if(!N || x>600 || x<20){ e.style.visibility = 'hidden'; return; } e.style.visibility = 'visible'; e.className = 'olur'[N.s]; const s = TASTEN[N.s][istTouch() ? 1 : 0]; if(e.textContent!==s) e.textContent = s; e.style.transform = `translateX(${x.toFixed(1)}px)`; }); } } }
     if(an) this.rand(me.kraft<0.3 ? (0.3-me.kraft)*2.6 : 0,'#ff2a3a'); else this.rand(0); for(const p of this.players) if(p.balken) p.balken.style.transform = `scaleX(${p.unten ? 0 : klemm(p.kraft,0,1).toFixed(2)})`;
     this.himmel.material.uniforms.uT.value = this.stadt.material.uniforms.uT.value = this.autos.material.uniforms.uT.value = this.meer.material.uniforms.uT.value = t; this.fans.userData.tick(t,dt);
   }
