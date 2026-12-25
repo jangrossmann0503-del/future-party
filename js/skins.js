@@ -17,6 +17,7 @@ export const SKINS = [
   { id:'eule',       name:'Eule' },
   { id:'eis',        name:'Eis' },
   { id:'fisch',      name:'Fisch' },
+  { id:'blubbo',     name:'Blubbo' },
   { id:'hai',        name:'Hai' },
   { id:'kaktus',     name:'Kaktus' },
   { id:'pilz',       name:'Pilz' },
