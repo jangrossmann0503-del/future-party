@@ -591,6 +591,7 @@ const CSS = `
 .mg.es .mg-btn{position:absolute;width:98px;height:98px;border-radius:50%;border:2px solid rgba(255,255,255,.35);display:grid;place-items:center;font-family:Unbounded,sans-serif;font-weight:700;font-size:12px;pointer-events:auto;touch-action:none;color:#fff;user-select:none}
 .mg.es .mg-btn.push{right:20px;bottom:20px;background:radial-gradient(circle at 50% 35%,rgba(255,150,90,.85),rgba(150,50,20,.85))}
 .mg.es .mg-btn.jump{right:128px;bottom:26px;width:80px;height:80px;background:radial-gradient(circle at 50% 35%,rgba(110,220,255,.8),rgba(20,80,140,.85))}
+@media (min-width:1301px) and (max-width:1480px){ .mg.es .es-pause:has(div+div){bottom:78px} .mg.es:has(.es-pause div+div) .es-wind{bottom:118px} }   /* zwei Balken: über der Tastenhilfe */
 @media (max-width:700px){ .mg.es .mg-top{top:70px} .mg.es .mg-chip{font-size:11px;padding:3px 8px} .mg.es .mg-help{display:none} .mg.es .es-feed{top:190px} .mg.es .es-pause{bottom:160px} .mg.es .es-pause i{width:96px} .mg.es .es-wind{bottom:200px} }
 @media (pointer:coarse){ .mg.es .mg-help{display:none} .mg.es .es-pause{bottom:160px} .mg.es .es-wind{bottom:200px} }
 @media (pointer:coarse) and (orientation:landscape){ .mg.es .es-pause{bottom:14px} .mg.es .es-wind{bottom:52px} }
