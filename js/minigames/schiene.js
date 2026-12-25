@@ -3,7 +3,7 @@
 //
 //   zug(p, dt)           Ort (p.pos, p.y), Blick (p.face), p.moving und p.vel (nur für die Beine) setzen
 //   druck(p, a)          Taste an DIESEM Gerät: a = -1 (A/links), 1 (D/rechts), 0 (Leertaste/Enter), 2 (W/hoch), 3 (S/runter)
-//   klick(x, y, e)       Mausklick oder Tippen an diesem Gerät, x/y in -1…1
+//   klick(x, y, e)       Mausklick oder Tippen an diesem Gerät, x/y in -1…1 (Rechtsklick nur mit INFO.rechtsklick, e.button===2)
 //   will(p, w)           schickt eine Aktion (Text) an alle Geräte, sie kommt überall im selben Schritt in tat(p, w) an
 import * as THREE from 'three';
 import { Basis } from './basis.js';
@@ -16,7 +16,7 @@ export class Schiene extends Basis {
   constructor(o, info){
     super(o, info);
     this._onTipp = e=>{ if(e.type==='pointerdown'){ if(e.pointerType!=='touch') return; this._tippT = performance.now(); } else if(performance.now()-(this._tippT||-1e4)<900) return;   // Finger zählen sofort, der nachgereichte Mausklick nicht noch mal
-      if(!this.active || this.phase!=='play' || e.button!==0 || e.target.closest?.(HUD)) return; this.klick?.(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight*2-1), e); };
+      if(!this.active || this.phase!=='play' || (e.button!==0 && !(e.button===2 && this.I.rechtsklick)) || e.target.closest?.(HUD)) return; this.klick?.(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight*2-1), e); };
   }
   start(o){ super.start(o); for(const n of ['mousedown','pointerdown']) addEventListener(n, this._onTipp); }
   stop(){ for(const n of ['mousedown','pointerdown']) removeEventListener(n, this._onTipp); super.stop(); }

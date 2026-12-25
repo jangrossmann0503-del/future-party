@@ -2,6 +2,8 @@
 // Wer den Ball verfehlt oder zu spät am Tisch ist, fliegt raus. Der Ball wird mit jedem Schlag schneller. Sind nur noch zwei übrig, bleibt jeder auf seiner Seite: Duell.
 //
 // Gelaufen wird auf einer Ellipse um den Tisch: p.a ist der Winkel (wächst nur), p.k die nächste Station (gerade = Seite 0, ungerade = Seite 1).
+// Linksklick schlägt nach links, Rechtsklick nach rechts. Der Ball fliegt vom Treffpunkt aus ein festes Stück zur Seite (WEIT):
+// Wer einen Ball, der schon links ankommt, noch weiter nach links schlägt, schlägt ihn am Tisch vorbei (b.aus) und macht damit den Fehler.
 // Den Schlag beurteilt das eigene Gerät (Abstand zum perfekten Moment) und schickt ihn mit, damit die Leitung online keine Rolle spielt.
 import * as THREE from 'three';
 import { klemm, weich, hyp, istTouch } from './basis.js';
@@ -10,16 +12,16 @@ import { V, rnd, TAU, himmel, neonstadt, verkehr, scheinwerfer, zuschauer, tribu
 
 export const INFO = {
   id:'rundlauf', name:'Rundlauf', kategorie:'Alle gegen alle', spieler:[2,8], ort:'Center Court', akzent:'#4fe8c8', musik:'rundlauf', runden:3,
-  regeln:'Schlag den Ball zurück, renn um den Tisch und stell dich hinten an. Wer den Ball verfehlt, ist raus.',
+  regeln:'Schlag den Ball zurück, renn um den Tisch und stell dich hinten an. Wer den Ball verfehlt oder am Tisch vorbeischlägt, ist raus.', rechtsklick:true,
   springen:false, geist:{ text:'Schockkugel', cd:3.4, kreis:10, weit:13 }, stupsen:false, freieMaus:false, tod:-1e9, keinFall:true, nachlauf:2.6, tafel:'Rundlauf-Wertung', kopfgeld:false, flug:{ r:16, h:9, blick:1 },
-  hilfe:'Laufen: W halten · Schlagen: Leertaste oder Klick', rundenText:'Wer länger drin bleibt, bekommt mehr Punkte. Die höchste Summe gewinnt.',
-  eigeneTasten:[['W','Um den Tisch laufen'],['Leertaste / Klick','Schlagen']],
-  anleitung:[ { title:'Schlagen', text:'Bist du dran, zieht sich ein Ring um den Ball zusammen. Schlag genau dann, wenn er den inneren Ring trifft.' }, { title:'Laufen', text:'Nach dem Schlag sofort W halten, um den Tisch rennen und auf der anderen Seite anstellen.' }, { title:'Raus', text:'Ball verfehlt oder zu spät am Tisch? Raus. Perfekte Schläge machen den Ball schneller.' } ],
-  css:`.mg.bs.rundlauf .mg-banner{top:30%} .mg.bs .ru-dran{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);font:900 25px Unbounded,Rubik,sans-serif;padding:8px 26px;border-radius:99px;background:rgba(6,26,38,.84);border:2px solid var(--a);white-space:nowrap} .mg.bs .ru-dran.jetzt{background:linear-gradient(180deg,#ffe27a,#ffb42e);color:#2a1600;border-color:#fff} .mg.bs .ru-dran.renn{background:#d8263c;border-color:#fff}
+  hilfe:'Laufen: W halten · Linksklick: nach links schlagen · Rechtsklick: nach rechts', rundenText:'Wer länger drin bleibt, bekommt mehr Punkte. Die höchste Summe gewinnt.',
+  eigeneTasten:[['W','Um den Tisch laufen'],['Linksklick','Nach links schlagen'],['Rechtsklick','Nach rechts schlagen']],
+  anleitung:[ { title:'Schlagen', text:'Bist du dran, zieht sich ein Ring um den Ball zusammen. Schlag genau dann: Linksklick nach links, Rechtsklick nach rechts.' }, { title:'Nicht vorbei', text:'Kommt der Ball ganz links an, schlag ihn nach rechts. Noch weiter nach links fliegt er am Tisch vorbei!' }, { title:'Laufen', text:'Nach dem Schlag sofort W halten, um den Tisch rennen und auf der anderen Seite anstellen.' }, { title:'Raus', text:'Ball verfehlt, vorbeigeschlagen oder zu spät am Tisch? Raus. Perfekte Schläge machen den Ball schneller.' } ],
+  css:`.mg.bs.rundlauf .mg-banner{top:30%} .mg.bs .ru-dran{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);font:900 25px Unbounded,Rubik,sans-serif;padding:8px 26px;border-radius:99px;background:rgba(6,26,38,.84);border:2px solid var(--a);white-space:nowrap} .mg.bs .ru-dran kbd{font:inherit;font-size:.72em;padding:3px 12px;margin:0 6px;border-radius:9px;background:rgba(255,255,255,.18)} .mg.bs .ru-dran.jetzt kbd{background:rgba(60,30,0,.2)} .mg.bs .ru-dran.jetzt{background:linear-gradient(180deg,#ffe27a,#ffb42e);color:#2a1600;border-color:#fff} .mg.bs .ru-dran.renn{background:#d8263c;border-color:#fff}
   @media (max-width:700px){ .mg.bs .ru-dran{bottom:190px;font-size:18px} }`,
 };
 const X = 3.75, Z = 4.35, TB = 1.6, TL = 2.95, TH = 1.12, HOCH = 1.55, KZ = 3.55;     // Laufbahn, halbe Tischbreite und -länge, Tischhöhe, Höhe und Abstand des Treffpunkts
-const LAUF = 8.2, LUECKE = 0.36, REICH = 1.35, SPAET = 0.2, FRUEH = -0.2, FRIST = 0.36;
+const LAUF = 8.2, LUECKE = 0.36, REICH = 1.35, SPAET = 0.2, FRUEH = -0.2, FRIST = 0.36, AUF = 0.7, WEIT = 1.1;     // AUF: Anteil des Flugs bis zum Aufprall, WEIT: so weit zieht ein Schlag zur Seite
 const ort = a=>({ x:Math.sin(a)*X, z:Math.cos(a)*Z }), bogen = a=>{ const c = Math.cos(a)*X, s = Math.sin(a)*Z; return Math.sqrt(c*c+s*s); };
 
 export class RoundTheTable extends Schiene {
@@ -55,7 +57,7 @@ export class RoundTheTable extends Schiene {
   hudBau(H){ const d = document.createElement('div'); d.className = 'ru-dran hidden'; H.extra.append(d); this.dranEl = d; }
 
   // ----- Runde -----
-  statistik(){ return { schlaege:0, perfekt:0, meter:0 }; }
+  statistik(){ return { schlaege:0, perfekt:0, meter:0, aus:0 }; }
   auszeichnungen(){ return [ { title:'Ballwand', stat:'schlaege', min:6, text:v=>`${v} Bälle zurückgespielt` }, { title:'Schmetterkönig', stat:'perfekt', min:3, text:v=>`${v} perfekte Schläge` }, { title:'Dauerläufer', stat:'meter', min:60, text:v=>`${Math.round(v)} Meter um den Tisch gerannt` } ]; }
   aufbau(){ this.b = null; this.nr = 0; this.lang = 0; this.pause = 1.1; this.duell = false; this.tempoT = 1.45; this.reihe = [[],[]]; }
   platz(i, n){ const s = i%2, j = i>>1, a = s*Math.PI-j*LUECKE, o = ort(a); return { x:o.x, z:o.z, y:0, face:Math.atan2(-o.x,-o.z) }; }
@@ -67,43 +69,55 @@ export class RoundTheTable extends Schiene {
   rundenHinweis(){ return this.players.length<=3 ? 'Jeder hat zwei Leben' : 'Ein Fehler und du bist raus'; }
   statusText(){ return this.duell ? `Duell · Ballwechsel ${this.lang}` : `Ballwechsel ${this.lang} · noch ${this.lebende().length} am Tisch`; }
   spannung(){ return klemm(0.25+this.lang*0.035+(this.duell ? 0.3 : 0),0,1); }
-  rausText(p){ return [p.grund==='spaet' ? `${p.m.name} war zu spät am Tisch` : `${p.m.name} verfehlt den Ball`, 'Raus!']; }
+  rausText(p){ return [p.grund==='aus' ? `${p.m.name} schlägt am Tisch vorbei` : p.grund==='spaet' ? `${p.m.name} war zu spät am Tisch` : `${p.m.name} verfehlt den Ball`, 'Raus!']; }
   ausgeschieden(p){ if(p.m.human===0) this.camYaw = Math.atan2(-p.pos.x,-p.pos.z); }
   _hudStep(){ super._hudStep(); const me = this._me(); if(me?.alive && !this.zweiMenschen() && this.phase==='play') me.tag.style.opacity = 0; }
-  dran(){ return this.b ? this.reihe[this.b.nach][0] : null; }
+  dran(){ return this.b && !this.b.aus ? this.reihe[this.b.nach][0] : null; }
   ziel_(p){ const s = p.k&1, j = Math.max(0,this.reihe[s].indexOf(p)); return p.k*Math.PI-j*LUECKE; }
   amTisch(p){ const d = this.ziel_(p)-p.a; return this.reihe[p.k&1][0]===p && d*X<REICH; }
 
   regie(dt){
     if(this.b){
-      const b = this.b, h = this.dran(); b.t += dt; if(!h){ this.b = null; this.pause = 1; return; }
-      if(h.bot && !b.fertig){ const da = this.amTisch(h) && !(h.starr>0); if(!b.patzt && b.t>=b.T+b.ab && b.t<b.T+SPAET && da) this._schlag(h,b.t-b.T); }
+      const b = this.b, h = this.dran(); b.t += dt; if(b.aus){ if(b.t>b.T*1.05) this._vorbei(b); return; } if(!h){ this.b = null; this.pause = 1; return; }
+      if(h.bot && !b.fertig){ const da = this.amTisch(h) && !(h.starr>0); if(!b.patzt && b.t>=b.T+b.ab && b.t<b.T+SPAET && da) this._schlag(h,b.t-b.T,b.seite); }
       if(this.b===b && b.t>b.T+(h.bot ? SPAET : FRIST)) this._daneben(h);
       return;
     }
     this.pause -= dt; if(this.pause>0) return; const l = this.lebende(); if(l.length<2) return;
     if(l.some(p=>this.ziel_(p)-p.a>0.05) && this.pause>-3) return; const s = this.reihe[0].length>=this.reihe[1].length ? (this.reihe[0].length>this.reihe[1].length ? 0 : (this.nr&1)) : 1, p = this.reihe[s][0]; if(!p) return;
-    this.lang = 0; this.tempoT = this.duell ? 1.3 : 1.45; p.schw = 1; this._flug(p,s,1.5,false); this._weiter(p,s); this.klang.ton(720,0.07,{ art:'square', vol:0.06 });
+    this.lang = 0; this.tempoT = this.duell ? 1.3 : 1.45; p.schw = 1; this._flug(p,s,1.5,false,rnd(-0.45,0.45)); this._weiter(p,s); this.klang.ton(720,0.07,{ art:'square', vol:0.06 });
   }
-  /** Ball fliegt von Seite s auf die andere */
-  _flug(p, s, T, hart){
-    const n = 1-s, von = this.b ? this._ballOrt() : { x:p.pos.x, y:HOCH, z:s ? -KZ : KZ }; this.nr++; const b = this.b = { nr:this.nr, nach:n, t:0, T, hart, x0:klemm(von.x,-2,2), y0:Math.max(1.3,von.y), z0:von.z, x1:rnd(-0.95,0.95), z1:n ? -KZ : KZ, auf:false, ab:0, patzt:false }; this.lang++;
-    const h = this.reihe[n][0]; if(h?.bot){ const L = this.level; b.ab = (Math.random()+Math.random()-1)*(0.05+L.denk*0.3); b.patzt = Math.random()<0.018+L.fehler*0.13+(this.lang-1)*(0.004+L.fehler*0.012)+(hart ? 0.04 : 0); }
+  /** Ball fliegt von Seite s auf die andere und kommt dort bei xl auf (jenseits der Tischkante: vorbei) */
+  _flug(p, s, T, hart, xl){
+    const n = 1-s, von = this.b ? this._ballOrt() : { x:p.pos.x, y:HOCH, z:s ? -KZ : KZ }; this.nr++; const b = this.b = { nr:this.nr, nach:n, t:0, T, hart, x0:klemm(von.x,-2,2), y0:Math.max(1.3,von.y), z0:von.z, x1:0, z1:n ? -KZ : KZ, auf:false, ab:0, patzt:false, seite:1, aus:Math.abs(xl)>TB-0.02, von:p }; b.x1 = b.x0+(xl-b.x0)/AUF; if(!b.aus) this.lang++;
+    const h = this.reihe[n][0]; if(h?.bot){ const L = this.level; b.ab = (Math.random()+Math.random()-1)*(0.05+L.denk*0.3); b.patzt = Math.random()<0.018+L.fehler*0.13+(this.lang-1)*(0.004+L.fehler*0.012)+(hart ? 0.04 : 0);
+      // Seite wählen: weite Bälle müssen zurück zur Mitte, ab und zu vertut sich ein Bot
+      const q = n ? -1 : 1, w = Math.abs(b.x1)>0.35; b.seite = w ? -Math.sign(b.x1)*q : Math.random()<0.5 ? -1 : 1; if(Math.random()<0.012+L.fehler*0.09+this.lang*L.fehler*0.006) b.seite = -b.seite; }
   }
   _ballOrt(b=this.b){
-    const u = b.t/b.T, A = 0.7, x = b.x0+(b.x1-b.x0)*u, z = b.z0+(b.z1-b.z0)*u, k = b.hart ? 0.42 : 0.5+b.T*0.42; let y; if(u<A){ const v = u/A; y = b.y0+(TH+0.15-b.y0)*v+k*4*v*(1-v)*0.72; } else { const v = (u-A)/(1-A); y = TH+0.15+(HOCH-TH-0.15)*v+0.24*4*v*(1-v)*(v>1 ? 1.6 : 1); } return { x, y:Math.max(0.15,y), z, u, A };
+    const u = b.t/b.T, A = AUF, x = b.x0+(b.x1-b.x0)*u, z = b.z0+(b.z1-b.z0)*u, k = b.hart ? 0.42 : 0.5+b.T*0.42; let y; if(b.aus){ const v = u/1.0; y = v<1 ? b.y0+(0.15-b.y0)*v+k*3.2*v*(1-v) : 0.15+Math.abs(Math.sin((v-1)*7))*0.5*Math.exp(-(v-1)*2.5); return { x, y, z, u, A }; } if(u<A){ const v = u/A; y = b.y0+(TH+0.15-b.y0)*v+k*4*v*(1-v)*0.72; } else { const v = (u-A)/(1-A); y = TH+0.15+(HOCH-TH-0.15)*v+0.24*4*v*(1-v)*(v>1 ? 1.6 : 1); } return { x, y:Math.max(0.15,y), z, u, A };
   }
   /** Nach dem Schlag: hinten auf der anderen Seite anstellen. Im Duell bleibt jeder, wo er ist */
   _weiter(p, s){ if(this.duell) return; const l = this.reihe[s], i = l.indexOf(p); if(i>=0) l.splice(i,1); this.reihe[1-s].push(p); p.k++; p.warte = p.bot ? 0.08+this.level.denk*rnd(0.3,0.9) : 0; }
-  _schlag(p, ab){
-    const s = this.b.nach, a = Math.abs(ab), hart = a<=0.06, lahm = a>0.14, min = this.duell ? 0.56 : this.lebende().length===3 ? 0.95 : 0.8; this.tempoT = Math.max(min,this.tempoT*(this.duell ? 0.945 : 0.968)); p.stats.schlaege++; p.schw = 1; const o = this._ballOrt();
-    this._flug(p,s,this.tempoT*(hart ? 0.86 : lahm ? 1.14 : 1),hart); this._weiter(p,s); this.klang.ton(hart ? 980 : 760,0.06,{ art:'square', vol:0.08 }); this.klang.treffer(hart ? 0.4 : 0.05); if(hart){ p.stats.perfekt++; this.effekt.funken(o,['#ffd23f','#ffffff'],14,{ v:4, hoch:4 }); this.effekt.blitz(o,'#ffe9a0',2.4,0.16); this.jubel(0.35); }
-    if(p.m.human!=null){ this.zahl({ x:o.x, y:o.y+0.7, z:o.z },hart ? 'Perfekt!' : lahm ? (ab<0 ? 'Etwas früh' : 'Etwas spät') : 'Gut',hart ? '#ffd23f' : lahm ? '#cfe0ff' : '#8dffa8'); this.ruettel(hart ? 0.3 : 0.12); } if(this.lang%10===0){ this.jubel(1); this.banner(`${this.lang} Schläge!`,'',900,'#ffe08a'); }
+  /** d: -1 nach links, 1 nach rechts, immer aus der Sicht des Schlägers */
+  _schlag(p, ab, d=1){
+    const s = this.b.nach, a = Math.abs(ab), hart = a<=0.06, lahm = a>0.14, min = this.duell ? 0.56 : this.lebende().length===3 ? 0.95 : 0.8; this.tempoT = Math.max(min,this.tempoT*(this.duell ? 0.945 : 0.968)); p.stats.schlaege++; p.schw = 1; p.schD = d; const o = this._ballOrt(), xl = klemm(o.x,-2.2,2.2)+d*(s ? -1 : 1)*(WEIT+a*1.6);
+    this._flug(p,s,this.tempoT*(hart ? 0.86 : lahm ? 1.14 : 1),hart,xl); const aus = this.b.aus; this._weiter(p,s); this.klang.ton(hart ? 980 : 760,0.06,{ art:'square', vol:0.08 }); this.klang.treffer(hart ? 0.4 : 0.05); if(hart && !aus){ p.stats.perfekt++; this.effekt.funken(o,['#ffd23f','#ffffff'],14,{ v:4, hoch:4 }); this.effekt.blitz(o,'#ffe9a0',2.4,0.16); this.jubel(0.35); }
+    if(p.m.human!=null && !aus){ this.zahl({ x:o.x, y:o.y+0.7, z:o.z },hart ? 'Perfekt!' : lahm ? (ab<0 ? 'Etwas früh' : 'Etwas spät') : 'Gut',hart ? '#ffd23f' : lahm ? '#cfe0ff' : '#8dffa8'); this.ruettel(hart ? 0.3 : 0.12); } if(this.lang%10===0 && !aus){ this.jubel(1); this.banner(`${this.lang} Schläge!`,'',900,'#ffe08a'); }
   }
+  /** Der Schläger hat den Ball am Tisch vorbeigeschlagen. Er hat sich schon wieder angestellt, darum kein _weiter */
+  _vorbei(b){
+    const p = b.von, o = this._ballOrt(); this.alt = { ...b }; this.b = null; this.pause = 1.7; this.effekt.funken(o,['#ffffff','#ffb04a'],8,{ v:2 }); this.klang.ton(240,0.12,{ art:'sine', vol:0.14, zu:0.7 }); p.stats.aus++; this.zahl({ x:o.x, y:1.3, z:o.z },'Vorbei!','#ff8a94'); if(!p.alive) return; p.leben--;
+    if(p.leben>0){ this._leben(p,'Vorbeigeschlagen!'); return; } this._fliegt(p,'aus');
+  }
+  _leben(p, text){ this._herz(p); this.feed(`${p.m.name} verliert ein Leben`,p.m.color); this.klang.schlecht(); if(p.m.human!=null){ this.banner(text,'Noch ein Leben',1500,'#ffb0a0'); this.ruettel(0.6); } }
   _daneben(p){
-    const da = this.amTisch(p), s = this.b.nach, o = this._ballOrt(); this.b.tot = true; this.alt = { ...this.b }; this.b = null; this.pause = 1.7; this.effekt.funken(o,['#ffffff','#ffb04a'],8,{ v:2 }); p.grund_ = da ? 'verfehlt' : 'spaet'; p.leben--;
-    if(p.leben>0){ this._herz(p); this.feed(`${p.m.name} verliert ein Leben`,p.m.color); this.klang.schlecht(); p.schw = 1; if(p.m.human!=null){ this.banner(da ? 'Verfehlt!' : 'Zu spät am Tisch!','Noch ein Leben',1500,'#ffb0a0'); this.ruettel(0.6); } if(!this.duell) this._weiter(p,s); return; }
-    this.reihe[s] = this.reihe[s].filter(q=>q!==p); this.raus(p,p.grund_); const l = this.lebende();
+    const da = this.amTisch(p), s = this.b.nach, o = this._ballOrt(); this.b.tot = true; this.alt = { ...this.b }; this.b = null; this.pause = 1.7; this.effekt.funken(o,['#ffffff','#ffb04a'],8,{ v:2 }); p.leben--;
+    if(p.leben>0){ p.schw = 1; this._leben(p,da ? 'Verfehlt!' : 'Zu spät am Tisch!'); if(!this.duell) this._weiter(p,s); return; }
+    this._fliegt(p,da ? 'verfehlt' : 'spaet');
+  }
+  _fliegt(p, grund){
+    this.reihe = this.reihe.map(r=>r.filter(q=>q!==p)); this.raus(p,grund); const l = this.lebende();
     if(l.length===2 && !this.duell){ this.duell = true; this.pause = 2.6; for(const q of [0,1]) if(this.reihe[q].length===2){ const m = this.reihe[q].pop(); this.reihe[1-q].push(m); m.k++; } }
     // Seiten ausgleichen, damit nach jedem Schlag wieder jemand gegenüber steht
     for(const q of [0,1]) while(this.reihe[q].length>this.reihe[1-q].length+1){ const m = this.reihe[q].pop(); this.reihe[1-q].push(m); m.k++; }
@@ -111,12 +125,13 @@ export class RoundTheTable extends Schiene {
   /** Ein getroffener Läufer stolpert nur kurz, sonst wäre jeder Geister-Treffer das Aus */
   _betaeube(o, b){ super._betaeube?.(o,b); if(o.starr>0.5) o.starr = 0.5; }
   tat(p, w){
-    if(w[0]==='f'){ if(p.alive){ p.schw = 1; p.sperr = 0.4; } return; } if(w[0]!=='s') return; const [,nr,ab] = w.split(':').map(Number), b = this.b; if(!b || b.nr!==nr || !isFinite(ab) || this.dran()!==p || p.sperr>0 || p.starr>0) return; if(!this.amTisch(p)){ p.schw = 1; if(p.m.human!=null) this.zahl({ x:p.pos.x, y:2.6, z:p.pos.z },'Zu weit weg','#ff8a94'); return; } this._schlag(p,klemm(ab,FRUEH,SPAET));
+    if(w[0]==='f'){ if(p.alive){ p.schw = 1; p.sperr = 0.4; } return; } if(w[0]!=='s') return; const [,nr,ab,d] = w.split(':').map(Number), b = this.b; if(!b || b.nr!==nr || !isFinite(ab) || this.dran()!==p || p.sperr>0 || p.starr>0) return; if(!this.amTisch(p)){ p.schw = 1; if(p.m.human!=null) this.zahl({ x:p.pos.x, y:2.6, z:p.pos.z },'Zu weit weg','#ff8a94'); return; } this._schlag(p,klemm(ab,FRUEH,SPAET),d<0 ? -1 : 1);
   }
+  /** a: -1 nach links (Linksklick oder A), 1 nach rechts (Rechtsklick oder D) */
   druck(p, a){
-    if(a!==0 || !p.alive || p.geist) return; const b = this.b; if(!b || this.dran()!==p || p.sperr>0 || b.von===p) return; const ab = b.t-b.T; if(ab<-0.6 || ab>SPAET || b.weg_===p) return; if(ab<FRUEH){ this.will(p,'f'); this.zahl({ x:p.pos.x, y:2.7, z:p.pos.z },'Zu früh!','#ff8a94'); return; } b.weg_ = p; this.will(p,`s:${b.nr}:${ab.toFixed(3)}`); if(this.b===b) b.weg_ = null;
+    if(a!==-1 && a!==1 || !p.alive || p.geist) return; const b = this.b; if(!b || this.dran()!==p || p.sperr>0) return; const ab = b.t-b.T; if(ab<-0.6 || ab>SPAET || b.weg_===p) return; if(ab<FRUEH){ this.will(p,'f'); this.zahl({ x:p.pos.x, y:2.7, z:p.pos.z },'Zu früh!','#ff8a94'); return; } b.weg_ = p; this.will(p,`s:${b.nr}:${ab.toFixed(3)}:${a}`); if(this.b===b) b.weg_ = null;
   }
-  klick(){ const me = this._me(); if(me) this.druck(me,0); }
+  klick(x, y, e){ const me = this._me(); if(me) this.druck(me,istTouch() ? (x<0 ? -1 : 1) : e.button===2 ? 1 : -1); }
   zug(p, dt){
     const G = this.ziel_(p), rest = G-p.a, spielt = this.phase==='play', auto = !this.b; p.sperr -= dt; p.schw = Math.max(0,p.schw-dt*3.2); let lauf = false;
     if(spielt && !p.bot){ const i = this._mensch(p); lauf = hyp(i.x,i.z)>0.3; } if(p.bot){ p.warte -= dt; lauf = p.warte<=0; } if(auto && spielt && this.pause<1.3) lauf = true; if(p.starr>0) lauf = false;
@@ -127,13 +142,13 @@ export class RoundTheTable extends Schiene {
   // ----- Darstellung -----
   figur(p){
     const J = p.J; if(!J?.ArmR) return; if(p.kelle?.parent!==J.ArmR){ p.kelle = new THREE.Mesh(this.kG,new THREE.MeshStandardMaterial({ color:p.m.color, vertexColors:true, roughness:0.45 })); p.kelle.position.set(0,-0.34,0.06); p.kelle.castShadow = true; J.ArmR.add(p.kelle); }
-    const naechster = this.reihe[p.k&1][0]===p && !p.rennt, s = p.schw; if(s>0){ const u = 1-s; J.ArmR.rotation.x = -0.4-2.1*Math.sin(Math.min(1,u*1.7)*Math.PI*0.75); J.ArmR.rotation.z = -0.5+u; p.body.rotation.y += Math.sin(u*Math.PI)*0.5; } else if(naechster && this.phase==='play'){ J.ArmR.rotation.x = -1.15+Math.sin(this.t*5+p.i)*0.08; J.ArmR.rotation.z = 0.15; } else if(!p.rennt) J.ArmR.rotation.z = 0;
+    const naechster = this.reihe[p.k&1][0]===p && !p.rennt, s = p.schw; if(s>0){ const u = 1-s; J.ArmR.rotation.x = -0.4-2.1*Math.sin(Math.min(1,u*1.7)*Math.PI*0.75); J.ArmR.rotation.z = -0.5+u; p.body.rotation.y -= Math.sin(u*Math.PI)*0.75*(p.schD||1); } else if(naechster && this.phase==='play'){ J.ArmR.rotation.x = -1.15+Math.sin(this.t*5+p.i)*0.08; J.ArmR.rotation.z = 0.15; } else if(!p.rennt) J.ArmR.rotation.z = 0;
   }
   optik(dt){
     const t = this.t, b = this.b, cam = this._cam, B = this.ball; let o = null; if(b) o = this._ballOrt(); else if(this.alt && this.pause>0.8){ this.alt.t += dt; o = this._ballOrt(this.alt); } else this.alt = null;
     B.visible = this.fleck.visible = !!o; if(o){ B.position.set(o.x,o.y,o.z); const auf = Math.abs(o.z)<TL && Math.abs(o.x)<TB; this.fleck.position.set(o.x,auf ? TH+0.016 : 0.03,o.z); this.fleck.scale.setScalar(klemm(1.3-(o.y-TH)*0.3,0.5,1.3)); if(b){ if(!b.auf && o.u>=o.A){ b.auf = true; this.klang.ton(1250,0.045,{ art:'sine', vol:0.13 }); this.effekt.welle({ x:o.x, y:TH-0.04, z:o.z },b.hart ? '#ffd23f' : '#bff4ff',0.75,0.3); } this.effekt.hauch(o,b.hart ? '#ffb02e' : '#bff4ff',1,{ gross:b.hart ? 0.5 : 0.3, add:0.9, leben:b.hart ? 0.34 : 0.22, v:0.05, hoch:0, streu:0.02, a:0.6 }); } }
     const H = this.phase==='play' ? this.players.filter(p=>p.m.human!=null && p.alive) : []; this.ringe.forEach((r,i)=>{ const p = H[i], an = !!b && !!p && this.dran()===p && b.weg_!==p; r.visible = an; if(!an) return; const e = this._ballOrt({ ...b, t:b.T }), re = b.T-b.t, { i:I, a:A } = r.userData; r.position.set(e.x,e.y,e.z); r.quaternion.copy(cam.quaternion); A.scale.setScalar(Math.max(0.36,0.45+Math.max(-0.1,re)*1.5)); const nah = Math.abs(re)<0.1; A.material.color.set(nah ? '#ffe04a' : re<0 ? '#ff5a5a' : '#4fe8c8').multiplyScalar(nah ? 2.2 : 1.6); A.material.opacity = klemm(1.25-re*0.7,0.25,1); I.material.opacity = nah ? 1 : 0.75; });
-    const me = this._me(), E = this.dranEl; if(E){ const an = this.phase==='play' && !!me && me.alive && !this.zweiMenschen(); let tx = '', k = ''; if(an){ const rest = this.ziel_(me)-me.a, dran = b && this.dran()===me, bald = this.reihe[me.k&1][0]===me; if(b && rest>0.06 && !me.rennt){ tx = istTouch() ? 'Joystick: Renn!' : 'W halten: Renn!'; k = 'renn'; } else if(dran){ tx = istTouch() ? 'Tippen!' : 'Schlagen!'; k = b.T-b.t<0.22 ? 'jetzt' : ''; } else if(bald && b && !this.duell) tx = 'Gleich bist du dran'; } E.classList.toggle('hidden',!tx); if(tx && E.textContent!==tx) E.textContent = tx; E.className = 'ru-dran '+k+(tx ? '' : ' hidden'); }
+    const me = this._me(), E = this.dranEl; if(E){ const an = this.phase==='play' && !!me && me.alive && !this.zweiMenschen(); let tx = '', k = ''; if(an){ const rest = this.ziel_(me)-me.a, dran = b && this.dran()===me, bald = this.reihe[me.k&1][0]===me; if(b && rest>0.06 && !me.rennt){ tx = istTouch() ? 'Joystick: Renn!' : 'W halten: Renn!'; k = 'renn'; } else if(dran){ tx = istTouch() ? '<kbd>◀ Links tippen</kbd><kbd>Rechts tippen ▶</kbd>' : '<kbd>◀ Linksklick</kbd><kbd>Rechtsklick ▶</kbd>'; k = b.T-b.t<0.22 ? 'jetzt' : ''; } else if(bald && b && !this.duell) tx = 'Gleich bist du dran'; } E.classList.toggle('hidden',!tx); if(tx && this._dt!==tx) E.innerHTML = this._dt = tx; E.className = 'ru-dran '+k+(tx ? '' : ' hidden'); }
     const d = this.dran(); for(const p of this.players) p.chip.classList.toggle('dran',p===d && p.alive); for(const m of this.tafeln) m.userData.set(String(this.lang),this.duell ? '#ffd23f' : '#4fe8c8',this.duell ? 'Duell' : 'Ballwechsel');
     this.himmel.material.uniforms.uT.value = this.stadt.material.uniforms.uT.value = this.autos.material.uniforms.uT.value = t; this.sw.userData.tick(t); this.fans.userData.tick(t,dt);
   }

@@ -134,20 +134,20 @@ export class DoorChaos extends Schiene {
   platz(i){ return { x:i*BAHN, z:START, y:0, face:Math.PI }; }
   bereitgestellt(){
     const recht = TUEREN.map(n=>(Math.random()*n)|0);
-    for(const p of this.players){ Object.assign(p, { r:0, st:'wahl', tt:0, tuer:-1, gag:-1, mark:0, rang:0, probiert:TUEREN.map(()=>[]), recht, beutel:mische([0,1,2,3,4,5,6,7]), fig:{ x:0, z:START, y:0, rx:0, rz:0, sy:1, sz:1 }, wart:0, stand_:0 }); p.wart = this._denk(p); }
+    for(const p of this.players){ Object.assign(p, { r:0, st:'wahl', tt:0, tuer:-1, gag:-1, mark:0, ankunft:0, probiert:TUEREN.map(()=>[]), recht, beutel:mische([0,1,2,3,4,5,6,7]), fig:{ x:0, z:START, y:0, rx:0, rz:0, sy:1, sz:1 }, wart:0, stand_:0 }); p.wart = this._denk(p); }
     this.sk.querySelectorAll('i').forEach(e=>e.remove()); for(const p of this.players){ const e = p.sk = document.createElement('i'); e.style.setProperty('--c',p.m.color); if(p.m.skin) e.style.backgroundImage = `url(${thumbUrl(p.m.skin)})`; if(p.m.human!=null) e.className = 'ich'; this.sk.append(e); }
     const zwei = this.players.filter(p=>p.m.human!=null); this.zeigt = zwei.length ? zwei.slice(0,2) : [this.players[0]]; if(this.zeigt.length>1 && !this.bahnen[1]){ const b = new Bahn(this); this.buehne.add(b.g); this.bahnen.push(b); }
   }
   _denk(p){ const L = this.level; return rnd(0.35,0.8)+L.denk*rnd(0.8,3.4); }
   weit(p){ if(p.st==='ziel') return 4; const u = p.st==='durch' ? klemm(p.tt/T_DURCH,0,1) : 0; return p.r+Math.min(0.98,p.probiert[p.r].filter(Boolean).length*0.0+u); }
   rundenPunkte(p){ return this.players.length-this._rangVon(p); }
-  _rangVon(p){ return p.rang || 1+this.players.filter(o=>o.rang || o!==p && !o.rang && (this.weit(o)>this.weit(p)+1e-6)).length; }
+  _rangVon(p){ return p.ankunft || 1+this.players.filter(o=>o.ankunft || o!==p && !o.ankunft && (this.weit(o)>this.weit(p)+1e-6)).length; }
   _werten(){ super._werten(); for(const p of this.players){ p.pkt.hidden = false; p.pkt.textContent = '#'+this._rangVon(p); } }
   rundeText(w){ return [w[0].m.name, 'ist zuerst durch alle Türen!']; }
   statusText(me){ const p = me || this.zeigt?.[0]; if(this.frist>0) return [`Noch ${Math.ceil(this.frist)} Sekunden für die anderen`,this.frist<5]; return p.st==='ziel' ? 'Geschafft!' : `Raum ${p.r+1} von 4 · ${TUEREN[p.r]} Türen, eine ist richtig`; }
   spannung(){ return klemm(Math.max(0,...this.players.map(p=>this.weit(p)))/4,0,1); }
   regie(dt){
-    if(this.frist>0){ this.frist -= dt; } const fertig = this.players.filter(p=>p.st==='ziel'); if(fertig.length && (this.frist<=0 || fertig.length>=this.players.length)){ const s = fertig.find(p=>p.rang===1); if(this.players.every(p=>p.st!=='ziel' || p.tt>1.9)) this.rundeVorbei([s]); }
+    if(this.frist>0){ this.frist -= dt; } const fertig = this.players.filter(p=>p.st==='ziel'); if(fertig.length && (this.frist<=0 || fertig.length>=this.players.length)){ const s = fertig.find(p=>p.ankunft===1); if(this.players.every(p=>p.st!=='ziel' || p.tt>1.9)) this.rundeVorbei([s]); }
   }
   tat(p, w){ const d = parseInt(w,10), n = TUEREN[p.r]; if(this.phase!=='play' || p.st!=='wahl' || !(d>=0 && d<n) || p.probiert[p.r][d]) return; p.tuer = d; p.mark = d; p.st = 'hin'; p.tt = 0; p.vonX = p.fig.x; p.vonZ = p.fig.z; }
   zug(p, dt){
@@ -158,14 +158,14 @@ export class DoorChaos extends Schiene {
     else if(p.st==='gag'){ this._gagPos(p,F,zr); if(p.tt>=T_GAG){ p.st = 'zur'; p.tt = 0; p.vonX = F.x; p.vonZ = F.z; if(this.da(p)) this.klang.rausch(0.12,{ vol:0.2, f:500, bis:90 }); } }
     else if(p.st==='zur'){ const u = klemm(p.tt/T_ZUR,0,1), k = weich(u), ax = F.x, az = F.z; F.x = p.vonX*(1-k); F.z = p.vonZ+(zr+START-p.vonZ)*k; const l = Math.hypot(F.x-ax,F.z-az); if(l>0.02){ p.face = Math.atan2(F.x-ax,F.z-az); p.moving = true; v = 7; } if(u>=1){ p.st = 'wahl'; p.tt = 0; p.gag = -1; p.tuer = -1; const n = TUEREN[p.r]; for(let i=0;i<n && p.probiert[p.r][p.mark];i++) p.mark = (p.mark+1)%n; } }
     else if(p.st==='durch'){ const u = klemm(p.tt/T_DURCH,0,1), nz = zr-P+(p.r===3 ? 5.2 : START); F.z = p.vonZ+(nz-p.vonZ)*u; F.x = p.vonX*(1-weich((u-0.45)/0.55)); p.face = Math.PI+(p.vonX ? Math.sign(p.vonX)*0.5*Math.sin(weich((u-0.45)/0.55)*Math.PI) : 0); p.moving = true; v = 9; if(u>=1) this._weiter(p); }
-    else if(p.st==='ziel'){ const u = klemm(p.tt/T_REIHE,0,1), k = u*(2-u), x = xZiel(p.rang), ax = F.x, az = F.z; F.x = p.vonX+(x-p.vonX)*k; F.z = p.vonZ+(zr+1.4-p.vonZ)*k; if(u<1){ p.face = Math.atan2(F.x-ax,F.z-az); p.moving = true; v = 7; } else { p.face = 0; F.y = Math.abs(Math.sin((p.tt-T_REIHE)*6))*0.5*Math.max(0.35,1-(p.tt-T_REIHE)*0.12); } }
+    else if(p.st==='ziel'){ const u = klemm(p.tt/T_REIHE,0,1), k = u*(2-u), x = xZiel(p.ankunft), ax = F.x, az = F.z; F.x = p.vonX+(x-p.vonX)*k; F.z = p.vonZ+(zr+1.4-p.vonZ)*k; if(u<1){ p.face = Math.atan2(F.x-ax,F.z-az); p.moving = true; v = 7; } else { p.face = 0; F.y = Math.abs(Math.sin((p.tt-T_REIHE)*6))*0.5*Math.max(0.35,1-(p.tt-T_REIHE)*0.12); } }
     p.pos.x = this.bx(p)+F.x; p.pos.z = F.z; p.y = 0; p.vel.set(0,0,v);
   }
   _weiter(p){
     p.r++; p.tt = 0; p.tuer = -1; p.mark = 0; p.wart = this._denk(p)*0.8;
-    if(p.r<4){ p.st = 'wahl'; return; } p.st = 'ziel'; p.rang = ++this.rang; p.vonX = p.fig.x; p.vonZ = p.fig.z; p.c.cheer(); p.pkt.hidden = false; this.stand(p,'#'+p.rang); this.feed(p.rang===1 ? `${p.m.name} ist als Erster durch!` : `${p.m.name} ist auf Platz ${p.rang}`,p.m.color); if(p.rang===1) this.frist = FRIST;
+    if(p.r<4){ p.st = 'wahl'; return; } p.st = 'ziel'; p.ankunft = ++this.rang; p.vonX = p.fig.x; p.vonZ = p.fig.z; p.c.cheer(); p.pkt.hidden = false; this.stand(p,'#'+p.ankunft); this.feed(p.ankunft===1 ? `${p.m.name} ist als Erster durch!` : `${p.m.name} ist auf Platz ${p.ankunft}`,p.m.color); if(p.ankunft===1) this.frist = FRIST;
     const h = this._gastgeber(p); if(h && h!==p){ this.klang.gut(); this.effekt.konfetti({ x:this._ox(h)+p.fig.x, y:3, z:p.pos.z+(this.bahnen[this.zeigt.indexOf(h)]?.zz||0) },26); }
-    if(this.da(p)){ this.klang.finale(); this.effekt.konfetti({ x:p.pos.x, y:3, z:p.pos.z },70); this.banner(p.rang===1 ? 'Erster!' : `Platz ${p.rang}`,p.rang===1 ? 'Durch alle Türen' : 'Geschafft',1800,p.rang===1 ? '#ffd23f' : ''); } else if(p.rang===1) this.klang.alarm();
+    if(this.da(p)){ this.klang.finale(); this.effekt.konfetti({ x:p.pos.x, y:3, z:p.pos.z },70); this.banner(p.ankunft===1 ? 'Erster!' : `Platz ${p.ankunft}`,p.ankunft===1 ? 'Durch alle Türen' : 'Geschafft',1800,p.ankunft===1 ? '#ffd23f' : ''); } else if(p.ankunft===1) this.klang.alarm();
   }
   /** In wessen Bahn ist p gerade zu sehen? In der eigenen, oder als Gast im Ziel eines Spielers, der schon dort steht. Nur für die Anzeige */
   _gastgeber(p){ if(this.zeigt.includes(p)) return p; if(p.st!=='ziel' && !(p.st==='durch' && p.r===3 && p.tt>T_DURCH*0.3)) return null; return this.zeigt.find(q=>q.st==='ziel') || null; }

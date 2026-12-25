@@ -54,7 +54,7 @@ export const MINISPIELE = [
     lade:()=>import('./nah.js').then(m=>m.CloseUp), ausblenden:g=>[kulisse(g)] },
   { id:'strecke', name:'Blindlauf', min:2, max:8, text:'50 Meter laufen, aber die Markierungen hören bei 15 auf. Wer hat das beste Gefühl?',
     lade:()=>import('./strecke.js').then(m=>m.BlindRun), ausblenden:g=>[kulisse(g)] },
-  { id:'hantel', name:'Muskelprobe', min:2, max:8, text:'Halte die Hantel oben, sie wird immer schwerer! Balance, Rhythmus, Power.',
+  { id:'hantel', name:'Muskelprobe', min:2, max:8, text:'Halte die Hantel oben, sie wird immer schwerer! Reaktion, Rhythmus, Power.',
     lade:()=>import('./hantel.js').then(m=>m.DumbbellHold), ausblenden:g=>[kulisse(g)] },
   { id:'rundlauf', name:'Rundlauf', min:2, max:8, text:'Schlagen, um den Tisch rennen, anstellen. Wer den Ball verfehlt, ist raus!',
     lade:()=>import('./rundlauf.js').then(m=>m.RoundTheTable), ausblenden:g=>[kulisse(g)] },

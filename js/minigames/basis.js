@@ -378,6 +378,8 @@ export class Basis {
       sprung = k.has('Space') || T.j; aktion = M.down || M.klick || k.has('KeyF') || T.d; extra = M.rechts || M.rklick || k.has('KeyE') || T.b; duck = k.has('ShiftLeft') || k.has('KeyC') || !!T.u; wurf = wurf || M.down || M.klick || T.d || T.j; if(T.active){ x = T.x; z = T.z; } M.klick = M.rklick = false;
     }
     if(set===1 || solo){ if(k.has('ArrowLeft')) x--; if(k.has('ArrowRight')) x++; if(k.has('ArrowUp')) z--; if(k.has('ArrowDown')) z++; sprung = sprung || k.has('Enter') || k.has('NumpadEnter'); aktion = aktion || k.has('ShiftRight') || k.has('Numpad0'); extra = extra || k.has('Slash'); if(this.I.ducken && k.has('Slash')) duck = true; }
+    // Gemeinsame Kamera für zwei Spieler an einem Gerät steht bei -z und schaut nach +z: Tasten umdrehen, damit D auch im Bild rechts ist
+    if(!this._third() && (!this.kamera || this.I.zweiDreh) && (this.I.vorn ?? 1)>0){ x = -x; z = -z; }
     let ziel = null; if(set===0 && this._third()){ const f = this._camFwd(), rx = -f.z, rz = f.x, a = -z*f.x+x*rx, b = -z*f.z+x*rz; x = a; z = b; if(!istTouch()) ziel = f; }
     const l = Math.hypot(x,z); if(l>1){ x/=l; z/=l; } return { x, z, aktion, sprung, extra, duck, ziel, wurf, hoch:G.hoch };
   }

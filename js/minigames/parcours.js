@@ -9,7 +9,7 @@ import { mische } from './netz.js';
 import { V, rnd, pick, TAU, himmel, neonstadt, verkehr, scheinwerfer, zuschauer, schild, licht, neon, stoff, klotz, teil, fuege, mat4, leinwand, rr, SCHRIFT } from './kulisse.js';
 
 export const INFO = {
-  id:'parcours', name:'Hindernislauf', kategorie:'Alle gegen alle', spieler:[2,8], ort:'Skyline-Parcours', akzent:'#2ff0d0', musik:'parcours',
+  id:'parcours', zweiDreh:true, name:'Hindernislauf', kategorie:'Alle gegen alle', spieler:[2,8], ort:'Skyline-Parcours', akzent:'#2ff0d0', musik:'parcours',
   regeln:'Renn als Erster durchs Ziel. Spring über Drehbalken und Laser, weich Hämmern aus und hol dir Items. Wer fällt, startet am letzten Tor neu. Wer im Ziel ist, spukt als Geist weiter.',
   tempo:7.4, sprung:8.4, schwer:21, ausscheiden:false, finale:false, geist:{ text:'Schockkugel', cd:4, kreis:6, weit:1e9, tempo:15 }, keinFall:true, tod:-1e9, neigung:0.36, sicht:66, zoom:{ start:7.8, max:18 }, flug:{ r:24, h:13, blick:0 }, staub:'#8ffff0', luft:24,
   tasten:{ d:'Item einsetzen', D:'ITEM', b:'Hechtsprung', B:'HECHT' }, nachlauf:3, tafel:'Zieleinlauf', rundenText:'Je früher im Ziel, desto mehr Punkte. Jede Runde kommt eine andere Karte.',
