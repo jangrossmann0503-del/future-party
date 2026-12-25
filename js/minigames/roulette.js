@@ -15,7 +15,7 @@ export const INFO = {
   tasten:{ d:'Schubsen', D:'SCHUBS', b:'Reinschauen', B:'SCHAUEN' },
   anleitung:[ { title:'Such dir eine Kammer', text:'Oben steht, wie viele geladen sind. In jede Kammer passen höchstens zwei.' }, { title:'Reinschauen', text:'Mit E siehst du einmal, ob deine Kammer geladen ist. Nur du siehst es, also bluff ruhig.' }, { title:'Gold', text:'Die goldene Kammer bringt einen Extrapunkt, ist aber doppelt so oft geladen.' } ],
   css:`.mg.bs .ro{position:absolute;left:50%;top:126px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;padding:8px 20px 8px 10px;border-radius:20px;background:rgba(28,12,30,.86);border:2px solid rgba(255,190,110,.45);box-shadow:0 10px 34px rgba(10,2,24,.5)}
-  .mg.bs .ro svg{width:74px;height:74px;flex:none} .mg.bs .ro b{display:block;font:900 clamp(18px,2.2vw,26px)/1.1 Unbounded,Rubik,sans-serif;color:#fff} .mg.bs .ro span{display:block;margin-top:3px;font-weight:600;font-size:14px;color:#ffd9b0} .mg.bs.roulette .mg-banner{top:44%}
+  .mg.bs .ro svg{width:74px;height:74px;flex:none} .mg.bs .ro b{display:block;font:900 clamp(18px,2.2vw,26px)/1.1 Unbounded,Rubik,sans-serif;color:#fff} .mg.bs .ro span{display:block;margin-top:3px;font-weight:600;font-size:14px;color:#ffd9b0} body .mg.bs.roulette .mg-banner{top:41%!important}
   @media(max-width:700px){.mg.bs .ro{top:172px;padding:6px 14px 6px 8px} .mg.bs .ro svg{width:54px;height:54px}}`,
 };
 const R = 10, RING = 6.1, KR = 1.95, RAND = 8.75, NABE = 1.95, K = 6, LADEN = 1.7, ZU = 0.8, SPAEH = 1, STOSS = 2.2;
