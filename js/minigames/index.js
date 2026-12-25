@@ -54,6 +54,10 @@ export const MINISPIELE = [
     lade:()=>import('./tueren.js').then(m=>m.DoorChaos), ausblenden:g=>[kulisse(g)] },
   { id:'nah', name:'Nah dran', min:2, max:8, text:'Riesig vergrößert, die Kamera zoomt heraus: Was ist das?',
     lade:()=>import('./nah.js').then(m=>m.CloseUp), ausblenden:g=>[kulisse(g)] },
+  { id:'strecke', name:'Blindlauf', min:2, max:8, text:'50 Meter laufen, aber die Markierungen hören bei 15 auf. Wer hat das beste Gefühl?',
+    lade:()=>import('./strecke.js').then(m=>m.BlindRun), ausblenden:g=>[kulisse(g)] },
+  { id:'hantel', name:'Muskelprobe', min:2, max:8, text:'Halte die Hantel oben, sie wird immer schwerer! Balance, Rhythmus, Power.',
+    lade:()=>import('./hantel.js').then(m=>m.DumbbellHold), ausblenden:g=>[kulisse(g)] },
 ];
 export const minispiel = id => MINISPIELE.find(m=>m.id===id);
 
