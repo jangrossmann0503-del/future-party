@@ -1,7 +1,7 @@
 // Minispiel „Hindernislauf“ (alle gegen alle, 2–8 Spieler): ein schwebender Parcours hoch über der Stadt.
 // Vier Karten (Skyline, Zuckerland, Lavaschlucht, Polarnacht) mit eigenen Abschnitten, jede Runde eine andere, neun Abschnitte frisch gemischt.
 // Wer fällt, kommt am letzten Tor zurück. Fragezeichenwürfel geben kleine Helfer, mit dem Hechtsprung rettet man sich über Kanten.
-// Wer im Ziel ist, feiert kurz und fliegt dann als Geist zurück, um die anderen mit Wasserbomben zu ärgern.
+// Wer im Ziel ist, feiert kurz und fliegt dann als Geist zurück, um die anderen mit Schockkugeln zu ärgern.
 // Alle Hindernisse sind reine Funktionen der Zeit `kt`: So können Bots vorausschauen, und online rechnet jedes Gerät dasselbe.
 import * as THREE from 'three';
 import { Basis, klemm, hyp, winkel, weich } from './basis.js';
@@ -11,9 +11,9 @@ import { V, rnd, pick, TAU, himmel, neonstadt, verkehr, scheinwerfer, zuschauer,
 export const INFO = {
   id:'parcours', name:'Hindernislauf', kategorie:'Alle gegen alle', spieler:[2,8], ort:'Skyline-Parcours', akzent:'#2ff0d0', musik:'parcours',
   regeln:'Renn als Erster durchs Ziel. Spring über Drehbalken und Laser, weich Hämmern aus und hol dir Items. Wer fällt, startet am letzten Tor neu. Wer im Ziel ist, spukt als Geist weiter.',
-  tempo:7.4, sprung:8.4, schwer:21, ausscheiden:false, finale:false, geist:{ text:'Wasserbombe', cd:4, kreis:6, weit:1e9, wucht:6, tempo:15 }, keinFall:true, tod:-1e9, neigung:0.36, sicht:66, zoom:{ start:7.8, max:18 }, flug:{ r:24, h:13, blick:0 }, staub:'#8ffff0', luft:24,
+  tempo:7.4, sprung:8.4, schwer:21, ausscheiden:false, finale:false, geist:{ text:'Schockkugel', cd:4, kreis:6, weit:1e9, tempo:15 }, keinFall:true, tod:-1e9, neigung:0.36, sicht:66, zoom:{ start:7.8, max:18 }, flug:{ r:24, h:13, blick:0 }, staub:'#8ffff0', luft:24,
   tasten:{ d:'Item einsetzen', D:'ITEM', b:'Hechtsprung', B:'HECHT' }, nachlauf:3, tafel:'Zieleinlauf', rundenText:'Je früher im Ziel, desto mehr Punkte. Jede Runde kommt eine andere Karte.',
-  anleitung:[ { title:'Renn ins Ziel', text:'Jede Runde eine andere Karte. Wer fällt, startet am letzten Tor.' }, { title:'Items', text:'Lauf durch die Würfel und setz das Item mit Linksklick ein.' }, { title:'Spuken', text:'Im Ziel wirst du zum Geist und wirfst Wasserbomben auf alle, die noch laufen.' } ],
+  anleitung:[ { title:'Renn ins Ziel', text:'Jede Runde eine andere Karte. Wer fällt, startet am letzten Tor.' }, { title:'Items', text:'Lauf durch die Würfel und setz das Item mit Linksklick ein.' }, { title:'Spuken', text:'Im Ziel wirst du zum Geist und betäubst mit Schockkugeln alle, die noch laufen.' } ],
   css:`.mg.bs .pc{position:absolute;left:50%;top:128px;transform:translateX(-50%);width:min(52vw,460px);height:8px;border-radius:9px;background:rgba(10,10,38,.6);border:1px solid rgba(255,255,255,.2)} .mg.bs .pc i{position:absolute;top:50%;width:14px;height:14px;margin:-8px 0 0 -8px;border-radius:50%;background:var(--c);border:2px solid rgba(8,8,30,.85)} .mg.bs .pc i.ich{width:20px;height:20px;margin:-11px 0 0 -11px;border-color:#fff;z-index:2} .mg.bs .pc u{position:absolute;top:0;width:2px;height:100%;background:rgba(255,255,255,.35)} @media(max-width:700px){.mg.bs .pc{top:178px;width:80vw}}`,
 };
 const TOR = 6, HECHT = 2.4, TEILE = 9, JUBEL = 2.6, REST = 25, TX = 1.35, FARBEN = ['#2ff0d0','#ff5fa2','#ffc93c','#8f7bff','#4fb4ff','#ff8a4a'];
@@ -79,7 +79,7 @@ export class Parcours extends Basis {
     this.zielG = this._platte([[0,9,15,18,'#ffc93c']]); this._bogen(this.zielG, 2, '#ff5fa2', 14.4, 8.4); const zs = schild(8.5,2.2,'ZIEL','#ffc93c',{}); zs.position.set(0,7.2,1.8); zs.rotation.y = Math.PI; this.zielG.add(zs); const kar = new THREE.Mesh(new THREE.PlaneGeometry(13.6,2.4), new THREE.MeshBasicMaterial({ map:leinwand(544,96,(g)=>{ for(let y=0;y<4;y++) for(let x=0;x<23;x++){ g.fillStyle = (x+y)%2 ? '#ffffff' : '#1a1440'; g.fillRect(x*24,y*24,24,24); } }) })); kar.rotation.x = -Math.PI/2; kar.position.set(0,0.02,2); this.zielG.add(kar); this.buehne.add(this.zielG);
     // Schwebende Tribünen neben der Strecke
     const orte = [], T = [], G = []; for(let z=-4;z<285;z+=26) for(const sx of [-1,1]) for(let r=0;r<2;r++){ const x = sx*(12.5+r*1.7), y = -1.4+r*0.95; T.push(teil(klotz(1.7,1.0,17,0.3), '#5a55c8', mat4(x,y-1,z+8.5))); G.push(teil(new THREE.BoxGeometry(0.08,0.08,17), sx>0 ? '#ff5fa2' : '#2ff0d0', mat4(x-sx*0.86,y,z+8.5), 1.8)); for(let i=0;i<13;i++) if(Math.random()<0.85) orte.push({ x, y, z:z+0.9+i*1.27, a:sx>0 ? -Math.PI/2 : Math.PI/2 }); }
-    w.add(new THREE.Mesh(fuege(T),M.leib), new THREE.Mesh(fuege(G),M.glut)); this.fans = zuschauer(orte, ['#ff5fa2','#2ff0d0','#ffd23f','#ffffff','#8f7bff']); w.add(this.fans); this.jubel = k=>this.fans.userData.jubel(k);
+    w.add(new THREE.Mesh(fuege(T),M.leib), new THREE.Mesh(fuege(G),M.glut)); this.fans = zuschauer(orte, { klein:true }); w.add(this.fans); this.jubel = k=>this.fans.userData.jubel(k);
     // Fragezeichenwürfel und Schildblasen
     const qt = leinwand(256,256,(g,W)=>{ const v = g.createLinearGradient(0,0,W,W); v.addColorStop(0,'#ff5fa2'); v.addColorStop(0.5,'#8f7bff'); v.addColorStop(1,'#2ff0d0'); g.fillStyle = v; g.fillRect(0,0,W,W); g.lineWidth = 18; g.strokeStyle = '#ffffff'; rr(g,12,12,W-24,W-24,40); g.stroke(); g.fillStyle = '#fff'; g.font = `900 170px ${SCHRIFT}`; g.textAlign = 'center'; g.fillText('?',W/2,190); });
     const qg = new THREE.BoxGeometry(1.15,1.15,1.15), qm = new THREE.MeshStandardMaterial({ map:qt, emissive:'#ffffff', emissiveMap:qt, emissiveIntensity:0.55, roughness:0.25, transparent:true, opacity:0.94 }); this.wuerfel = Array.from({ length:12 },()=>{ const o = new THREE.Mesh(qg,qm); o.castShadow = true; this.buehne.add(o); return { o, x:0, z:0, weg:0 }; });

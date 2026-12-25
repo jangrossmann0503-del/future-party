@@ -2,6 +2,8 @@
 // Jedes Spiel stellt sich daraus mit eigenen Farben seine Welt zusammen. Bewegung läuft fast nur in Shadern, das hält die Spiele flüssig.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mische } from './netz.js';
+import { FANS, FANS_KLEIN } from './fans-daten.js';
 
 export const V = (x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 export const rnd = (a,b)=>a + Math.random()*(b-a);
@@ -89,19 +91,29 @@ export function scheinwerfer(liste, { r=90, y=-30, lang=170, breit=13, stark=0.2
   grp.userData.tick = t=>l.forEach((m,i)=>m.rotation.set(Math.sin(t*0.32+i*1.7)*0.42, 0, Math.cos(t*0.27+i*2.3)*0.42)); return grp;
 }
 
-/** Zuschauer-Roboter: orte [{x,y,z,a}] (a = Blickrichtung), hüpfen im Shader. jubel(k) macht sie wilder */
-export function zuschauer(orte, farben=['#ff5fa2','#4fe3ff','#ffd23f','#7cff9b','#b98bff','#ff8a3d']){
-  const S = (r,w=10,h=7)=>new THREE.SphereGeometry(r,w,h);
-  const g = fuege([ teil(new THREE.CapsuleGeometry(0.36,0.42,3,10), '#ffffff', mat4(0,0.6,0)), teil(S(0.36), '#eef1ff', mat4(0,1.38,0, 0,0,0, 1,0.86,0.95)), teil(S(0.3), '#0b0f26', mat4(0,1.4,0.1, 0,0,0, 0.95,0.6,0.95)),
-    teil(S(0.05,6,5), '#8ff6ff', mat4(-0.11,1.42,0.37), 2), teil(S(0.05,6,5), '#8ff6ff', mat4(0.11,1.42,0.37), 2), teil(new THREE.CapsuleGeometry(0.09,0.42,2,6), '#ffffff', mat4(-0.5,1.05,0.05, 0,0,0.5)), teil(new THREE.CapsuleGeometry(0.09,0.42,2,6), '#ffffff', mat4(0.5,1.05,0.05, 0,0,-0.5)) ]);
-  const u = { uT:{ value:0 }, uJ:{ value:0 } }, mt = new THREE.MeshLambertMaterial({ vertexColors:true });
-  mt.onBeforeCompile = s=>{ Object.assign(s.uniforms, u); s.vertexShader = 'uniform float uT,uJ;\n'+s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-    float zz=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9,78.2)))*437.5), hp=abs(sin(uT*(2.6+zz*2.2+uJ*3.)+zz*20.)); transformed.y+=hp*(.10+uJ*.55); transformed.x+=sin(uT*(1.6+zz)+zz*9.)*.10*position.y; if(abs(position.x)>.40) transformed.y+=uJ*.35*abs(sin(uT*9.+zz*30.+position.x));`); };
-  mt.customProgramCacheKey = ()=>'kl-zuschauer';
-  const m = new THREE.InstancedMesh(g, mt, orte.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
-  orte.forEach((o,i)=>{ const s = o.s || rnd(0.85,1.15); m.setMatrixAt(i, M.compose(V(o.x,o.y,o.z), q.setFromAxisAngle(V(0,1,0), o.a), V(s,s,s))); m.setColorAt(i, c.set(pick(farben))); }); m.frustumCulled = false;
-  m.userData = { u, j:0, ziel:0, jubel(k=1){ this.ziel = Math.max(this.ziel, k); }, tick(t, dt){ this.ziel = Math.max(0, this.ziel-dt*0.5); this.j += (Math.min(1,this.ziel)-this.j)*Math.min(1,dt*4); u.uJ.value = this.j; this.takt = (this.takt||0)+dt; u.uT.value = this.takt; } };
-  return m;
+/** Zuschauer: die echten Skins aus dem Spiel als einfache Fassungen (fans-daten.js), ein InstancedMesh je Skin. Sie wippen, und beim Jubel reißen sie die Arme hoch.
+ *  orte: [{ x, y, z, a, s? }], a = Blickrichtung. klein: noch einfachere Figuren für große Stadien. Gibt eine Gruppe zurück, userData.jubel(k) und userData.tick(t,dt) */
+export function zuschauer(orte, { klein=false }={}){
+  const u = { uT:{ value:0 }, uJ:{ value:0 } }, grp = new THREE.Group(), ids = Object.keys(FANS), M = new THREE.Matrix4(), q = new THREE.Quaternion(), O = V(0,1,0), je = ids.map(()=>[]);
+  // Reihum aus einem gemischten Stapel, damit nicht zwei gleiche nebeneinander sitzen
+  let st = []; for(const o of orte){ if(!st.length) st = mische(ids.map((_,i)=>i)); je[st.pop()].push(o); }
+  je.forEach((l,k)=>{ if(!l.length) return; const m = new THREE.InstancedMesh(fanGeo(ids[k],klein), fanStoff(u), l.length); l.forEach((o,i)=>{ const s = (o.s || rnd(0.9,1.1))*0.98; m.setMatrixAt(i, M.compose(V(o.x,o.y,o.z), q.setFromAxisAngle(O, o.a), V(s,s,s))); }); m.frustumCulled = false; grp.add(m); });
+  grp.userData = { u, j:0, ziel:0, jubel(k=1){ this.ziel = Math.max(this.ziel, k); }, tick(t, dt){ this.ziel = Math.max(0, this.ziel-dt*0.5); this.j += (Math.min(1,this.ziel)-this.j)*Math.min(1,dt*4); u.uJ.value = this.j; this.takt = (this.takt||0)+dt; u.uT.value = this.takt; } };
+  return grp;
+}
+const FAN_GEO = new Map();
+function fanGeo(id, klein){
+  const key = id+(klein ? '-k' : ''), alt = FAN_GEO.get(key); if(alt) return alt.clone(); const b = Uint8Array.from(atob((klein ? FANS_KLEIN : FANS)[id]), c=>c.charCodeAt(0)), d = new DataView(b.buffer), n = d.getUint16(0,true), z = d.getUint16(2,true), F = k=>new Float32Array(n*k), P = F(3), J = F(3), N = F(3), C = F(3), I = new Uint16Array(z);
+  for(let i=0;i<n;i++){ const a = 4+i*18; for(let k=0;k<3;k++){ P[i*3+k] = d.getInt16(a+k*2,true)/8000; J[i*3+k] = d.getInt16(a+6+k*2,true)/8000; N[i*3+k] = d.getInt8(a+12+k)/127; C[i*3+k] = (d.getUint8(a+15+k)/255)**2; } } for(let i=0;i<z;i++) I[i] = d.getUint16(4+n*18+i*2,true);
+  const g = new THREE.BufferGeometry(); for(const [k,v] of [['position',P],['aJubel',J],['normal',N],['color',C]]) g.setAttribute(k,new THREE.BufferAttribute(v,3)); g.setIndex(new THREE.BufferAttribute(I,1)); FAN_GEO.set(key,g); return g.clone();
+}
+function fanStoff(u){
+  const m = new THREE.MeshLambertMaterial({ vertexColors:true, side:THREE.DoubleSide });
+  m.onBeforeCompile = s=>{ Object.assign(s.uniforms, u); s.vertexShader = 'uniform float uT,uJ; attribute vec3 aJubel;\n'+s.vertexShader.replace('#include <begin_vertex>', `
+    float zz=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9,78.2)))*437.5), arm=smoothstep(.15,.75,uJ*1.5-zz*.5)+(1.-uJ)*smoothstep(.93,.99,sin(uT*(.5+zz*.4)+zz*40.)); arm=min(1.,arm)*(.86+.14*sin(uT*11.+zz*30.));
+    vec3 transformed=mix(position,aJubel,arm); transformed.y+=abs(sin(uT*(2.6+zz*2.2+uJ*3.)+zz*20.))*(.05+uJ*.5); transformed.x+=sin(uT*(1.6+zz)+zz*9.)*.06*position.y;
+    if(distance(cameraPosition,(modelMatrix*instanceMatrix[3]).xyz+vec3(0.,1.,0.))<2.6) transformed*=0.;`); };
+  m.customProgramCacheKey = ()=>'kl-fans'; return m;
 }
 /** Tribünenring mit Stufen: gibt { netz, orte } zurück. bogen: Liste von [von, bis] in Radiant */
 export function tribuene({ r=26, stufen=3, tiefe=1.7, hoehe=0.95, y=0, bogen=[[0,TAU]], farbe='#2b2560', licht='#ff4fd0', dichte=1.25 }={}){

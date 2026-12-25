@@ -21,6 +21,7 @@ import { showIntro, showPodium, isPodiumActive, announce, announceOne, getFx, so
 import { neu, leise, spielZeit, zeitlupe, zeitlupeAus, nxRoot, geisterLeiste, geisterLook, geistTasten, geistFlugText, geistAktionText, createEmotes, istTouch } from './neu.js';
 import { ActionMusik } from './actionmusik.js';
 import { createZoom, hinterKopf, geistKamera, siegerKamera } from './kamera.js';
+import { zuschauer } from './kulisse.js';
 
 export const INFO = {
   id:'kartoffel', name:'Hot Potato', kategorie:'Alle gegen alle', spieler:[2,8],
@@ -332,33 +333,20 @@ function buildArena(L){
   graben.rotation.x = -Math.PI/2; graben.position.y = -0.3; stadion.add(graben);
   // Leuchtstreifen an jeder Stufenkante
   for(let k=0;k<STUFEN;k+=2){ const r = T_IN + k*(T_OUT-T_IN)/STUFEN; const s = new THREE.Mesh(new THREE.TorusGeometry(r, 0.04, 4, 128), glowMat(k%4?0.4:2.4, k%4?1.2:0.8, k%4?2.6:0.25)); s.rotation.x = Math.PI/2; s.position.y = 0.9+k*1.15+0.02; stadion.add(s); }
-  // Zuschauer: kleine bunte Roboter, hüpfen und jubeln
-  const fans = [], FARBEN = ['#ff5a3c','#ffb02e','#3cd6ff','#9b6bff','#5aff9b','#ff4fa8','#f2f2ff','#ffd84f'];
+  // Zuschauer: die Skins aus dem Spiel, hüpfen und jubeln
+  const orte = [];
   for(let k=0;k<STUFEN;k++){
-    const r = T_IN + (k+0.5)*(T_OUT-T_IN)/STUFEN, n = Math.floor(r*Math.PI*2/1.15);
+    const r = T_IN + (k+0.5)*(T_OUT-T_IN)/STUFEN, n = Math.floor(r*Math.PI*2/1.45);
     for(let j=0;j<n;j++){
-      const a = (j+Math.random()*0.4)/n*Math.PI*2;
+      const a = (j+Math.random()*0.35)/n*Math.PI*2;
       if(Math.abs(Math.atan2(Math.sin(a+Math.PI/2), Math.cos(a+Math.PI/2))) < 0.42) continue;   // Lücke unter der Anzeigetafel
-      if(Math.random()<0.16) continue;
-      fans.push({ a, r, y:0.9+k*1.15, ph:Math.random()*6.28, sp:2+Math.random()*3, c:FARBEN[(Math.random()*FARBEN.length)|0] });
+      if(Math.random()<0.14) continue;
+      orte.push({ x:Math.cos(a)*r, y:0.9+k*1.15, z:Math.sin(a)*r, a:Math.atan2(-Math.cos(a),-Math.sin(a)), s:0.8+Math.random()*0.15 });
     }
   }
-  const fanMat = nahWeg(new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.5, metalness:0.1, emissive:'#140e24' }));
-  const fanBody = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.22, 0.32, 4, 8), fanMat, fans.length);
-  const kopfMat = nahWeg(new THREE.MeshBasicMaterial({ color:0xffffff, toneMapped:false }));
-  const fanHead = new THREE.InstancedMesh(new THREE.BoxGeometry(0.34, 0.12, 0.08), kopfMat, fans.length);   // leuchtendes Visier
-  fans.forEach((f,i)=>{ fanBody.setColorAt(i, new THREE.Color(f.c)); fanHead.setColorAt(i, new THREE.Color(f.c).multiplyScalar(1.8)); });
-  stadion.add(fanBody, fanHead);
+  const fans = zuschauer(orte, { klein:true }); stadion.add(fans);
   let jubel = 0;
-  anim.push((t,dt)=>{
-    jubel = Math.max(0, jubel - (dt||0)*0.6);
-    fans.forEach((f,i)=>{
-      const hop = Math.max(0, Math.sin(t*f.sp + f.ph))*(0.08 + jubel*0.35);
-      dm.position.set(Math.cos(f.a)*f.r, f.y+0.38+hop, Math.sin(f.a)*f.r); dm.rotation.set(0, -f.a-Math.PI/2, 0); dm.scale.setScalar(1); dm.updateMatrix(); fanBody.setMatrixAt(i, dm.matrix);
-      dm.position.y += 0.2; dm.translateZ(0.2); dm.updateMatrix(); fanHead.setMatrixAt(i, dm.matrix);
-    });
-    fanBody.instanceMatrix.needsUpdate = true; fanHead.instanceMatrix.needsUpdate = true;
-  });
+  anim.push((t,dt)=>{ jubel = Math.max(0, jubel - (dt||0)*0.6); if(jubel>0.05) fans.userData.jubel(jubel); fans.userData.tick(t, dt||0); });
 
   // Flutlichtmasten: vier schräge Masten mit Lampenfeld und sichtbarem Lichtkegel
   const mastMat = nahWeg(new THREE.MeshStandardMaterial({ color:'#4a4466', metalness:0.7, roughness:0.35 }));

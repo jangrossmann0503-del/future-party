@@ -1,5 +1,5 @@
 // Minispiel „Was fehlt?“ (alle gegen alle, 2–8 Spieler): Im Museum der Zukunft steht eine Sammlung. Vorhang zu, die Diebesdrohne schlägt zu,
-// Vorhang auf: Was fehlt? Jeder tippt heimlich auf eine Karte, wer schneller richtig liegt, bekommt mehr Punkte, wer falsch liegt, bekommt Schleim ab.
+// Vorhang auf: Was fehlt? Jeder tippt heimlich auf eine Karte, wer schneller richtig liegt, bekommt mehr Punkte, wer falsch liegt, landet selbst in der Vitrine.
 // Später stehen mehr Dinge da, und es wird umgestellt. Gefragt wird immer nur, was fehlt (Jan, 25.12.2026), einen Joker gibt es nicht.
 import * as THREE from 'three';
 import { Basis, klemm, hyp, winkel, weich, istMensch, istTouch } from './basis.js';
@@ -9,7 +9,7 @@ import { DINGE, dingGeo } from './dinge.js';
 
 export const INFO = {
   id:'wasfehlt', name:'Was fehlt?', kategorie:'Alle gegen alle', spieler:[2,8], ort:'Museum der Zukunft', akzent:'#4fe0c8', musik:'fehlt',
-  regeln:'Merk dir die Sammlung. Der Vorhang fällt, danach fehlt etwas. Tipp auf die richtige Karte, je schneller, desto mehr Punkte. Falsch heißt Schleimdusche.',
+  regeln:'Merk dir die Sammlung. Der Vorhang fällt, danach fehlt etwas. Tipp auf die richtige Karte, je schneller, desto mehr Punkte. Wer falsch liegt, landet selbst in der Vitrine.',
   springen:false, geist:null, stupsen:false, freieMaus:true, ausscheiden:false, finale:false, zaehlt:true, tod:-1e9, keinFall:true, nachlauf:1.8, tafel:'Museumswertung', flug:{ r:22, h:11, blick:1.5 },
   hilfe:'A/D: Karte wählen · Leertaste: Einloggen · oder Karte anklicken', rundenText:'Drei Fragen pro Runde. Richtige Antworten bringen 2 Punkte, die Schnellsten bekommen bis zu 3 dazu.',
   eigeneTasten:[['Maus','Karte anklicken'],['A / D','Karte wählen'],['Leertaste','Einloggen']],
@@ -21,6 +21,7 @@ export const INFO = {
 };
 const JE = 3, FRAGE = 'Was fehlt?', SCHAU = 1.7;   // SCHAU: ab dann zeigt die Auflösung die Spieler
 
+const VR = 1.06, VH = 3.05;   // Vitrine: Radius und Höhe
 export class MissingThing extends Basis {
   constructor(o){ super(o, INFO); this.R = 15; this.z = null; this._welt(); }
   mitte(){ return { x:0, y:1, z:0, r:12 }; }
@@ -40,21 +41,24 @@ export class MissingThing extends Basis {
     const lm = this.lm = stoff('#ffffff',{ vertexColors:true, side:THREE.DoubleSide }), gm = new THREE.MeshBasicMaterial({ vertexColors:true }), b = new THREE.Mesh(fuege(T),lm); b.castShadow = b.receiveShadow = true; w.add(b, new THREE.Mesh(fuege(G),gm));
     // Zuschauer links und rechts
     const orte = []; for(const q of [-1,1]) for(let r=0;r<3;r++) for(let i=0;i<9;i++) if(Math.random()<0.9) orte.push({ x:q*(17.5+r*1.6), y:-0.6+r*0.9, z:-5+i*1.35, a:-q*Math.PI/2 }); const Tb = []; for(const q of [-1,1]) for(let r=0;r<3;r++) Tb.push(teil(klotz(1.6,1.2,13.4,0.2),'#33429a',mat4(q*(17.5+r*1.6),-1.8+r*0.9,0.4))); w.add(new THREE.Mesh(fuege(Tb),lm)); this.fans = zuschauer(orte); w.add(this.fans); this.jubel = k=>this.fans.userData.jubel(k);
-    // Sockel, Dinge, Vorhang, Dieb, Pulte, Schleim
+    // Sockel, Dinge, Vorhang, Dieb, Pulte, Vitrinen
     this.sockel = new THREE.InstancedMesh(fuege([teil(new THREE.CylinderGeometry(0.72,0.86,0.7,30),'#f4efff',mat4(0,0.35,0)), teil(new THREE.CylinderGeometry(0.78,0.78,0.08,30),'#ffd98a',mat4(0,0.72,0)), teil(new THREE.CylinderGeometry(0.9,0.9,0.1,30),'#ffd98a',mat4(0,0.05,0))]), lm, 14); this.sockel.castShadow = this.sockel.receiveShadow = true; this.sockel.frustumCulled = false; this.buehne.add(this.sockel);
     const dm = stoff('#ffffff',{ vertexColors:true, roughness:0.3, metalness:0.08, side:THREE.DoubleSide, emissive:'#ffffff', emissiveIntensity:0.04 }); this.ding = DINGE.map((_,i)=>{ const m = new THREE.Mesh(dingGeo(i), dm.clone()); m.castShadow = true; m.visible = false; this.buehne.add(m); return m; });
     const vt = leinwand(1024,512,(g,W,H)=>{ for(let i=0;i<32;i++){ const v = g.createLinearGradient(i*32,0,i*32+32,0); v.addColorStop(0,'#7a1240'); v.addColorStop(0.5,'#e02a6a'); v.addColorStop(1,'#7a1240'); g.fillStyle = v; g.fillRect(i*32,0,32,H); } g.fillStyle = '#ffd23f'; g.fillRect(0,H-46,W,26); g.fillRect(0,20,W,10); g.textAlign = 'center'; g.textBaseline = 'middle'; for(let i=0;i<4;i++){ g.font = `900 210px ${SCHRIFT}`; g.fillStyle = i%2 ? '#4fe0c8' : '#ffd23f'; g.fillText('?',128+i*256,H*0.48); } });
     this.vorhang = new THREE.Mesh(new THREE.CylinderGeometry(12.4,12.4,8.6,64,1,true,-Math.PI*0.34,Math.PI*0.68), new THREE.MeshStandardMaterial({ map:vt, side:THREE.DoubleSide, roughness:0.6, emissive:'#ffffff', emissiveMap:vt, emissiveIntensity:0.35 })); this.vorhang.position.set(0,4.4,-8.2); this.buehne.add(this.vorhang);
     const dg = new THREE.Mesh(fuege([teil(new THREE.SphereGeometry(0.8,26,18),'#2a2448',mat4(0,0,0,0,0,0,1.2,0.75,1)), teil(new THREE.CylinderGeometry(0.9,0.9,0.28,26,1,false,0,TAU),'#12102a',mat4(0,0.1,0.05)), teil(new THREE.SphereGeometry(0.17,14,10),'#ffffff',mat4(-0.32,0.12,0.82),1.8), teil(new THREE.SphereGeometry(0.17,14,10),'#ffffff',mat4(0.32,0.12,0.82),1.8), ...[-1,1].map(q=>teil(new THREE.CapsuleGeometry(0.07,0.9,4,8),'#8a86b8',mat4(q*0.45,-0.85,0,0,0,q*0.25))), ...[-1,1].map(q=>teil(new THREE.TorusGeometry(0.42,0.06,8,24).rotateX(Math.PI/2),'#4fe0c8',mat4(q*1.3,0.4,0),1.5))]),lm); dg.castShadow = true; dg.scale.setScalar(1.2); this.dieb = dg; this.buehne.add(dg); dg.visible = false;
-    this.pult = Array.from({ length:8 },()=>{ const g = new THREE.Group(), a = new THREE.Mesh(klotz(1.5,1.05,0.5,0.14),stoff('#f4efff')), f = new THREE.Mesh(new THREE.PlaneGeometry(1.2,0.7),new THREE.MeshBasicMaterial({ map:leinwand(192,112,()=>{}) })), r = new THREE.Mesh(new THREE.TorusGeometry(0.85,0.07,8,40),new THREE.MeshBasicMaterial()); a.castShadow = true; f.position.set(0,0.55,-0.27); f.rotation.y = Math.PI; a.position.z = -0.95; f.position.z -= 0.95; r.rotation.x = Math.PI/2; r.position.y = 0.05; g.add(a,f,r); g.userData = { f, r, t:'' }; this.buehne.add(g); return g; });
-    this.schleim = Array.from({ length:8 },()=>{ const m = new THREE.Mesh(new THREE.SphereGeometry(0.85,26,18), new THREE.MeshStandardMaterial({ color:'#5fe83a', roughness:0.12, emissive:'#2fa81a', emissiveIntensity:0.5, transparent:true, opacity:0.93 })); m.visible = false; this.buehne.add(m); return m; });
+    this.pult = Array.from({ length:8 },()=>{ const g = new THREE.Group(), a = new THREE.Mesh(klotz(1.5,1.05,0.5,0.14),stoff('#f4efff')), f = new THREE.Mesh(new THREE.PlaneGeometry(1.2,0.7),new THREE.MeshBasicMaterial({ map:leinwand(192,112,()=>{}) })), r = new THREE.Mesh(new THREE.TorusGeometry(0.85,0.07,8,40),new THREE.MeshBasicMaterial()); a.castShadow = true; f.position.set(0,0.55,-0.27); f.rotation.y = Math.PI; a.position.z = -1.5; f.position.z -= 1.5; r.rotation.x = Math.PI/2; r.position.y = 0.05; g.add(a,f,r); g.userData = { f, r, t:'' }; this.buehne.add(g); return g; });
+// Wer falsch liegt, wird selbst zum Ausstellungsstück: Glasvitrine mit goldenem Rahmen, weit genug für jede Figur
+    const vr = fuege([teil(new THREE.CylinderGeometry(VR+0.12,VR+0.2,0.2,48,1,true),'#e8b64a',mat4(0,0.1,0)), teil(new THREE.RingGeometry(VR-0.02,VR+0.12,48).rotateX(-Math.PI/2),'#ffe09a',mat4(0,0.2,0)), teil(new THREE.TorusGeometry(VR+0.03,0.06,10,56).rotateX(Math.PI/2),'#ffd98a',mat4(0,VH,0)), teil(new THREE.CylinderGeometry(0.34,VR+0.05,0.34,48),'#e8b64a',mat4(0,VH+0.19,0)), teil(new THREE.SphereGeometry(0.2,20,14),'#ffe9b8',mat4(0,VH+0.5,0)), ...[0,1,2,3].map(i=>teil(new THREE.CylinderGeometry(0.035,0.035,VH,8),'#ffd98a',mat4(Math.cos(i*Math.PI/2+Math.PI/4)*VR,VH/2,Math.sin(i*Math.PI/2+Math.PI/4)*VR)))]);
+    const vm = stoff('#ffffff',{ vertexColors:true, metalness:0.3, roughness:0.55, side:THREE.DoubleSide, emissive:'#5a3408', emissiveIntensity:0.25 }), vg = new THREE.CylinderGeometry(VR,VR,VH,48,1,true).translate(0,VH/2,0), gm2 = new THREE.ShaderMaterial({ transparent:true, depthWrite:false, side:THREE.DoubleSide, vertexShader:'varying vec3 n,b; varying vec2 v; void main(){ v=uv; vec4 m=modelViewMatrix*vec4(position,1.); n=normalize(normalMatrix*normal); b=normalize(-m.xyz); gl_Position=projectionMatrix*m; }', fragmentShader:'varying vec3 n,b; varying vec2 v; void main(){ float k=abs(dot(normalize(n),normalize(b))), r=pow(1.-k,2.6), s=smoothstep(.05,.0,abs(k-.80-(v.y-.5)*.06))*.30+smoothstep(.018,.0,abs(k-.68-(v.y-.5)*.06))*.22; gl_FragColor=vec4(mix(vec3(.62,.86,1.),vec3(1.),s*2.),clamp(r*.42+s*.8+.02,0.,.6)); }' });
+    this.vitrine = Array.from({ length:8 },()=>{ const g = new THREE.Group(), r = new THREE.Mesh(vr,vm), gl = new THREE.Mesh(vg,gm2); r.castShadow = true; gl.renderOrder = 4; g.add(r,gl); g.visible = false; this.buehne.add(g); return g; });
     this.tafel_ = schild(10,2.2,'WAS FEHLT?','#4fe0c8',{ klein:'Museum der Zukunft' }); this.tafel_.position.set(0,10.6,-11.6); w.add(this.tafel_);
   }
   hudBau(H){ const d = document.createElement('div'); d.className = 'wf hidden'; d.innerHTML = '<div class="wf-f"></div><div class="wf-k"></div>'; H.extra.append(d); this.wf = { d, f:d.querySelector('.wf-f'), k:d.querySelector('.wf-k'), alt:null }; }
 
   // ----- Runde -----
-  statistik(){ return { richtig:0, blitz:0, schleim:0 }; }
-  auszeichnungen(){ return [ { title:'Elefantengedächtnis', stat:'richtig', min:2, text:v=>`${v} richtige Antworten` }, { title:'Blitzmerker', stat:'blitz', min:1, text:v=>`${v}× am schnellsten richtig` }, { title:'Schleimmonster', stat:'schleim', min:2, text:v=>`${v}× Schleim abbekommen` } ]; }
+  statistik(){ return { richtig:0, blitz:0, vitrine:0 }; }
+  auszeichnungen(){ return [ { title:'Elefantengedächtnis', stat:'richtig', min:2, text:v=>`${v} richtige Antworten` }, { title:'Blitzmerker', stat:'blitz', min:1, text:v=>`${v}× am schnellsten richtig` }, { title:'Museumsstück', stat:'vitrine', min:2, text:v=>`${v}× in der Vitrine gelandet` } ]; }
   aufbau(n){ this.z = null; this.nr = 0; this.pause = 0.6; this.offen = 0; this.alt = []; this.pult.forEach((g,i)=>g.visible = i<n); this.ding.forEach(m=>m.visible = false); }
   platz(i,n){ const x = (i-(n-1)/2)*Math.min(2.3,15/n), z = 7.6-Math.abs(x)*Math.abs(x)*0.025; return { x, z, y:0, face:Math.PI }; }
   bereitgestellt(){ this.players.forEach((p,i)=>{ p.fest = true; p.wahl = null; p.mark = 0; p.n = 0; p.serie = 0; const g = this.pult[i]; g.position.set(p.pos.x,0,p.pos.z); g.userData.r.material.color.set(p.m.color).multiplyScalar(1.8); this._pult(p,'?','#4fe0c8'); }); }
@@ -87,7 +91,7 @@ export class MissingThing extends Basis {
   }
   _tippe(p,i){ const z = this.z; if(!z || z.st!=='frage' || p.wahl!=null || !(i>=0 && i<z.karten.length)) return; p.wahl = i; p.wahlT = z.t; this._pult(p,'✓','#ffd23f'); this.klang.tick(1.4); }
   _loese(z){
-    z.st = 'los'; z.t = 0; z.T = 4.8; const r = z.karten.indexOf(z.richtig), gut = this.players.filter(p=>p.wahl===r).sort((a,b)=>a.wahlT-b.wahlT || a.i-b.i); gut.forEach((p,i)=>{ let n = 2+Math.max(0,3-i); p.serie++; if(p.serie>=3) n++; p.n += n; p.plusN = n; p.stats.richtig++; if(i===0) p.stats.blitz++; }); for(const p of this.players){ p.urteil = p.wahl===r; if(!p.urteil){ p.serie = 0; p.stats.schleim++; p.plusN = 0; } this._pult(p,p.urteil ? '+'+p.plusN : '✗',p.urteil ? '#6dff8a' : '#ff5a6a'); this.stand(p,p.punkte+p.n); }
+    z.st = 'los'; z.t = 0; z.T = 4.8; const r = z.karten.indexOf(z.richtig), gut = this.players.filter(p=>p.wahl===r).sort((a,b)=>a.wahlT-b.wahlT || a.i-b.i); gut.forEach((p,i)=>{ let n = 2+Math.max(0,3-i); p.serie++; if(p.serie>=3) n++; p.n += n; p.plusN = n; p.stats.richtig++; if(i===0) p.stats.blitz++; }); for(const p of this.players){ p.urteil = p.wahl===r; if(!p.urteil){ p.serie = 0; p.stats.vitrine++; p.plusN = 0; } this._pult(p,p.urteil ? '+'+p.plusN : '✗',p.urteil ? '#6dff8a' : '#ff5a6a'); this.stand(p,p.punkte+p.n); }
     this._lautT = 0; const me = this._me(); if(me) this.banner(me.urteil ? `+${me.plusN} Punkte` : me.wahl==null ? 'Zu langsam!' : 'Leider falsch', `Es fehlt: ${DINGE[z.richtig].n}`, 1900, me.urteil ? '#8dffa8' : '#ff9aa8'); else this.banner(DINGE[z.richtig].n,'',1700); if(me?.urteil) this.klang.gut(); else if(me) this.klang.schlecht(); this.jubel(gut.length ? 1.1 : 0.3); for(const p of gut) p.c.cheer();
   }
 
@@ -112,12 +116,20 @@ export class MissingThing extends Basis {
     const D = this.dieb, zu = z?.st==='zu', los = z?.st==='los' && !schau; D.visible = !!(zu || los); if(zu){ const u = klemm(z.t/1.7,0,1); D.position.set(-13+u*26,8.4+Math.sin(u*9)*0.7,1.5-Math.sin(u*Math.PI)*3); D.rotation.set(0,0.5-u,Math.sin(t*9)*0.12); if(Math.random()<dt*30) this.effekt.hauch({ x:D.position.x, y:D.position.y-0.6, z:D.position.z },'#4fe0c8',1,{ gross:0.6, add:0.8, leben:0.5 }); }
     if(los){ const m = this.ding[z.richtig], p = z.pl[z.platz], u = weich(z.t/0.8); const X = 11+(p.x-11)*u, Y = 10+(p.y+3.6-10)*u; D.position.set(X,Y+Math.sin(t*6)*0.12+(z.t>1.4 ? (z.t-1.4)*7 : 0),p.z+0.2); D.rotation.set(0.2,-0.3,Math.sin(t*4)*0.1); m.visible = true; m.userData = { y:p.y+0.76, gr:1.22, a:0, s:0 }; const f = z.t<1.0 ? 0 : weich((z.t-1.0)/0.3); m.position.set(X+(p.x-X)*f,(Y-2.6)*(1-f)+(p.y+0.76+Math.abs(Math.sin(t*5))*0.35)*f,p.z); m.rotation.y = t*3; m.scale.setScalar(1.45); if(z.t>1.0 && !z.knall){ z.knall = true; this.effekt.ausbruch({ x:p.x, y:p.y+0.8, z:p.z },'#4fe0c8',1); this.klang.treffer(0.5); } }
     if(schau) for(const m of this.ding) m.visible = false;
-    // Schleimdusche oder Konfetti
-    this.players.forEach((p,i)=>{ const m = this.schleim[i], a = z?.st==='los' ? z.t-1.75-i*0.1 : -1; if(a<0 || p.urteil!==false){ m.visible = false; if(a>=0 && p.urteil && p.konf!==z){ p.konf = z; this.effekt.konfetti({ x:p.pos.x, y:2.6, z:p.pos.z },26,{ v:3.4, hoch:6 }); if(p.m.human===0) this.klang.muenze(p.serie); } return; } m.visible = true; const f = Math.min(1,a/0.28), sp = Math.min(1,Math.max(0,a-0.28)/0.5); m.position.set(p.pos.x,9-(9-2.5)*f*f-sp*1.7,p.pos.z); m.scale.set(1+sp*0.55,1.1-sp*0.72,1+sp*0.55); if(f>=1 && p.platsch!==z){ p.platsch = z; this.klang.rausch(0.3,{ vol:0.22, f:900, bis:120 }); this.effekt.funken({ x:p.pos.x, y:2.4, z:p.pos.z },['#5fe83a','#a8ff6a'],22,{ v:3.6, hoch:3.5, gross:0.2 }); this.emotes?.bot(p,2,0.7); if(p.m.human===0) this.ruettel(0.6); } });
+    // Vitrine oder Konfetti
+    this.players.forEach((p,i)=>{
+      const m = this.vitrine[i], a = z?.st==='los' ? z.t-1.95-i*0.12 : -1; if(a<0 || p.urteil!==false){ m.visible = false; if(z?.st==='los' && z.t>1.75+i*0.1 && p.urteil && p.konf!==z){ p.konf = z; this.effekt.konfetti({ x:p.pos.x, y:2.6, z:p.pos.z },26,{ v:3.4, hoch:6 }); if(p.m.human===0) this.klang.muenze(p.serie); } return; }
+      const f = Math.min(1,a/0.3), nach = a-0.3, hopp = nach>0 && nach<0.24 ? Math.sin(nach/0.24*Math.PI)*0.16 : 0, weg = weich((z.t-z.T+0.45)/0.45); m.visible = true; m.position.set(p.pos.x,7.5*(1-f*f)+hopp+weg*9,p.pos.z); m.rotation.set(0,0,nach>0.24 && weg<=0 ? Math.sin(this.t*21+i)*0.008 : 0);
+      if(f>=1 && p.gefangen!==z){ p.gefangen = z; this.klang.ton(1650,0.5,{ art:'sine', vol:0.09 }); this.klang.ton(2480,0.35,{ art:'sine', vol:0.05, nach:0.02 }); this.klang.treffer(0.35); for(let k=0;k<10;k++){ const w = k/10*TAU; this.effekt.staub({ x:p.pos.x+Math.cos(w)*VR, y:0.05, z:p.pos.z+Math.sin(w)*VR },'#e8e0ff',1,1.2); } this.emotes?.bot(p,2,0.7); if(p.m.human===0) this.ruettel(0.45); }
+    });
     this.himmel.material.uniforms.uT.value = this.stadt.material.uniforms.uT.value = this.autos.material.uniforms.uT.value = t; this.kegel.userData.tick(t); this.fans.userData.tick(t,dt); this.tafel_.userData.set(z?.st==='frage' || z?.st==='los' ? 'WAS FEHLT?' : 'MUSEUM','#4fe0c8',z?.st==='zeig' ? 'Gut merken!' : 'Museum der Zukunft');
     if(this.phase==='play' && z?.st==='frage') this.uhr(z.T-z.t,Math.max(6,9-z.q*0.25)); else if(this.phase==='play' && z?.st==='zeig') this.uhr(z.T-z.t,z.T); else this.uhr(null);
   }
-  figur(p){ const z = this.z; if(z?.st==='los' && p.urteil===false && z.t>2.05+p.i*0.1){ p.body.scale.y *= 0.82; p.body.rotation.z = Math.sin(this.t*18)*0.08; } if(z?.st==='los' && p.urteil && z.t>1.75) p.body.position.y += Math.abs(Math.sin(this.t*8+p.i))*0.5; }
+  figur(p){
+    const z = this.z; if(z?.st!=='los') return; if(p.urteil && z.t>1.75) p.body.position.y += Math.abs(Math.sin(this.t*8+p.i))*0.5;
+    // In der Vitrine: erst ducken, dann ratlos umschauen und gegen die Scheibe klopfen
+    if(p.urteil===false){ const a = z.t-1.95-p.i*0.12; if(a>-0.25 && a<0.35){ p.body.scale.y *= 0.8; for(const n of ['ArmL','ArmR']) if(p.J?.[n]) p.J[n].rotation.x = -2.8; } else if(a>=0.35 && z.t<z.T-0.3){ const k = Math.sin(this.t*3+p.i*1.7); p.body.rotation.y += k*0.35; const s = Math.max(0,Math.sin(this.t*13+p.i)); if(p.J?.ArmR) p.J.ArmR.rotation.x = -1.35-s*0.3; if(p.J?.ArmL) p.J.ArmL.rotation.x = -1.35-Math.max(0,Math.sin(this.t*13+p.i+Math.PI))*0.3; } }
+  }
   kamera(dt,cam){
     const z = this.z, mx = this.mouse.inside ? this.mouse.x : 0, my = this.mouse.inside ? this.mouse.y : 0, hk = cam.aspect<1.2 ? 1.35 : 1; let P = V(mx*1.6,7.6+my*0.7,14.6*hk), L = V(mx*0.5,2.0,-4), k = 3.2; this._fov(cam,43);
     if(z?.st==='zeig'){ P.z -= 1.6*weich(z.t/z.T); } if(z?.st==='frage') L.y = 1.3; if(z?.st==='los'){ if(z.t<SCHAU){ const p = z.pl[z.platz]; P.set(p.x*0.8,p.y+2.9,p.z+7.6); L.set(p.x,p.y+1.1,p.z); k = 5; } }

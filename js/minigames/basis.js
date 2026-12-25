@@ -15,7 +15,7 @@
 //   boden(x,z,p)         → Höhe des Bodens oder -Infinity
 //   waende(p)            Figur aus Hindernissen schieben
 //   rundenPunkte(p)      Punkte am Rundenende (Vorgabe: wie viele vor einem raus waren)
-//   geistTat(p, ziel)    was Geister tun (Vorgabe: Wasserbombe)
+//   geistTat(p, ziel)    was Geister tun (Vorgabe: Schockkugel, fliegt gerade und betäubt kurz)
 //   kamera(dt,cam)       → true, wenn das Spiel die Kamera selbst setzt
 //
 // Online-Regeln stehen in netz.js. Alles unter optik(), effekt.* und klang.* ist reine Anzeige und dort schon eingepackt.
@@ -34,6 +34,7 @@ export const winkel = d=>Math.atan2(Math.sin(d), Math.cos(d));
 export const klemm = (x,a,b)=>x<a ? a : x>b ? b : x;
 export const weich = x=>{ x = klemm(x,0,1); return x*x*(3-2*x); };
 export const hyp = (x,z)=>Math.sqrt(x*x+z*z);
+const hyp3 = (x,y,z)=>Math.sqrt(x*x+y*y+z*z);
 export { zeitlupe, istMensch, eingabe, kosmetik, getFx, istTouch, announceOne };
 
 export const STUFEN = {
@@ -52,6 +53,7 @@ export const KARTEN = {
   kopf:   { name:'Dickköpfe', text:'Riesenköpfe! Wer rempelt, federt weg', kopf:1.75, wucht:1.2 },
   flummi: { name:'Flummischuhe', text:'Nach jedem Sprung hüpfst du noch mal', huepf:0.6 },
 };
+const WURF_V = 34, STARR = 1.0;   // Geister-Wurf: Tempo und wie lange er betäubt
 const FIGUR = 1.25, SCHRITT = 2.0, RADIUS = 0.5;
 
 // ---------- Töne ----------
@@ -193,7 +195,7 @@ const KNOEPFE = 'button,select,input,.mg-stick,.mg-btn,#setup,.mgc,.nx-emo,.bs-k
 // ---------- Unterbau ----------
 export class Basis {
   constructor({ getVolume }={}, info){
-    this.I = { akzent:'#4fe3ff', runden:3, tempo:6.2, sprung:7.2, schwer:21, zoom:{ start:7.5, max:26 }, springen:true, geist:{ text:'Wasserbombe', cd:2.6 }, tod:-7, sicht:62, stupsen:true, flug:{ r:26, h:15 }, ...info };
+    this.I = { akzent:'#4fe3ff', runden:3, tempo:6.2, sprung:7.2, schwer:21, zoom:{ start:7.5, max:26 }, springen:true, geist:{ text:'Schockkugel', cd:2.6 }, tod:-7, sicht:62, stupsen:true, flug:{ r:26, h:15 }, ...info };
     const s = this.scene = new THREE.Scene(); this.world = new THREE.Group(); s.add(this.world); this.arena = { world:this.world }; this.buehne = new THREE.Group(); this.world.add(this.buehne);
     this.klang = kosmetik(new Klang(getVolume)); this.effekt = kosmetik(new Effekte(this.buehne)); this.musik = new ActionMusik(getVolume, this.I.musik);
     this.players = []; this.keys = new Set(); this.active = false; this.phase = 'intro'; this.shake = 0; this.bomben = [];
@@ -274,7 +276,7 @@ export class Basis {
   _kroenen(){ fuehrerKrone(this); }
   _raeumen(){
     this.tafel?.remove(); this.tafel = null; this.hud?.root.classList.remove('tafel'); if(this.nx) this.nx.style.display = '';
-    this.players.forEach(p=>{ p.body.removeFromParent(); p.ring.removeFromParent(); p.ring.material.dispose(); p.geist?.mats.forEach(m=>m.dispose()); }); this.players = []; this.bomben.forEach(b=>b.o.removeFromParent()); this.bomben = []; this.effekt.leer(); this.aufraeumen?.();
+    this.players.forEach(p=>{ p.body.removeFromParent(); p.ring.removeFromParent(); p.sterne?.removeFromParent(); p.ring.material.dispose(); p.geist?.mats.forEach(m=>m.dispose()); }); this.players = []; this.bomben.forEach(b=>b.o.removeFromParent()); this.bomben = []; this.effekt.leer(); this.aufraeumen?.();
   }
   _werten(){
     this.gewertet = true; for(const p of this.players){ p.vorher = p.punkte; p.plus = this.rundenPunkte(p)+(p.kopf||0); p.rang = 0; } const max = Math.max(...this.players.map(p=>p.plus));
@@ -385,10 +387,10 @@ export class Basis {
   _schritt(dt){
     const spielt = this.phase==='play', I = this.I;
     for(const p of this.players){
-      p.stun -= dt; p.armT -= dt; p.vonT -= dt; p.schutz -= dt; p.tempoT -= dt; p.jB -= dt; if(p.schild>0) p.schild -= dt;
+      p.stun -= dt; p.armT -= dt; p.vonT -= dt; p.schutz -= dt; p.tempoT -= dt; p.jB -= dt; p.starr -= dt; p.starrFrei -= dt; if(p.schild>0) p.schild -= dt;
       if(p.geist){ this._geist(p, dt); continue; }
       if(!p.alive){ p.weg += dt; if(I.geist && p.weg>1.4 && this.phase==='play') this._werdeGeist(p); continue; }
-      let inp = { x:0, z:0 }; const frei = spielt && !p.faellt && !p.fest; if(frei) inp = p.bot ? this.bot(p, dt) : this._mensch(p); else if(spielt && !p.bot && !eingabe(p)) this._tasten(p); p.inp = inp;
+      let inp = { x:0, z:0 }; const frei = spielt && !p.faellt && !p.fest; if(frei) inp = p.bot ? this.bot(p, dt) : this._mensch(p); else if(spielt && !p.bot && !eingabe(p)) this._tasten(p); if(p.starr>0) inp = { x:0, z:0 }; p.inp = inp;
       if(frei && p.stun<=0){ if(inp.ziel && (inp.aktion || inp.extra || p.armT>0 || I.zieltImmer)) p.face = Math.atan2(inp.ziel.x, inp.ziel.z); else if(hyp(inp.x,inp.z)>0.15) p.face = Math.atan2(inp.x, inp.z); }
       const neuD = inp.aktion && !p.druck, neuB = inp.extra && !p.druckB; p.druck = !!inp.aktion; p.druckB = !!inp.extra; if(neuD) p.will = 0.16; else p.will = (p.will||0)-dt;
       if(frei && p.stun<=0){ if(p.will>0 && this.aktion(p, inp)!==false) p.will = 0; if(neuB) this.extra(p, inp); }
@@ -402,7 +404,7 @@ export class Basis {
     if(inp.sprung && !p.jD) p.jB = 0.14; p.jD = !!inp.sprung; p.luft = p.am ? 0 : p.luft+dt;
     if(I.springen && p.jB>0 && (p.am || p.luft<0.1 && p.vy<=0) && p.stun<=0 && !p.faellt && !p.fest){ p.vy = I.sprung*(p.sprungK||1)*(this.karte?.sprung || 1); p.am = false; p.luft = 1; p.jB = 0; p.y += 0.02; p.stats.spruenge = (p.stats.spruenge||0)+1; this.klang.sprung(); this.effekt.staub({ x:p.pos.x, y:p.y, z:p.pos.z }, '#ffffff', 3); }
     if(!p.jD && p.vy>I.sprung*0.45 && p.stun<=0 && !p.wurf_ && !p.bot && I.sprungHalten) p.vy -= 30*dt;
-    const wx = (inp.x||0)*tempo, wz = (inp.z||0)*tempo; let ax = wx-p.vel.x, az = wz-p.vel.z; const al = hyp(ax,az), A = (p.faellt ? 0 : p.stun>0 ? (p.am ? 9 : 2) : !p.am ? (I.luft ?? 18) : geht ? (I.antritt ?? 52) : (I.bremse ?? 46))*(p.glatt>0 ? 0.13 : p.am && this.karte?.halt || 1)*dt; if(p.glatt>0) p.glatt -= dt; if(al>A){ ax *= A/al; az *= A/al; } p.vel.x += ax; p.vel.z += az;
+    const wx = (inp.x||0)*tempo, wz = (inp.z||0)*tempo; let ax = wx-p.vel.x, az = wz-p.vel.z; const al = hyp(ax,az), A = (p.faellt ? 0 : p.stun>0 ? (p.am ? (p.starr>0 ? 16 : 9) : 2) : !p.am ? (I.luft ?? 18) : geht ? (I.antritt ?? 52) : (I.bremse ?? 46))*(p.glatt>0 ? 0.13 : p.am && this.karte?.halt || 1)*dt; if(p.glatt>0) p.glatt -= dt; if(al>A){ ax *= A/al; az *= A/al; } p.vel.x += ax; p.vel.z += az;
     p.pos.x += p.vel.x*dt; p.pos.z += p.vel.z*dt; if(p.mit){ p.pos.x += p.mit.x*dt; p.pos.z += p.mit.z*dt; } p.moving = geht && p.am;
     if(!p.faellt && !p.fest) this.waende(p, dt);
     const h = p.faellt ? -Infinity : this.boden(p.pos.x, p.pos.z, p); p.h = h;
@@ -428,7 +430,7 @@ export class Basis {
   _geist(p, dt){
     const g = p.geist, I = this.I.geist, hE = I.ebene ?? 0; g.t += dt; g.cd -= dt; let x = 0, z = 0, hoch = 0, ziel = null;
     if(this.phase==='play'){
-      if(p.bot){ g.a += dt*0.3*g.dreh; const R = I.kreis ?? (this.R||12)+2, zx = Math.cos(g.a)*R+(I.mitte?.x||0)-p.pos.x, zz = Math.sin(g.a)*R+(I.mitte?.z||0)-p.pos.z, l = hyp(zx,zz); if(l>0.4){ x = zx/l*0.6; z = zz/l*0.6; } if(g.cd<-2.2 && Math.random()<dt*0.45){ const o = pick(this.lebende()); if(o) ziel = { x:o.pos.x+o.vel.x*0.6+rnd(-1.5,1.5), z:o.pos.z+o.vel.z*0.6+rnd(-1.5,1.5), y:o.y }; } }
+      if(p.bot){ g.a += dt*0.3*g.dreh; const R = I.kreis ?? (this.R||12)+2, zx = Math.cos(g.a)*R+(I.mitte?.x||0)-p.pos.x, zz = Math.sin(g.a)*R+(I.mitte?.z||0)-p.pos.z, l = hyp(zx,zz); if(l>0.4){ x = zx/l*0.6; z = zz/l*0.6; } if(g.cd<-2.2 && Math.random()<dt*0.45){ const o = pick(this.lebende()); if(o){ const T = hyp(o.pos.x-p.pos.x,o.pos.z-p.pos.z)/WURF_V; ziel = { x:o.pos.x+o.vel.x*T+rnd(-1.3,1.3), z:o.pos.z+o.vel.z*T+rnd(-1.3,1.3), y:o.y+0.5 }; } } }
       else { const i = this._mensch(p); x = i.x; z = i.z; hoch = i.hoch||0; const neuD = i.wurf && !g.held; g.held = i.wurf; const bk = i.bk || (!eingabe(p) && this._third() && this._cam && blickVon(this._cam)); if(neuD && g.cd<=0) ziel = this._zielpunkt(p, g, bk, hE); }
     }
     if(ziel){ g.cd = I.cd; p.armT = 0.3; p.face = Math.atan2(ziel.x-p.pos.x, ziel.z-p.pos.z); this.geistTat(p, ziel); }
@@ -436,21 +438,43 @@ export class Basis {
     if(p.armT<=0){ if(p.bot) p.face = Math.atan2(mx-p.pos.x,mz-p.pos.z); else if(p.vel.lengthSq()>0.6) p.face = Math.atan2(p.vel.x,p.vel.z); } p.y = g.h;
     if(p.m.human===0){ if(this.phase==='end') this.geistBar?.weg(); else this.geistBar?.zeige('👻 Geist', g.cd>0 ? 'Gleich wieder bereit …' : istTouch() ? I.text : `${geistAktionText()}: ${I.text} · ${geistFlugText()}`, 1-Math.max(0,g.cd)/I.cd); }
   }
-  /** Punkt am Boden, auf den die Kamera zeigt; schnappt auf nahe Spieler */
+  /** Worauf der Blick zeigt: der erste Spieler dicht am Sehstrahl (mit Vorhalt), sonst der Punkt am Boden */
   _zielpunkt(p, g, bk, hE){
-    let x, z; if(bk){ const dy = Math.min(-0.12,bk[4]), t = Math.min(60,(hE+0.9-bk[1])/dy); x = bk[0]+bk[3]*t; z = bk[2]+bk[5]*t; } else { x = p.pos.x+Math.sin(p.face)*4; z = p.pos.z+Math.cos(p.face)*4; }
-    let b = null, bd = 2.6; for(const o of this.lebende()){ const d = hyp(o.pos.x-x,o.pos.z-z); if(d<bd){ bd = d; b = o; } } if(b){ x = b.pos.x+b.vel.x*0.55; z = b.pos.z+b.vel.z*0.55; } return { x, z, y:b ? b.y : hE };
+    const vor = o=>{ const T = hyp3(o.pos.x-p.pos.x,o.pos.z-p.pos.z,o.y-p.y)/WURF_V; return { x:o.pos.x+(o.vel.x+(o.mit?.x||0))*T, z:o.pos.z+(o.vel.z+(o.mit?.z||0))*T, y:o.y+0.9 }; };
+    if(!bk){ let b = null, bd = 9; for(const o of this.lebende()){ const dx = o.pos.x-p.pos.x, dz = o.pos.z-p.pos.z, d = hyp(dx,dz); if(d<bd && Math.abs(winkel(Math.atan2(dx,dz)-p.face))<0.5){ bd = d; b = o; } } return b ? vor(b) : { x:p.pos.x+Math.sin(p.face)*7, z:p.pos.z+Math.cos(p.face)*7, y:hE }; }
+    let b = null, bs = 1; for(const o of this.lebende()){ const dx = o.pos.x-bk[0], dy = o.y+0.9-bk[1], dz = o.pos.z-bk[2], t = dx*bk[3]+dy*bk[4]+dz*bk[5]; if(t<1 || t>70) continue; const s = hyp3(dx-bk[3]*t,dy-bk[4]*t,dz-bk[5]*t)/(1.1+t*0.035); if(s<bs){ bs = s; b = o; } } if(b) return vor(b);
+    const t = bk[4]<-0.02 ? Math.min(60,(hE-bk[1])/bk[4]) : 60; return { x:bk[0]+bk[3]*t, y:bk[1]+bk[4]*t, z:bk[2]+bk[5]*t };
   }
-  /** Vorgabe: Wasserbombe, die alle in der Nähe wegspült */
-  geistTat(p, q){ const o = this._bGeo ? new THREE.Mesh(this._bGeo, this._bMat) : new THREE.Mesh(this._bGeo = new THREE.SphereGeometry(0.42,16,12), this._bMat = new THREE.MeshStandardMaterial({ color:'#5fd8ff', roughness:0.12, metalness:0.1, emissive:'#1f7fe0', emissiveIntensity:0.6 })); o.position.set(p.pos.x,p.y,p.pos.z); this.buehne.add(o); const T = 0.85; this.bomben.push({ o, p, x:q.x, z:q.z, y:q.y||0, sx:p.pos.x, sy:p.y+1, sz:p.pos.z, t:0, T }); this.klang.wusch(); }
+  /** Vorgabe: Schockkugel. Fliegt schnurgerade auf das Ziel und betäubt, wen sie trifft */
+  geistTat(p, q){
+    if(!this._kGeo){ this._kGeo = new THREE.IcosahedronGeometry(0.3,3); this._kMat = new THREE.MeshBasicMaterial({ color:new THREE.Color('#fff3b0').multiplyScalar(1.8) }); this._kHof = new THREE.MeshBasicMaterial({ color:new THREE.Color('#ffc53d').multiplyScalar(1.3), transparent:true, opacity:0.38, depthWrite:false, blending:THREE.AdditiveBlending }); }
+    const o = new THREE.Mesh(this._kGeo, this._kMat), hof = new THREE.Mesh(this._kGeo, this._kHof); hof.scale.set(1.7,1.7,2.6); o.add(hof); const sx = p.pos.x, sy = p.y+1, sz = p.pos.z, dx = q.x-sx, dy = (q.y||0)-sy, dz = q.z-sz, L = Math.max(0.5,hyp3(dx,dy,dz)); o.position.set(sx,sy,sz); o.lookAt(q.x,q.y||0,q.z); this.buehne.add(o);
+    this.bomben.push({ o, p, x:sx, y:sy, z:sz, dx:dx/L, dy:dy/L, dz:dz/L, L, s:0 }); this.klang.ton(520,0.16,{ art:'sawtooth', vol:0.05, zu:2.4 }); this.klang.wusch();
+  }
   _bombenlauf(dt){
-    for(let i=this.bomben.length-1;i>=0;i--){ const b = this.bomben[i]; b.t += dt; const u = Math.min(1,b.t/b.T); b.o.position.set(b.sx+(b.x-b.sx)*u, b.sy+(b.y+0.3-b.sy)*u+Math.sin(u*Math.PI)*2.2, b.sz+(b.z-b.sz)*u);
-      if(u>=1){ b.o.removeFromParent(); this.bomben.splice(i,1); const q = { x:b.x, y:b.y, z:b.z }; if(this.bombeTrifft?.(b)) continue; this.klang.rausch(0.4, { vol:0.3, f:2600, bis:300 }); this.effekt.funken(q, ['#8fe8ff','#ffffff','#4fb4ff'], 24, { v:5, hoch:6 }); this.effekt.welle(q, '#8fe8ff', 2.4);
-        for(const o of this.players){ if(!o.alive || o.faellt || Math.abs(o.y-b.y)>2) continue; const dx = o.pos.x-b.x, dz = o.pos.z-b.z, d = hyp(dx,dz); if(d<2.3){ const s = (this.I.geist.wucht ?? 7)*(1-d*0.2), l = d>0.05 ? 1/d : 0; if(this.stoss(o, dx*l*s, dz*l*s, 2.4, 0.22)){ o.von = b.p; o.vonT = 3; if(b.p.m.human===0) this.banner('Treffer!', o.m.name, 800); if(o.m.human!=null) this.ruettel(0.5); } } } } }
+    for(let i=this.bomben.length-1;i>=0;i--){
+      const b = this.bomben[i], w = Math.min(WURF_V*dt,b.L-b.s); b.s += w; b.x += b.dx*w; b.y += b.dy*w; b.z += b.dz*w; b.o.position.set(b.x,b.y,b.z); this.effekt.hauch({ x:b.x, y:b.y, z:b.z },'#ffc53d',1,{ gross:0.5, add:0.9, leben:0.22, v:0.2, hoch:0 });
+      let wen = null, wd = 1.05; if(!this.bombeTrifft) for(const o of this.players){ if(!o.alive || o.faellt || o.geist) continue; const d = hyp3(o.pos.x-b.x,(o.y+0.9-b.y)*0.7,o.pos.z-b.z); if(d<wd){ wd = d; wen = o; } }
+      if(!wen && b.s<b.L-1e-6) continue; b.o.removeFromParent(); this.bomben.splice(i,1); if(this.bombeTrifft?.(b)) continue;
+      const q = { x:b.x, y:b.y, z:b.z }; this.klang.ton(1100,0.09,{ art:'square', vol:0.06, zu:0.3 }); this.klang.treffer(0.35); this.effekt.funken(q,['#fff3b0','#ffc53d','#ffffff'],22,{ v:5, hoch:4 }); this.effekt.blitz(q,'#ffd98a',4,0.18); this.effekt.welle({ x:b.x, y:(wen ? wen.y : b.y)+0.08, z:b.z },'#ffc53d',2);
+      for(const o of this.players){ if(!o.alive || o.faellt || o.geist) continue; const dx = o.pos.x-b.x, dz = o.pos.z-b.z, d = hyp(dx,dz); if(o!==wen && (d>1.6 || Math.abs(o.y+0.6-b.y)>1.6)) continue; this._betaeube(o,b); }
+    }
+  }
+  /** Kurz starr: keine Steuerung, Sterne um den Kopf. Danach einen Moment geschützt, damit mehrere Geister niemanden festhalten */
+  _betaeube(o, b){
+    if(o.starrFrei>0 || !this.stoss(o,b.dx*2.4,b.dz*2.4,0,STARR)) return; o.starr = STARR; o.starrFrei = STARR+2; o.von = b.p; o.vonT = 3; this.emotes?.bot(o,2,0.4); this.zahl({ x:o.pos.x, y:o.y+2.9, z:o.pos.z },'Betäubt','#ffd23f');
+    if(b.p.m.human===0){ this.banner('Treffer!', o.m.name, 800); this.klang.gut(); } if(o.m.human!=null){ this.banner('Betäubt!', `von ${b.p.m.name}`, 900, '#ffd98a'); this.ruettel(0.5); }
+  }
+  /** Drei Sterne kreisen um den Kopf, solange jemand betäubt ist */
+  _sterne(){
+    for(const p of this.players){ const an = p.alive && p.starr>0; let m = p.sterne; if(!an){ if(m) m.visible = false; continue; }
+      if(!m){ if(!this._sGeo){ const s = new THREE.Shape(); for(let i=0;i<10;i++){ const a = i/10*Math.PI*2+Math.PI/2, r = i%2 ? 0.09 : 0.21; s[i ? 'lineTo' : 'moveTo'](Math.cos(a)*r,Math.sin(a)*r); } this._sGeo = new THREE.ExtrudeGeometry(s,{ depth:0.05, bevelEnabled:true, bevelSize:0.025, bevelThickness:0.025, bevelSegments:2 }); this._sMat = new THREE.MeshStandardMaterial({ color:'#ffd23f', emissive:'#ffae00', emissiveIntensity:0.9, roughness:0.3 }); } m = p.sterne = new THREE.Group(); for(let i=0;i<3;i++) m.add(new THREE.Mesh(this._sGeo,this._sMat)); this.buehne.add(m); }
+      m.visible = true; const k = Math.min(1,(STARR-p.starr)*8,p.starr*6); m.position.set(p.pos.x,p.y+2.35,p.pos.z); m.children.forEach((s,i)=>{ const a = this.t*5+i*Math.PI*2/3; s.position.set(Math.cos(a)*0.72,Math.sin(this.t*7+i*2)*0.07,Math.sin(a)*0.72); s.rotation.y = this.t*4+i; s.scale.setScalar(Math.max(0.01,k)); }); }
   }
 
   // ----- Darstellung der Figuren -----
   _figuren(dt){
+    this._sterne();
     const t = this.t, L = THREE.MathUtils.lerp;
     for(const p of this.players){
       p.c.update(t, dt); const b = p.body; if(!p.alive && !p.geist){ b.position.y -= dt*2; continue; }
