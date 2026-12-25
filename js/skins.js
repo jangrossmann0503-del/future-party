@@ -11,6 +11,7 @@ export const SKINS = [
   { id:'metro',      name:'Metro' },
   { id:'ninja',      name:'Ninja' },
   { id:'tv',         name:'TV' },
+  { id:'tveis',      name:'Eis-TV' },
   { id:'geist',      name:'Geist' },
   { id:'disco',      name:'Disco' },
   { id:'eule',       name:'Eule' },
