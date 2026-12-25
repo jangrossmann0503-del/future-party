@@ -15,10 +15,11 @@ const HUD = 'button,select,input,.mg-stick,.mg-btn,#setup,.mgc,.nx-emo,.bs-klick
 export class Schiene extends Basis {
   constructor(o, info){
     super(o, info);
-    this._onTipp = e=>{ if(!this.active || this.phase!=='play' || e.button!==0 || e.target.closest?.(HUD)) return; this.klick?.(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight*2-1), e); };
+    this._onTipp = e=>{ if(e.type==='pointerdown'){ if(e.pointerType!=='touch') return; this._tippT = performance.now(); } else if(performance.now()-(this._tippT||-1e4)<900) return;   // Finger zählen sofort, der nachgereichte Mausklick nicht noch mal
+      if(!this.active || this.phase!=='play' || e.button!==0 || e.target.closest?.(HUD)) return; this.klick?.(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight*2-1), e); };
   }
-  start(o){ super.start(o); addEventListener('mousedown', this._onTipp); }
-  stop(){ removeEventListener('mousedown', this._onTipp); super.stop(); }
+  start(o){ super.start(o); for(const n of ['mousedown','pointerdown']) addEventListener(n, this._onTipp); }
+  stop(){ for(const n of ['mousedown','pointerdown']) removeEventListener(n, this._onTipp); super.stop(); }
   zweiMenschen(){ return this.players.some(p=>p.m.human===1); }
   /** Welche Taste gehört zu welchem Menschen an diesem Gerät? null = keine */
   tasteVon(p, code){ const h = p.m.human; if(h==null) return null; const T = h===1 ? RECHTS : this.zweiMenschen() ? LINKS : { ...RECHTS, ...LINKS }; return T[code] ?? null; }
@@ -28,7 +29,7 @@ export class Schiene extends Basis {
   tat(){} zug(){}
   _schritt(dt){
     for(const p of this.players){
-      p.armT -= dt; p.stun -= dt; if(p.geist){ this._geist(p, dt); continue; }
+      p.armT -= dt; p.stun -= dt; p.vonT -= dt; p.starr -= dt; p.starrFrei -= dt; if(p.geist){ this._geist(p, dt); continue; }
       if(!p.alive){ p.weg += dt; if(this.I.geist && p.weg>1.4 && this.phase==='play') this._werdeGeist(p); continue; }
       p.h = this.boden(p.pos.x, p.pos.z, p); this.zug(p, dt);
     }

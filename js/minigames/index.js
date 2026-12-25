@@ -61,6 +61,10 @@ export const MINISPIELE = [
 export const PAUSIERT = [
   { id:'roulette', name:'Russisch Roulette', min:2, max:8, text:'Renn in eine Kammer der Riesentrommel. Klick heißt Glück, Bumm heißt Abflug.',
     lade:()=>import('./roulette.js').then(m=>m.Roulette), ausblenden:g=>[kulisse(g)] },
+  { id:'rundlauf', name:'Rundlauf', min:2, max:8, text:'Schlagen, um den Tisch rennen, anstellen. Wer den Ball verfehlt, ist raus!',
+    lade:()=>import('./rundlauf.js').then(m=>m.RoundTheTable), ausblenden:g=>[kulisse(g)] },
+  { id:'verstecken', name:'Verstecken', min:2, max:8, text:'Einer sucht, alle anderen verstecken sich. Aber der Sucher hat nur wenige Versuche!',
+    lade:()=>import('./verstecken.js').then(m=>m.HideAndSeek), ausblenden:g=>[kulisse(g)] },
 ];
 export const minispiel = id => MINISPIELE.find(m=>m.id===id) || PAUSIERT.find(m=>m.id===id);
 
