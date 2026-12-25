@@ -573,7 +573,7 @@ export class SniperRun {
   _geistFlug(p, dt){
     p.holoCd -= dt; if(this.phase!=='spiel') return;
     if(p.bot){ p.pos.x += Math.sin(this.t*0.5+p.pos.z)*dt; if(p.holoCd<=0 && Math.random()<dt*1.2){ const v = this._inPlay(); const z = v.length ? clamp(v[(Math.random()*v.length)|0].pos.z+rnd(-5,5),12,this.len-2) : 20; p.pos.x = rnd(-HALF_W+2,HALF_W-2); p.pos.z = z; this._holo(p); } return; }
-    const i = this._eingabe(p), v = 10; this._w.set(i.x*v,0,i.z*v); p.vel.lerp(this._w,1-Math.exp(-dt*7)); p.pos.addScaledVector(p.vel,dt); p.pos.x = clamp(p.pos.x,-HALF_W,HALF_W); p.pos.z = clamp(p.pos.z,3,this.len+4); if(p.vel.lengthSq()>0.5) p.face = Math.atan2(p.vel.x,p.vel.z);
+    const i = this._eingabe(p), v = 10; this._w.set(i.x*v,0,i.z*v); p.vel.lerp(this._w,1-Math.exp(-dt*16)); p.pos.addScaledVector(p.vel,dt); p.pos.x = clamp(p.pos.x,-HALF_W,HALF_W); p.pos.z = clamp(p.pos.z,3,this.len+4); if(p.vel.lengthSq()>0.5) p.face = Math.atan2(p.vel.x,p.vel.z);
     p.gy = clamp(p.gy+(eingabe(p) ? eingabe(p).h||0 : geistTasten(this.keys, p.m.human, this.players.filter(o=>o.m.human!=null && o.role==='runner').length>1).hoch)*6*dt,1.6,12);
   }
   _holo(p){

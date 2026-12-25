@@ -12,7 +12,7 @@ export const INFO = {
   flugblick:true, tempo:7.2, sprung:8.1, schwer:21, ducken:true, zoom:{ start:8.8, max:22 }, flug:{ r:25, h:13, blick:1 }, neigung:0.42, tod:-5.6, staub:'#c0e4ff', keinFall:false,
   tasten:{ d:'Schlagen', D:'SCHLAG', duck:'Ducken' }, geist:{ text:'Wasserbombe', cd:3, kreis:11, weit:15, wucht:5 },
   hilfe:'WASD: Laufen · Leertaste: Springen · Shift: Ducken · Linksklick: Schlagen',
-  anleitung:[ { title:'Find das Loch', text:'Grün: durchlaufen. Blau: springen. Orange: mit Shift ducken. Die Farben siehst du auch am Boden.' }, { title:'Zerschlagen', text:'Rissige Blöcke gehen mit einem Linksklick kaputt. Damit schubst du auch andere weg.' }, { title:'Nicht schieben lassen', text:'Drückt dich eine Wand, rutsch an ihr entlang zum nächsten Loch.' } ],
+  anleitung:[ { title:'Find das Loch', text:'Grün: durchlaufen. Blau: springen. Orange: mit Shift ducken. Die Farben siehst du auch am Boden.' }, { title:'Zerschlagen', text:'Rissige Blöcke gehen mit einem Linksklick kaputt. Der Schlag geht rundherum und schubst alle weg, die neben, vor oder hinter dir stehen.' }, { title:'Nicht schieben lassen', text:'Drückt dich eine Wand, rutsch an ihr entlang zum nächsten Loch.' } ],
 };
 const N = 12, H5 = 5, B = 1.06, HZ = 1.1, HALB = N*B/2, DICK = 0.42, START = 36, EXTRA = 3;
 const ARTF = { lauf:'#3dff8a', sprung:'#4fb0ff', duck:'#ff9a3d', riss:'#ffd23f' };
@@ -79,9 +79,9 @@ export class HoleWall extends Basis {
   }
   regie(dt){ this.naechste -= dt; for(const p of this.players){ p.cd -= dt; p.schub -= dt; if(p.schub>0) p.stats.geschoben += dt; } if(this.naechste<=0 && this.w.length<this.MAXW){ this._neu(); this.naechste = Math.max(1.55,4.3-this.nr*0.2); if(this.nr>=8 && Math.random()<0.3) this.naechste *= 0.6; } }
   aktion(p){
-    if(p.cd>0) return false; p.cd = 0.8; p.armT = 0.3; this.klang.wusch(); const s = Math.sin(p.face), c = Math.cos(p.face);
+    if(p.cd>0) return false; p.cd = 0.8; p.armT = 0.3; this.klang.wusch(); this.effekt.welle({ x:p.pos.x, y:p.y+0.05, z:p.pos.z },p.m.color,2.1);
     for(const w of this.w){ if(w.y<0) continue; const u = w.dir ? p.pos.x : p.pos.z, q = w.dir ? p.pos.z : p.pos.x, rel = u-w.u; if(rel<-0.3 || rel>2.6) continue; const k = this._lat(w,q); let hit = false; for(const l of w.loch) if(l.art==='riss' && !l.auf && k>=l.c-1 && k<=l.c+l.b){ l.auf = true; hit = true; for(let r=0;r<3;r++) for(let i=0;i<l.b;i++) w.z[r*N+l.c+i] = 0; const m = (l.c+l.b/2)*B-HALB+w.off, P = w.dir ? { x:w.u, y:1.3, z:m } : { x:m, y:1.3, z:w.u }; this.effekt.funken(P,[...PAL[w.pal],'#ffffff'],34,{ v:6, hoch:5, gross:0.3, streu:0.8, leben:1 }); this.effekt.hauch(P,'#ffe0c0',8,{ gross:1.2, v:2 }); this.klang.knall(0.7); } if(hit){ p.stats.truemmer++; if(p.m.human!=null){ this.banner('Durchbruch!','',700,'#ffd23f'); this.ruettel(0.6); } return; } }
-    for(const o of this.players){ if(o===p || !o.alive || o.faellt || Math.abs(o.y-p.y)>1.4) continue; const dx = o.pos.x-p.pos.x, dz = o.pos.z-p.pos.z, d = hyp(dx,dz); if(d>2 || d>0.6 && (dx*s+dz*c)/d<0.45) continue; const l = d>0.05 ? 1/d : 0; if(this.stoss(o,dx*l*7.5+s*2,dz*l*7.5+c*2,2.6,0.28)){ o.von = p; o.vonT = 2.6; this.klang.treffer(0.5); this.effekt.funken({ x:o.pos.x, y:1, z:o.pos.z },[p.m.color,'#fff'],10); if(o.m.human!=null || p.m.human!=null) this.ruettel(0.4); } }
+    for(const o of this.players){ if(o===p || !o.alive || o.faellt || Math.abs(o.y-p.y)>1.4) continue; const dx = o.pos.x-p.pos.x, dz = o.pos.z-p.pos.z, d = hyp(dx,dz); if(d>2.05) continue; const nx = d>0.05 ? dx/d : Math.sin(p.face), nz = d>0.05 ? dz/d : Math.cos(p.face); if(this.stoss(o,nx*5.6,nz*5.6,1.8,0.2)){ o.von = p; o.vonT = 2.6; this.klang.treffer(0.5); this.effekt.funken({ x:o.pos.x, y:1, z:o.pos.z },[p.m.color,'#fff'],10); if(o.m.human!=null || p.m.human!=null) this.ruettel(0.4); } }
   }
   rausText(p,g,k){ return [k ? `${k.m.name} schubst ${p.m.name} ins Becken` : `${p.m.name} wurde ins Becken geschoben`, 'Platsch!']; }
   ausgeschieden(p){ const P = { x:p.pos.x, y:-5, z:p.pos.z }; this.effekt.funken(P,['#5fe83a','#b8ff7a'],36,{ v:5, hoch:9, gross:0.24 }); this.effekt.welle(P,'#8dff5a',3.4); this.klang.rausch(0.5,{ vol:0.3, f:1400, bis:140 }); }

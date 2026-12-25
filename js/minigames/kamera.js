@@ -76,6 +76,17 @@ export function hinterKopf(z, { kopf, f, pitch, seite=0.8, augen=0.3, pos, look,
     (kopf.z + f.z*3 + rz*sh)*s + (pos.z + f.z*Math.cos(ep)*3)*e);
 }
 
+const _gp = new THREE.Vector3();
+/**
+ * Kamera für Geister: dreht sich wie beim normalen Spieler. An Rändern und Wänden wird sie nicht hochgedrückt oder verschoben
+ * (dann würde der Blick kippen), sondern rückt näher an die Figur. args wie bei hinterKopf, grenze(pos) schiebt einen Punkt ins Erlaubte.
+ */
+export function geistKamera(z, args, grenze){
+  const pos = args.pos, geht = d=>{ hinterKopf(z, { ...args, d }); _gp.copy(pos); grenze(_gp); return _gp.distanceToSquared(pos)<0.0025; };
+  if(geht(z.ist)) return; let lo = 0, hi = z.ist; for(let i=0;i<9;i++){ const m = (lo+hi)/2; if(geht(m)) lo = m; else hi = m; }
+  hinterKopf(z, { ...args, d:lo<0.05 ? Math.min(z.ist,2.5) : lo });
+}
+
 const _sp = new THREE.Vector3(), _sr = new THREE.Vector3(), _sz = new THREE.Vector3(), _so = new THREE.Vector3(0,1,0), _sm = new THREE.Matrix4(), _sq = new THREE.Quaternion();
 /**
  * Siegerkamera: schwenkt am Rundenende vor den Gewinner und kreist langsam weiter. Jeden Frame nach der normalen Kamera aufrufen.

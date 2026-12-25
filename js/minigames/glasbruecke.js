@@ -931,7 +931,6 @@ export class GlassBridge {
     p.alive = false; p.outT = 0; p.outAt = this.t; p.why = why;
     this.out.push(p);
     p.chip.classList.add('out'); p.tag.style.display = 'none';
-    if(p.m.human!=null){ try{ if(document.pointerLockElement && why!=='fall') document.exitPointerLock(); }catch(e){} }
   }
   _finish(p){
     if(p.done) return;
@@ -1235,7 +1234,7 @@ export class GlassBridge {
   /** Geist fliegt frei, wie bei der Heißen Kartoffel */
   _geistFlug(p, dt){
     p.outT += dt; p.geistT += dt;
-    const inp = this.phase==='intro' ? { x:0, z:0 } : this._humanDir(p), k = 1 - Math.exp(-dt*10);
+    const inp = this.phase==='intro' ? { x:0, z:0 } : this._humanDir(p), k = 1 - Math.exp(-dt*16);
     // Leertaste hoch, Shift runter. W/S fliegen auf gleicher Höhe, damit man in Ruhe zielen kann.
     const auf = this.phase==='intro' ? 0 : eingabe(p) ? eingabe(p).h||0 : geistTasten(this.keys, p.m.human, this.players.some(o=>o.m.human===1)).hoch;
     p.vel.x += (inp.x*GEIST_SPEED - p.vel.x)*k; p.vel.z += (inp.z*GEIST_SPEED - p.vel.z)*k; p.vel.y += (auf*8 - p.vel.y)*k;

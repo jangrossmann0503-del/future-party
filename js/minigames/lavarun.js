@@ -23,7 +23,7 @@ import { zeigeTafel, TAFEL_ZEIT } from './tafel.js';
 import { leise, spielZeit, zeitlupe, zeitlupeAus, nxRoot, geisterLeiste, geisterLook, geistTasten, geistFlugText, geistAktionText, createEmotes, istTouch } from './neu.js';
 import { mische, istMensch, eingabe, kosmetik, blickVon } from './netz.js';
 import { ActionMusik } from './actionmusik.js';
-import { createZoom, hinterKopf, siegerKamera } from './kamera.js';
+import { createZoom, hinterKopf, geistKamera, siegerKamera } from './kamera.js';
 import { LAVA, ladeModelle, baue, neueMaterialien, lavaSchein, lavaTextur, glutMat, wandKristallMat } from './lavarun-modell.js';
 
 export const INFO = {
@@ -852,7 +852,7 @@ export class LavaRun {
   _werdeGeist(p){
     p.vel.set(0,0,0); p.body.rotation.set(0,p.face,0); p.body.visible = true; const h = this.lava+4;
     p.geist = { cd:1.5, h, t:0, mats:geisterLook(p.c.root), a:Math.atan2(p.pos.z,p.pos.x), dreh:Math.random()<0.5 ? 1 : -1, held:true }; p.c.show(); p.tag.textContent = '👻 '+p.m.name; this._funken(p.pos.x,h,p.pos.z,'#9fe8ff',12);
-    if(p.m.human===0){ this.camPitch = 0.3; this._head = null; this.zoom.mindestens(6); this._banner('Du bist ein Geist!', istTouch() ? 'SPRUNG wirft Aschebälle' : `${geistFlugText()}. ${geistAktionText()}: Ascheball werfen`, 3200); }
+    if(p.m.human===0){ this._head = null; this.zoom.mindestens(6); this._banner('Du bist ein Geist!', istTouch() ? 'SPRUNG wirft Aschebälle' : `${geistFlugText()}. ${geistAktionText()}: Ascheball werfen`, 3200); }
     else if(p.m.human===1) this._banner(`${p.m.name} ist ein Geist!`, `${geistFlugText(1)}. ${geistAktionText(1)}: Ascheball werfen`, 3200);
   }
   _geist(p, dt){
@@ -865,7 +865,7 @@ export class LavaRun {
           wurf = b ? this._zielWurf(p, g, b, 0.15) : d.multiplyScalar(BALL_V).add(V(0,1.5,0)); } }
     }
     if(wurf){ g.cd = BALL_CD; p.face = Math.atan2(wurf.x,wurf.z); const o = new THREE.Mesh(this.ballGeo, this.ballMat ||= new THREE.MeshStandardMaterial({ color:'#cfc4d8', roughness:0.9, emissive:'#6a5a80', emissiveIntensity:0.4 })); o.position.set(p.pos.x,g.h+1,p.pos.z); this.world.add(o); this.balls.push({ o, v:wurf, p, t:0 }); this.sfx.ball(); }
-    const k = 1-Math.exp(-dt*6); p.vel.x += (x*GEIST_SPEED-p.vel.x)*k; p.vel.z += (z*GEIST_SPEED-p.vel.z)*k; p.pos.x += p.vel.x*dt; p.pos.z += p.vel.z*dt;
+    const k = 1-Math.exp(-dt*(p.bot ? 6 : 16)); p.vel.x += (x*GEIST_SPEED-p.vel.x)*k; p.vel.z += (z*GEIST_SPEED-p.vel.z)*k; p.pos.x += p.vel.x*dt; p.pos.z += p.vel.z*dt;
     g.h += hoch*8*dt; if(!p.bot && this.phase==='play') g.h += this._tempo()*dt; g.h = THREE.MathUtils.clamp(g.h, this.lava+1.5, oben+9);
     const d = Math.hypot(p.pos.x,p.pos.z), M = wandR(g.h)-4.5; if(d>M){ p.pos.x *= M/d; p.pos.z *= M/d; }
     if(p.bot) p.face = Math.atan2(-p.pos.x,-p.pos.z); else if(p.vel.lengthSq()>0.6) p.face = Math.atan2(p.vel.x,p.vel.z);
@@ -943,9 +943,9 @@ export class LavaRun {
       if(!document.pointerLockElement && this.mouse.inside && !istTouch() && this.phase!=='intro'){ const e = Math.abs(this.mouse.x)-0.85; if(e>0) this.camYaw -= Math.sign(this.mouse.x)*Math.min(1,e/0.15)*2.4*dt; }
       w.set(me.pos.x, me.geist ? me.body.position.y+1.6 : Math.max(me.y,this.lava-0.5)+1.75, me.pos.z); const h = this._head || (this._head = w.clone()); h.x += (w.x-h.x)*(1-Math.exp(-dt*18)); h.z += (w.z-h.z)*(1-Math.exp(-dt*18)); h.y += (w.y-h.y)*(1-Math.exp(-dt*(this.zoom.ego ? 30 : 9)));
       const pos = this._tp || (this._tp = V(0,0,0)), look = this._tl || (this._tl = V(0,0,0)); this.zoom.update(dt); this.zoom.zeigen(me.alive || me.geist ? me.body : null); this._ego = this.zoom.ego ? me : null; if(this._ego && !me.moving) me.face = this.camYaw;
-      hinterKopf(this.zoom, { kopf:h, f:this._camFwd(), pitch:this.camPitch, seite:0.5, pos, look }); grenze(pos);
+      const K = { kopf:h, f:this._camFwd(), pitch:this.camPitch, seite:0.5, pos, look }; if(me.geist) geistKamera(this.zoom, K, grenze); else { hinterKopf(this.zoom, K); grenze(pos); }
       // Hängt eine Insel zwischen Kamera und Figur, rückt die Kamera heran (rein schnell, raus langsam)
-      let frei = 1; if(!this._ego){ const s = this._v; for(let i=3;i<=16 && frei===1;i++){ s.lerpVectors(h,pos,i/16); for(const q of this.platten){ if(q===me.auf || !q.g.visible) continue; const u = q.y+0.25-s.y, tief = q.r*1.25+0.8; if(u<-0.2 || u>tief) continue; const R = q.r*(1-klemm(u/tief)*0.8)+0.35; if((s.x-q.x)**2+(s.z-q.z)**2<R*R){ frei = Math.max(0.34,(i-1.4)/16); break; } } } }
+      let frei = 1; if(!this._ego && !me.geist){ const s = this._v; for(let i=3;i<=16 && frei===1;i++){ s.lerpVectors(h,pos,i/16); for(const q of this.platten){ if(q===me.auf || !q.g.visible) continue; const u = q.y+0.25-s.y, tief = q.r*1.25+0.8; if(u<-0.2 || u>tief) continue; const R = q.r*(1-klemm(u/tief)*0.8)+0.35; if((s.x-q.x)**2+(s.z-q.z)**2<R*R){ frei = Math.max(0.34,(i-1.4)/16); break; } } } }
       this._frei = frei<(this._frei ?? 1) ? this._frei+(frei-this._frei)*(1-Math.exp(-dt*22)) : (this._frei ?? 1)+(frei-(this._frei ?? 1))*(1-Math.exp(-dt*3)); if(this._frei<0.995) pos.lerpVectors(h,pos,this._frei);
       camera.position.copy(pos); if(this.phase==='intro') camera.position.y += Math.max(0,1-this.phaseT/2.6)*10; camera.lookAt(look);
       if(Math.abs(camera.fov-64)>0.01){ camera.fov = 64; camera.updateProjectionMatrix(); }

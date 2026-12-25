@@ -49,7 +49,7 @@ const WARN = 0.6;                   // Achtung-Phase (orange)
 const GRACE = 0.35;                 // so lange nach dem Umschalten auf Rot darf man noch ausrollen
 const MOVE_EPS = 0.35;              // ab dieser Geschwindigkeit gilt man als „bewegt“
 const RAUCH_R = 3.2, RAUCH_T = 4.0;        // Rauchbombe (R2): Radius und Dauer
-const SPUK_CD = 1.6, SPUK_T = 0.7;         // Spuk-Statist (R1): Pause und Dauer eines Zappelns
+const SPUK_CD = 1.6, SPUK_T = 0.7, SPUK_V = 4.2;         // Spuk-Statist (R1): Pause und Dauer eines Zappelns
 const SPUK_REIZ = { easy:0.7, normal:0.5, hard:0.3, pro:0.18 };   // so oft fällt der Bot-Wächter aufs Zappeln rein
 const KNAPP = 2.4;                         // Knapp vorbei (R4): Einschlag so nah am Läufer
 const PITCH_MIN = -0.6, PITCH_MAX = 1.2;   // Läufer-Kamera: negativ = von unten nach oben schauen (z. B. hoch zum Turm)
@@ -766,7 +766,7 @@ export class RedLightGuard {
     this.w = buildWorld();
     this.scene = this.w.scene;
     this.snd = new Sound(getVolume);
-    kosmetik(this.w, 'update'); kosmetik(this, '_updateVisuals', '_updateCamera', '_updateLaser', '_leisteZeichnen', '_hud', '_status', '_banner', '_flash', '_signal', '_tracer', '_muzzle', '_shield', '_beam', '_sparkle', '_confetti');
+    kosmetik(this.w, 'update'); kosmetik(this, '_spukKreuz', '_updateVisuals', '_updateCamera', '_updateLaser', '_leisteZeichnen', '_hud', '_status', '_banner', '_flash', '_signal', '_tracer', '_muzzle', '_shield', '_beam', '_sparkle', '_confetti');
     this.players = []; this.decoys = []; this.fx = [];
     this.keys = new Set();
     this.touch = { x:0, z:0, active:false };
@@ -815,7 +815,6 @@ export class RedLightGuard {
           // Umschauen einfach durch Bewegen der Maus (mit oder ohne gefangenen Mauszeiger).
           // Ohne gefangenen Zeiger dreht die Kamera am Bildrand von selbst weiter (siehe _thirdCamera).
           this.mouse = { x:e.clientX, y:e.clientY, in:true };
-          if(this._ichSpuk && !(e.buttons&2)) return;   // als Statist ist der Zeiger frei zum Anklicken
           const mx = THREE.MathUtils.clamp(e.movementX, -120, 120), my = THREE.MathUtils.clamp(e.movementY, -120, 120);
           this.camYaw -= mx*0.0028; this.camPitch = THREE.MathUtils.clamp(this.camPitch + my*0.0022, PITCH_MIN, PITCH_MAX);
         }
@@ -829,10 +828,12 @@ export class RedLightGuard {
         return;
       }
       if(e.button!==0) return;
-      if(this._ichSpuk){ this._spukKlick(e.clientX, e.clientY); return; }
+      if(this._ichSpuk){ if(istTouch()) this._spukKlick(e.clientX, e.clientY); else { this._spukKlick(innerWidth/2, innerHeight/2); if(!document.pointerLockElement) this._mausFangen(); } return; }
       if(this._thirdActive() && !document.pointerLockElement){ try{ const el = document.body; const r = el.requestPointerLock?.({ unadjustedMovement:true }); r?.catch?.(()=>{ try{ el.requestPointerLock(); }catch(e2){} }); }catch(err){} }
     };
   }
+
+  _mausFangen(){ try{ const el = document.body, r = el.requestPointerLock?.({ unadjustedMovement:true }); r?.catch?.(()=>{ try{ el.requestPointerLock()?.catch?.(()=>{}); }catch(e){} }); }catch(e){} }
 
   // ---------- Hilfen ----------
   _guardHuman(){ return !!(this.guard && this.guard.m.human!=null); }
@@ -1280,10 +1281,15 @@ export class RedLightGuard {
       const a = this._v.set(d.pos.x, 0, d.pos.z).project(this._cam); if(a.z>1) continue; const ax = (a.x+1)/2*w, ay = (1-a.y)/2*h, az = a.z;
       const b = this._v.set(d.pos.x, 2.1, d.pos.z).project(this._cam), by = (1-b.y)/2*h, gr = Math.abs(ay-by);
       const dx = Math.max(0, Math.abs(x-ax) - gr*0.28), dy = y<by ? by-y : y>ay ? y-ay : 0, off = Math.hypot(dx, dy);
-      if(off > (istTouch() ? 34 : 18)) continue;
+      if(off > (istTouch() ? 34 : 46)) continue;
       const s = off*10 + az; if(s<bs){ bs = s; best = d; }   // am nächsten am Zeiger, sonst der vorderste
     }
     return best;
+  }
+  /** Fadenkreuz in der Bildmitte, damit man als Statist normal umschauen und trotzdem zielen kann */
+  _spukKreuz(an){
+    if(an && !this._kreuz && !istTouch()){ this._kreuz = document.createElement('div'); this._kreuz.style.cssText = 'position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border-radius:50%;border:2px solid rgba(255,255,255,.85);box-shadow:0 0 8px rgba(0,10,50,.6);pointer-events:none'; this.nx.append(this._kreuz); }
+    else if(!an && this._kreuz){ this._kreuz.remove(); this._kreuz = null; }
   }
   _spukKlick(x, y){
     const p = this.players.find(q=>q.m.human===0 && q.role==='runner' && !q.alive), d = this._spukUnter(x, y); if(!p || !d) return;
@@ -1293,6 +1299,14 @@ export class RedLightGuard {
     if(!neu('R1') || !p.spuk || p.spuk.down || p.spukCd>0) return;
     p.spukCd = SPUK_CD; const d = p.spuk; d.zappel = SPUK_T; d.zapVon = p; d.zapRest = 2.5; d.reiz = Math.random() < (SPUK_REIZ[this.diff] ?? 0.5);
     d.c.wave(); this.snd.tone(640, 0.14, { type:'triangle', vol:0.1, slide:1.5 });
+  }
+  /** Der Statist läuft mit WASD wie ein normaler Spieler. Wer bei Rot läuft, zappelt und lenkt den Wächter ab. */
+  _spukLauf(p, dt){
+    const d = p.spuk, i = this._humanInput(p), x = i.x||0, z = i.z||0, l = Math.hypot(x,z), v = d.v ||= V(0,0,0), k = 1-Math.exp(-dt*14);
+    v.x += (x*SPUK_V-v.x)*k; v.z += (z*SPUK_V-v.z)*k; if(l<0.01 && v.lengthSq()<0.02) v.set(0,0,0);
+    const lauf = v.lengthSq()>0.4; if(v.x || v.z){ d.pos.x += v.x*dt; d.pos.z += v.z*dt; this._collide(d); d.hit.position.set(d.pos.x, 1.05, d.pos.z); if(!(d.zappel>0)) d.body.position.x = d.pos.x; d.body.position.z = d.pos.z; }
+    if(lauf){ const u = Math.atan2(v.x,v.z)-d.face; d.face += Math.atan2(Math.sin(u),Math.cos(u))*Math.min(1,dt*12); if(!(d.zappel>0)) d.body.rotation.y = d.face; if(this.phase==='red' && this.phaseT>0.3) this._zappeln(p); }
+    if(d.lauf!==lauf){ d.lauf = lauf; d.c.run(lauf, 0.8); }
   }
   _rauchUndSpuk(dt){
     for(let i=this.rauch.length-1;i>=0;i--){
@@ -1315,6 +1329,7 @@ export class RedLightGuard {
       if(!p.spuk || p.spuk.down){ if(!spiel) continue; const l = this.decoys.filter(d=>this._spukFrei(d, p)); if(!l.length){ p.spuk = null; continue; }
         // am liebsten einer in der Nähe der anderen
         const o = this._inPlay()[0]; l.sort((a,b)=>Math.abs(a.pos.z-(o?.pos.z ?? 20)) - Math.abs(b.pos.z-(o?.pos.z ?? 20))); p.spuk = l[(Math.random()*Math.min(5,l.length))|0]; }
+      if(!p.bot && p.spuk && !p.spuk.down && spiel) this._spukLauf(p, dt);
       if(p.bot){ if(this.phase==='red' && p.spukRot!==this.redCount && this.phaseT>0.5){ p.spukRot = this.redCount; if(Math.random()<0.4) this._zappeln(p); } }
       else if(!ich && p.m.human!=null) ich = p;
     }
@@ -1323,16 +1338,16 @@ export class RedLightGuard {
       if(!this.spukRing.parent) this.scene.add(this.spukRing);
       this.spukRing.visible = true; this.spukRing.position.set(ich.spuk.pos.x, 0.05, ich.spuk.pos.z); this.spukRing.scale.setScalar(1+Math.sin(this.t*6)*0.08);
       if(istTouch() && !this._spukKnopf){ this._spukKnopf = true; this.leiste.knoepfe([['Zappeln', ()=>this._zappeln(ich)]]); }
-      this.leiste.zeige('👻 Du spukst in einem Statisten!', this.phase==='red' ? 'Jetzt zappeln und den Wächter reinlegen!' + (istTouch() ? '' : ' (Leertaste)') : istTouch() ? 'Statist antippen = wechseln · bei Rot zappeln' : 'Klick auf einen Statisten = wechseln · bei Rot Leertaste: zappeln', 1 - Math.max(0, ich.spukCd)/SPUK_CD);
-      if(!this._ichSpuk){ try{ if(document.pointerLockElement) document.exitPointerLock(); }catch(e){} this.camPitch = Math.max(0.5, this.camPitch); this.zoom.mindestens(12); }
+      this.leiste.zeige('👻 Du spukst in einem Statisten!', this.phase==='red' ? 'Jetzt zappeln und den Wächter reinlegen!' + (istTouch() ? '' : ' (Leertaste)') : istTouch() ? 'Statist antippen = wechseln · bei Rot zappeln' : 'WASD: laufen · Klick auf einen Statisten: wechseln · bei Rot Leertaste: zappeln', 1 - Math.max(0, ich.spukCd)/SPUK_CD);
+      if(!this._ichSpuk){ this.zoom.mindestens(8); }
       this._ichSpuk = ich.spuk;
       // Statist unter dem Zeiger leuchtet auf
-      const u = !istTouch() && this.mouse?.in ? this._spukUnter(this.mouse.x, this.mouse.y) : null;
+      const u = !istTouch() ? this._spukUnter(innerWidth/2, innerHeight/2) : null; this._spukKreuz(true);
       if(!this.spukWahl){ this.spukWahl = new THREE.Mesh(this.spukRing.geometry, new THREE.MeshBasicMaterial({ color:new THREE.Color(3,2.4,0.7), transparent:true, opacity:0.95, depthWrite:false, depthTest:false })); this.spukWahl.rotation.x = -Math.PI/2; }
       if(!this.spukWahl.parent) this.scene.add(this.spukWahl);
       this.spukWahl.visible = !!u; if(u){ this.spukWahl.position.set(u.pos.x, 0.06, u.pos.z); this.spukWahl.scale.setScalar(1.25); }
       this._spukZeiger = !!u;
-    } else { this._ichSpuk = null; this._spukZeiger = false; if(this.spukRing) this.spukRing.visible = false; if(this.spukWahl) this.spukWahl.visible = false; this.leiste?.weg(); }
+    } else { this._ichSpuk = null; this._spukZeiger = false; this._spukKreuz(false); if(this.spukRing) this.spukRing.visible = false; if(this.spukWahl) this.spukWahl.visible = false; this.leiste?.weg(); }
   }
   /** Strecken-Leiste (R3): alle Läufer auf einen Blick */
   _leisteZeichnen(){

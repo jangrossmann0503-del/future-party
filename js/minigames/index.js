@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { getFx, helfer } from './common.js';
 import { NetzLauf } from './netz.js';
+import { istTouch } from './neu.js';
 
 const kulisse = g=>g.arena.world;
 export const MINISPIELE = [
@@ -54,7 +55,10 @@ export const minispiel = id => MINISPIELE.find(m=>m.id===id);
 
 /** Hält immer nur ein Minispiel im Speicher. */
 export class MinispielStarter {
-  constructor({ renderer, getVolume, uebersetze }){ helfer.uebersetze = uebersetze; this.renderer = renderer; this.getVolume = getVolume; this.spiel = null; this.pause = false; this._merkeShader(); }
+  constructor({ renderer, getVolume, uebersetze }){ helfer.uebersetze = uebersetze; this.renderer = renderer; this.getVolume = getVolume; this.spiel = null; this.pause = false; this._merkeShader();
+    this._frei = false; addEventListener('keydown', e=>this._mausFang(e)); addEventListener('mousedown', ()=>{ this._frei = false; }, true);
+    document.addEventListener('pointerlockchange', ()=>{ if(!document.pointerLockElement) this._frei = true; });
+  }
   /**
    * Viele Effekte (Knall, Funken, Schilder) legen ihr Material neu an und werfen es weg. Mit dem letzten verschwindet auch der Shader,
    * und beim nächsten Mal wird er neu übersetzt: ein Ruckler. Darum bleibt je Shader ein Material bis zum Ende des Spiels am Leben.
@@ -63,6 +67,16 @@ export class MinispielStarter {
     const weg = THREE.Material.prototype.dispose, R = this.renderer, halt = this.halt = new Map();
     THREE.Material.prototype.dispose = function(){ const p = R.properties.has(this) && R.properties.get(this).currentProgram; if(p && (!halt.has(p.cacheKey) || halt.get(p.cacheKey)===this)){ halt.set(p.cacheKey,this); return; } weg.call(this); };
     this._loslassen = ()=>{ const l = [...halt.values()]; halt.clear(); l.forEach(m=>weg.call(m)); };
+  }
+  /**
+   * Maus einfangen, sobald man losläuft. Sonst stößt der Zeiger beim Umschauen an den Bildrand,
+   * und man kann sich weder als Spieler noch als Geist ganz umdrehen. Nach Esc bleibt sie frei, bis man klickt.
+   */
+  _mausFang(e){
+    const g = this.spiel; if(!g?.active || this.pause || e.repeat || document.pointerLockElement || this._frei || istTouch() || !/^(Key[WASD]|Space|Arrow)/.test(e.code)) return;
+    if(e.target?.closest?.('input,textarea') || document.querySelector('dialog[open]')) return;
+    if(g.I?.freieMaus || g.pod || g.podium || !g.camYaw && g.camYaw!==0 || ['intro','bereit','end','ende','tafel'].includes(g.phase) || g._ichSchuetze?.() || !(g._third || g._thirdActive)?.call(g)) return;
+    try{ const el = document.body, r = el.requestPointerLock?.({ unadjustedMovement:true }); r?.catch?.(()=>{ try{ el.requestPointerLock()?.catch?.(()=>{}); }catch(x){} }); }catch(x){}
   }
   get scene(){ return this.spiel?.scene; }
   get glow(){ return getFx().lights ? 0.35 : 0.15; }
@@ -86,7 +100,7 @@ export class MinispielStarter {
   }
   /** opts: { players, difficulty, onFinish, onAgain?, onExit }. Ohne onAgain gibt es am Ende kein „Nochmal“. */
   start(opts, camera){
-    this.pausiere(false);
+    this.pausiere(false); this._frei = false;
     // Die Spiele benutzen teils gleiche Klassennamen: nur das CSS des laufenden Spiels darf aktiv sein
     document.querySelectorAll('style[id^="mg-css"],#rl-css,#es-css,#sr-css').forEach(s=>s.remove());
     if(this.netz) this.netz.starte(this.spiel, ()=>this.spiel.start(opts), camera); else this.spiel.start(opts);

@@ -400,7 +400,7 @@ export class StairRun {
   _drohnenStep(dt){
     const alle = [...this.drohnen, ...this.players.filter(p=>p.geist).map(p=>p.geist.d)];
     for(const d of alle){
-      const eigen = !!d.geist, ds = eigen ? DR_S-3.5 : DR_S; let zh = eigen ? DR_H+0.5 : d.auftrag ? DR_H : 13;
+      const eigen = !!d.geist, ds = eigen ? DR_S-3.5+(d.vor||0) : DR_S; let zh = eigen ? DR_H+0.5 : d.auftrag ? DR_H : 13;
       if(d.auftrag){
         d.t += dt; if(d.bahn && !d.los) d.bahn.a = Math.min(1, d.bahn.a+dt*5);
         if(!d.los && d.t>=(eigen ? 0.5 : WARN)){ d.los = true; if(!d.auftrag.hilft) this._wirf(d); d.weg = 0.45; } if(d.los){ d.weg -= dt; if(d.weg<=0){ d.auftrag = null; d.bahn = null; } else zh = eigen ? zh+0.8 : DR_H+1.2; }
@@ -540,15 +540,15 @@ export class StairRun {
   _werdeDrohne(p){
     const d = this._neueDrohne(p.m.color, klemm(p.x,-4.5,4.5)); d.geist = p; d.s = this.c+DR_S; p.geist = { d, cd:rnd(0.8,1.6), typ:pick(GEIST_POOL), held:true, zx:0, zt:0 };
     if(!p.bot) p.geist.cd = 0.8;
-    if(p.m.human!=null){ this._banner('Jetzt wirfst du!', istTouch() ? 'Joystick: fliegen · SPRUNG: fallen lassen' : `${p.m.human===1 ? 'Pfeile: fliegen · Enter' : 'A/D: fliegen · Leertaste'}: fallen lassen`, 2400); }
+    if(p.m.human!=null){ this._banner('Jetzt wirfst du!', istTouch() ? 'Joystick: fliegen · SPRUNG: fallen lassen' : `${p.m.human===1 ? 'Pfeile: fliegen · Enter' : 'WASD: fliegen · Leertaste'}: fallen lassen`, 2400); }
   }
   _geist(p, dt){
     const g = p.geist, d = g.d; g.cd -= dt; if(this.phase!=='play'){ if(p.m.human===0) this.geistBar?.weg(); return; }
     if(!d.o && !d.auftrag && g.cd<GEIST_CD*0.6){ d.o = this._hole(g.typ); }
-    let x = 0, wurf = false;
+    let x = 0, z = 0, wurf = false;
     if(p.bot){ g.zt -= dt; if(g.zt<=0){ g.zt = rnd(0.8,2); const o = pick(this._alive()); g.zx = o ? o.x+rnd(-1,1)*this.level.wurf : 0; } x = klemm((g.zx-d.x)*1.2,-0.8,0.8); wurf = g.cd<-1.2 && Math.random()<dt*0.7; }
-    else { const i = this._mensch(p); x = i.x; const h = i.jump || i.dash; wurf = h && !g.held; g.held = h; }
-    if(!d.auftrag || d.los) d.x = klemm(d.x+x*8.5*dt,-W+0.6,W-0.6);
+    else { const i = this._mensch(p); x = i.x; z = i.z||0; const h = i.jump || i.dash; wurf = h && !g.held; g.held = h; }
+    if(!d.auftrag || d.los) { d.x = klemm(d.x+x*8.5*dt,-W+0.6,W-0.6); d.vor = klemm((d.vor||0)+z*7*dt,-9,3); }
     if(wurf && g.cd<=0 && !d.auftrag){ this._auftrag(d, g.typ, d.x, p); g.typ = pick(GEIST_POOL); g.cd = GEIST_CD; }
     if(p.m.human===0) this.geistBar?.zeige('Deine Drohne', g.cd>0 ? `${SACHEN[g.typ].name} wird geladen …` : `${SACHEN[g.typ].name} bereit: ${istTouch() ? 'SPRUNG drücken' : 'Leertaste'}`, 1-Math.max(0,g.cd)/GEIST_CD);
   }

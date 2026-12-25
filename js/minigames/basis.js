@@ -27,7 +27,7 @@ import { zeigeTafel, TAFEL_ZEIT } from './tafel.js';
 import { istMensch, eingabe, blickVon, kosmetik } from './netz.js';
 import { leise, spielZeit, zeitlupe, zeitlupeAus, nxRoot, geisterLeiste, geisterLook, geistTasten, geistFlugText, geistAktionText, createEmotes, istTouch } from './neu.js';
 import { ActionMusik } from './actionmusik.js';
-import { createZoom, hinterKopf, siegerKamera } from './kamera.js';
+import { createZoom, hinterKopf, geistKamera, siegerKamera } from './kamera.js';
 import { V, rnd, pick, TAU } from './kulisse.js';
 
 export const winkel = d=>Math.atan2(Math.sin(d), Math.cos(d));
@@ -422,8 +422,8 @@ export class Basis {
 
   // ----- Geister -----
   _werdeGeist(p){
-    const me = p.m.human===0, r = hyp(p.pos.x,p.pos.z)||1, R = this.I.geist.weit ?? 22; p.body.rotation.set(0,p.face,0); p.body.visible = true; p.vel.set(0,0,0); if(r>R*0.8){ p.pos.x *= R*0.8/r; p.pos.z *= R*0.8/r; } p.geist = { cd:1.2, h:4, t:0, mats:geisterLook(p.c.root), a:Math.atan2(p.pos.z,p.pos.x), dreh:Math.random()<0.5 ? 1 : -1, held:true }; p.c.show(); p.tag.textContent = '👻 '+p.m.name;
-    if(me){ this.camYaw = Math.atan2(-p.pos.x,-p.pos.z); this.camPitch = 0.55; this._head = null; this.zoom.mindestens(7); this.banner('Du bist ein Geist!', `${geistFlugText()}. ${geistAktionText()}: ${this.I.geist.text}`, 3000); } else if(p.m.human===1) this.banner(`${p.m.name} ist ein Geist!`, `${geistFlugText(1)}. ${geistAktionText(1)}: ${this.I.geist.text}`, 3000);
+    const me = p.m.human===0, r = hyp(p.pos.x,p.pos.z)||1, R = this.I.geist.weit ?? 15; p.body.rotation.set(0,p.face,0); p.body.visible = true; p.vel.set(0,0,0); if(r>R*0.8){ p.pos.x *= R*0.8/r; p.pos.z *= R*0.8/r; } p.geist = { cd:1.2, h:4, t:0, mats:geisterLook(p.c.root), a:Math.atan2(p.pos.z,p.pos.x), dreh:Math.random()<0.5 ? 1 : -1, held:true }; p.c.show(); p.tag.textContent = '👻 '+p.m.name;
+    p.faellt = false; p.stun = 0; if(me){ this._head = null; this.zoom.mindestens(6); this.banner('Du bist ein Geist!', `${geistFlugText()}. ${geistAktionText()}: ${this.I.geist.text}`, 3000); } else if(p.m.human===1) this.banner(`${p.m.name} ist ein Geist!`, `${geistFlugText(1)}. ${geistAktionText(1)}: ${this.I.geist.text}`, 3000);
   }
   _geist(p, dt){
     const g = p.geist, I = this.I.geist, hE = I.ebene ?? 0; g.t += dt; g.cd -= dt; let x = 0, z = 0, hoch = 0, ziel = null;
@@ -432,7 +432,7 @@ export class Basis {
       else { const i = this._mensch(p); x = i.x; z = i.z; hoch = i.hoch||0; const neuD = i.wurf && !g.held; g.held = i.wurf; const bk = i.bk || (!eingabe(p) && this._third() && this._cam && blickVon(this._cam)); if(neuD && g.cd<=0) ziel = this._zielpunkt(p, g, bk, hE); }
     }
     if(ziel){ g.cd = I.cd; p.armT = 0.3; p.face = Math.atan2(ziel.x-p.pos.x, ziel.z-p.pos.z); this.geistTat(p, ziel); }
-    const k = 1-Math.exp(-dt*6); p.vel.x += (x*11-p.vel.x)*k; p.vel.z += (z*11-p.vel.z)*k; p.pos.x += p.vel.x*dt; p.pos.z += p.vel.z*dt; g.h = klemm(g.h+hoch*7*dt, hE+1.2, hE+13); const mx = I.mitte?.x||0, mz = I.mitte?.z||0, d = hyp(p.pos.x-mx,p.pos.z-mz), R = I.weit ?? 22; if(d>R){ p.pos.x = mx+(p.pos.x-mx)*R/d; p.pos.z = mz+(p.pos.z-mz)*R/d; }
+    const k = 1-Math.exp(-dt*(p.bot ? 6 : 16)); p.vel.x += (x*11-p.vel.x)*k; p.vel.z += (z*11-p.vel.z)*k; p.pos.x += p.vel.x*dt; p.pos.z += p.vel.z*dt; g.h = klemm(g.h+hoch*7*dt, hE+1.2, hE+13); const mx = I.mitte?.x||0, mz = I.mitte?.z||0, d = hyp(p.pos.x-mx,p.pos.z-mz), R = I.weit ?? 22; if(d>R){ p.pos.x = mx+(p.pos.x-mx)*R/d; p.pos.z = mz+(p.pos.z-mz)*R/d; }
     if(p.armT<=0){ if(p.bot) p.face = Math.atan2(mx-p.pos.x,mz-p.pos.z); else if(p.vel.lengthSq()>0.6) p.face = Math.atan2(p.vel.x,p.vel.z); } p.y = g.h;
     if(p.m.human===0){ if(this.phase==='end') this.geistBar?.weg(); else this.geistBar?.zeige('👻 Geist', g.cd>0 ? 'Gleich wieder bereit …' : istTouch() ? I.text : `${geistAktionText()}: ${I.text} · ${geistFlugText()}`, 1-Math.max(0,g.cd)/I.cd); }
   }
@@ -445,7 +445,7 @@ export class Basis {
   geistTat(p, q){ const o = this._bGeo ? new THREE.Mesh(this._bGeo, this._bMat) : new THREE.Mesh(this._bGeo = new THREE.SphereGeometry(0.42,16,12), this._bMat = new THREE.MeshStandardMaterial({ color:'#5fd8ff', roughness:0.12, metalness:0.1, emissive:'#1f7fe0', emissiveIntensity:0.6 })); o.position.set(p.pos.x,p.y,p.pos.z); this.buehne.add(o); const T = 0.85; this.bomben.push({ o, p, x:q.x, z:q.z, y:q.y||0, sx:p.pos.x, sy:p.y+1, sz:p.pos.z, t:0, T }); this.klang.wusch(); }
   _bombenlauf(dt){
     for(let i=this.bomben.length-1;i>=0;i--){ const b = this.bomben[i]; b.t += dt; const u = Math.min(1,b.t/b.T); b.o.position.set(b.sx+(b.x-b.sx)*u, b.sy+(b.y+0.3-b.sy)*u+Math.sin(u*Math.PI)*2.2, b.sz+(b.z-b.sz)*u);
-      if(u>=1){ b.o.removeFromParent(); this.bomben.splice(i,1); const q = { x:b.x, y:b.y, z:b.z }; this.klang.rausch(0.4, { vol:0.3, f:2600, bis:300 }); this.effekt.funken(q, ['#8fe8ff','#ffffff','#4fb4ff'], 24, { v:5, hoch:6 }); this.effekt.welle(q, '#8fe8ff', 2.4);
+      if(u>=1){ b.o.removeFromParent(); this.bomben.splice(i,1); const q = { x:b.x, y:b.y, z:b.z }; if(this.bombeTrifft?.(b)) continue; this.klang.rausch(0.4, { vol:0.3, f:2600, bis:300 }); this.effekt.funken(q, ['#8fe8ff','#ffffff','#4fb4ff'], 24, { v:5, hoch:6 }); this.effekt.welle(q, '#8fe8ff', 2.4);
         for(const o of this.players){ if(!o.alive || o.faellt || Math.abs(o.y-b.y)>2) continue; const dx = o.pos.x-b.x, dz = o.pos.z-b.z, d = hyp(dx,dz); if(d<2.3){ const s = (this.I.geist.wucht ?? 7)*(1-d*0.2), l = d>0.05 ? 1/d : 0; if(this.stoss(o, dx*l*s, dz*l*s, 2.4, 0.22)){ o.von = b.p; o.vonT = 3; if(b.p.m.human===0) this.banner('Treffer!', o.m.name, 800); if(o.m.human!=null) this.ruettel(0.5); } } } } }
   }
 
@@ -501,8 +501,8 @@ export class Basis {
         const h = this._head || (this._head = V(me.pos.x,me.y+1.8,me.pos.z)), ky = 1-Math.exp(-dt*(me.am || me.geist ? 12 : 7)), k = 1-Math.exp(-dt*16); h.x += (me.pos.x-h.x)*k; h.z += (me.pos.z-h.z)*k; h.y += (Math.max(me.geist ? me.body.position.y+0.9 : me.y+1.8,this.I.tod+3)-h.y)*ky;
         const pos = this._tp || (this._tp = V()), look = this._tl || (this._tl = V()); this.zoom.update(dt); this.zoom.zeigen(me.alive || me.geist ? me.body : null); this._ego = this.zoom.ego ? me : null; if(this._ego && !me.moving) me.face = this.camYaw;
         // Wer fliegt oder rausfällt, dem schaut die Kamera vom letzten Platz aus hinterher, statt mit ihm über den Rand zu gehen
-        if((me.faellt || !me.alive && !me.geist || this.I.flugblick && !me.geist && !me.am && me.h<-1e8 && this.phase==='play') && this._fertigCam){ (this._haltP ||= V()).copy(pos); (this._haltL ||= V()); this._halt = 1; look.lerp(_p.set(me.body.position.x, Math.max(me.body.position.y+1, this.I.tod*0.6), me.body.position.z), 1-Math.exp(-dt*7)); cam.position.copy(pos); cam.lookAt(look); this._haltL.copy(look); }
-        else { hinterKopf(this.zoom, { kopf:h, f:this._camFwd(), pitch:this.camPitch, seite:this.I.seite ?? 0.8, pos, look }); this.kameraGrenze(pos, h); cam.position.copy(pos); if(this._halt>0){ this._halt = Math.max(0,this._halt-dt*2.6); const u = weich(this._halt); cam.position.lerp(this._haltP,u); look.lerp(this._haltL,u); } cam.lookAt(look); this._fertigCam = true; }
+        if(!me.geist && (me.faellt || !me.alive || this.I.flugblick && !me.am && me.h<-1e8 && this.phase==='play') && this._fertigCam){ (this._haltP ||= V()).copy(pos); (this._haltL ||= V()); this._halt = 1; look.lerp(_p.set(me.body.position.x, Math.max(me.body.position.y+1, this.I.tod*0.6), me.body.position.z), 1-Math.exp(-dt*7)); cam.position.copy(pos); cam.lookAt(look); this._haltL.copy(look); }
+        else { const K = { kopf:h, f:this._camFwd(), pitch:this.camPitch, seite:this.I.seite ?? 0.8, pos, look }; if(me.geist) geistKamera(this.zoom, K, q=>this.kameraGrenze(q, h, true)); else { hinterKopf(this.zoom, K); this.kameraGrenze(pos, h); } cam.position.copy(pos); if(this._halt>0){ this._halt = Math.max(0,this._halt-dt*2.6); const u = weich(this._halt); cam.position.lerp(this._haltP,u); look.lerp(this._haltL,u); } cam.lookAt(look); this._fertigCam = true; }
       }
     }
     // Vorspann: ruhiger Rundflug, dann Sturzflug hinter die eigene Figur

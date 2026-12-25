@@ -25,7 +25,7 @@ import { mische, istMensch, eingabe, blickVon, kosmetik } from './netz.js';
 import { neu, leise, spielZeit, zeitlupe, zeitlupeAus, nxRoot, geisterLeiste, geisterLook, geistTasten, geistFlugText, geistAktionText, createEmotes, istTouch } from './neu.js';
 import { ActionMusik } from './actionmusik.js';
 import { vibriere } from '../controller.js';
-import { createZoom, hinterKopf, siegerKamera } from './kamera.js';
+import { createZoom, hinterKopf, geistKamera, siegerKamera } from './kamera.js';
 
 export const INFO = {
   id:'eisscholle', name:'Ice Punch', kategorie:'Alle gegen alle', spieler:[2,8],
@@ -1068,7 +1068,7 @@ export class IceFloe {
   _werdeGeist(p){
     p.body.rotation.set(0,p.face,0); p.body.visible = true; p.vel.set(0,0,0); const r = Math.hypot(p.pos.x,p.pos.z)||1, R = this.floe.R+1.5; p.pos.x *= Math.min(1,R/r); p.pos.z *= Math.min(1,R/r); p.y = 0;
     p.geist = { cd:1.2, h:3.4, t:0, mats:geisterLook(p.c.root), a:Math.atan2(p.pos.z,p.pos.x), dreh:Math.random()<0.5 ? 1 : -1, held:true }; p.c.show(); p.tag.textContent = '👻 '+p.m.name; this._funken({ x:p.pos.x, y:2, z:p.pos.z }, '#9fe8ff', 12);
-    if(p.m.human===0){ this.camYaw = Math.atan2(-p.pos.x,-p.pos.z); this.camPitch = 0.5; this._head = null; this.zoom.mindestens(6); this._banner('Du bist ein Geist!', istTouch() ? 'SCHUBS wirft Schneebälle' : `${geistFlugText()}. ${geistAktionText()}: Schneeball werfen`, 3200); }
+    if(p.m.human===0){ this._head = null; this.zoom.mindestens(6); this._banner('Du bist ein Geist!', istTouch() ? 'SCHUBS wirft Schneebälle' : `${geistFlugText()}. ${geistAktionText()}: Schneeball werfen`, 3200); }
     else if(p.m.human===1) this._banner(`${p.m.name} ist ein Geist!`, `${geistFlugText(1)}. ${geistAktionText(1)}: Schneeball werfen`, 3200);
   }
   _geist(p, dt){
@@ -1088,7 +1088,7 @@ export class IceFloe {
       }
     }
     if(wurf){ g.cd = BALL_CD; p.armT = 0.3; p.face = Math.atan2(wurf.x,wurf.z); const o = new THREE.Mesh(this._ballGeo || (this._ballGeo = new THREE.SphereGeometry(0.27,14,10)), this._ballMat || (this._ballMat = new THREE.MeshStandardMaterial({ color:'#ffffff', roughness:0.8, emissive:'#9fd8ff', emissiveIntensity:0.3 }))); o.position.set(p.pos.x,g.h+1,p.pos.z); this.deck.add(o); this.balls.push({ o, v:wurf, p, t:0 }); this.sfx.ball(); }
-    const k = 1-Math.exp(-dt*6); p.vel.x += (x*GEIST_SPEED-p.vel.x)*k; p.vel.z += (z*GEIST_SPEED-p.vel.z)*k; p.pos.x += p.vel.x*dt; p.pos.z += p.vel.z*dt; g.h = THREE.MathUtils.clamp(g.h+hoch*7*dt, 1.2, 12);
+    const k = 1-Math.exp(-dt*(p.bot ? 6 : 16)); p.vel.x += (x*GEIST_SPEED-p.vel.x)*k; p.vel.z += (z*GEIST_SPEED-p.vel.z)*k; p.pos.x += p.vel.x*dt; p.pos.z += p.vel.z*dt; g.h = THREE.MathUtils.clamp(g.h+hoch*7*dt, 1.2, 12);
     const d = Math.hypot(p.pos.x,p.pos.z); if(d>24){ p.pos.x *= 24/d; p.pos.z *= 24/d; }
     if(p.armT<=0){ if(p.bot) p.face = Math.atan2(-p.pos.x,-p.pos.z); else if(p.vel.lengthSq()>0.6) p.face = Math.atan2(p.vel.x,p.vel.z); }
     p.body.rotation.y += winkel(p.face-p.body.rotation.y)*Math.min(1,dt*10); p.body.rotation.x = Math.min(0.45, Math.hypot(p.vel.x,p.vel.z)*0.04); p.body.position.set(p.pos.x, g.h*Math.min(1,g.t*1.6)+Math.sin(this.t*2.3+g.a)*0.15, p.pos.z);
@@ -1182,8 +1182,8 @@ export class IceFloe {
       if(!document.pointerLockElement && this.mouse.inside && !istTouch() && this.phase!=='intro'){ const e = Math.abs(this.mouse.x)-0.85; if(e>0) this.camYaw -= Math.sign(this.mouse.x)*Math.min(1,e/0.15)*2.4*dt; }
       this._welt(me.pos.x, me.geist ? me.body.position.y+0.9 : Math.max(me.y,-0.6)+1.8, me.pos.z, w); const h = this._head || (this._head = w.clone()), k = 1-Math.exp(-dt*14); h.lerp(w, k);
       const pos = this._tp || (this._tp = V(0,0,0)), look = this._tl || (this._tl = V(0,0,0)); this.zoom.update(dt); this.zoom.zeigen(me.alive || me.geist ? me.body : null); this._ego = this.zoom.ego ? me : null; if(this._ego && !me.moving) me.face = this.camYaw;
-      hinterKopf(this.zoom, { kopf:h, f:this._camFwd(), pitch:this.camPitch, seite:0.9, pos, look });
-      const r = Math.hypot(pos.x,pos.z), grenze = BECKEN-1.5+Math.min(1,Math.max(0,(pos.y-7)/6))*7; if(r>grenze){ pos.x *= grenze/r; pos.z *= grenze/r; } if(pos.y<WASSER+0.9) pos.y = WASSER+0.9;
+      const K = { kopf:h, f:this._camFwd(), pitch:this.camPitch, seite:0.9, pos, look }, halt = q=>{ const r = Math.hypot(q.x,q.z), grenze = BECKEN-1.5+Math.min(1,Math.max(0,(q.y-7)/6))*7; if(r>grenze){ q.x *= grenze/r; q.z *= grenze/r; } if(q.y<WASSER+0.9) q.y = WASSER+0.9; };
+      if(me.geist) geistKamera(this.zoom, K, halt); else { hinterKopf(this.zoom, K); halt(pos); }
       camera.position.copy(pos); camera.position.y += this.phase==='intro' ? Math.max(0,1-this.phaseT/2.6)*12 : 0; camera.lookAt(look);
       const W = this._federn(dt), fov = 62+(W ? W.fov : 0);
       if(W){ const n = this._ego ? 0.35 : 1; camera.position.x += W.x*n; camera.position.z += W.z*n; camera.rotateZ(W.roll); }

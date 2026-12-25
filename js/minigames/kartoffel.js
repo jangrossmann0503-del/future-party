@@ -20,7 +20,7 @@ import { createCharacter } from '../characters.js';
 import { showIntro, showPodium, isPodiumActive, announce, announceOne, getFx, sounds, pickAwards } from './common.js';
 import { neu, leise, spielZeit, zeitlupe, zeitlupeAus, nxRoot, geisterLeiste, geisterLook, geistTasten, geistFlugText, geistAktionText, createEmotes, istTouch } from './neu.js';
 import { ActionMusik } from './actionmusik.js';
-import { createZoom, hinterKopf, siegerKamera } from './kamera.js';
+import { createZoom, hinterKopf, geistKamera, siegerKamera } from './kamera.js';
 
 export const INFO = {
   id:'kartoffel', name:'Hot Potato', kategorie:'Alle gegen alle', spieler:[2,8],
@@ -1284,7 +1284,7 @@ export class HotPotato {
     p.chip.classList.remove('hot'); p.tag.textContent = '👻 ' + p.m.name; p.tag.classList.remove('hot');
     this._sparkle(V(p.pos.x, 2, p.pos.z), '#9fe8ff', 14, 0.9);
     if(p.m.human===0){
-      this.camYaw = Math.atan2(-p.pos.x, -p.pos.z); this._head = null;
+      this._head = null;
       this._banner('Du bist ein Geist!', istTouch() ? 'Knopf unten: Eispfütze legen' : `${geistFlugText()}. ${geistAktionText()}: Eispfütze legen`, 3200);
       if(istTouch()) this.geistBar?.knoepfe([['❄️ Eispfütze', ()=>{ if(!befehl('eis')) this._legEis(p); }]]);
     } else if(p.m.human===1) this._banner(`${p.m.name} ist ein Geist!`, `${geistFlugText(1)}. ${geistAktionText(1)}: Eispfütze legen`, 3200);
@@ -1330,7 +1330,7 @@ export class HotPotato {
         const set = p.m.human, tipp = set===0 && (this.mouse.click || this.touch.dash || this.touch.thr), G = geistTasten(this.keys, set, this.players.some(o=>o.m.human===1));
         inp = this._humanInput(p); inp.dash = tipp || G.aktion; hoch = G.hoch; }
       }
-      const k = 1 - Math.exp(-dt*5);
+      const k = 1 - Math.exp(-dt*(p.bot ? 5 : 16));
       p.vel.x += (inp.x*GEIST_SPEED - p.vel.x)*k; p.vel.z += (inp.z*GEIST_SPEED - p.vel.z)*k;
       p.pos.x += p.vel.x*dt; p.pos.z += p.vel.z*dt;
       g.vh += (hoch*7 - g.vh)*k; g.h = THREE.MathUtils.clamp(g.h + g.vh*dt, GEIST_HMIN, GEIST_HMAX);
@@ -1658,9 +1658,8 @@ export class HotPotato {
     // über die Schulter, damit Figur und Kartoffel nicht die Sicht verdecken; Abstand kommt vom Mausrad
     const f = this._camFwd(), d = this.zoom.update(dt), pos = this._tp || (this._tp = V(0,0,0)), look = this._tl || (this._tl = V(0,0,0));
     this.zoom.zeigen(me.body); this._ego = this.zoom.ego ? me : null; if(this._ego && !me.moving && me.m.human===0) me.face = this.camYaw;
-    hinterKopf(this.zoom, { kopf:head, f, pitch:this.camPitch, seite:0.9, pos, look });
-    const r = Math.hypot(pos.x,pos.z), rc = this.rMax + 1.5 + Math.max(0, d-6.2)*1.2; if(r > rc){ pos.x *= rc/r; pos.z *= rc/r; }
-    if(pos.y < 0.8) pos.y = 0.8;
+    const K = { kopf:head, f, pitch:this.camPitch, seite:0.9, pos, look }, halt = q=>{ const r = Math.hypot(q.x,q.z), rc = (me.geist ? R_ARENA+1 : this.rMax) + 1.5 + Math.max(0, d-6.2)*1.2; if(r > rc){ q.x *= rc/r; q.z *= rc/r; } if(q.y < 0.8) q.y = 0.8; };
+    if(me.geist) geistKamera(this.zoom, K, halt); else { hinterKopf(this.zoom, K); halt(pos); }
     const intro = this.phase==='intro' ? Math.max(0, 1 - this.phaseT/2.6) : 0;
     camera.position.copy(pos); camera.position.y += intro*12;
     camera.lookAt(look);
