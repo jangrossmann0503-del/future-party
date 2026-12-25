@@ -24,6 +24,7 @@ import { zeigeTafel, TAFEL_ZEIT } from './tafel.js';
 import { mische, istMensch, eingabe, blickVon, kosmetik } from './netz.js';
 import { neu, leise, spielZeit, zeitlupe, zeitlupeAus, nxRoot, geisterLeiste, geisterLook, geistTasten, geistFlugText, geistAktionText, createEmotes, istTouch } from './neu.js';
 import { ActionMusik } from './actionmusik.js';
+import { vibriere } from '../controller.js';
 import { createZoom, hinterKopf, siegerKamera } from './kamera.js';
 
 export const INFO = {
@@ -104,6 +105,8 @@ class Sfx {
   wind(v){ if(!this.ctx) return; const t = this.ctx.currentTime; this.windG.gain.setTargetAtTime(v*0.7, t, 0.3); this.windF.frequency.setTargetAtTime(350 + v*700 + Math.sin(t*2.3)*120*v, t, 0.2); }
   jump(){ this.tone(260, 0.18, { vol:0.09, slide:2 }); }
   whiff(){ this.noise(0.16, { vol:0.14, freq:2600, type:'bandpass', end:700 }); }
+  /** dumpfer Schlag, wenn es die eigene Figur trifft */
+  wumms(k){ this.tone(88, 0.26, { type:'sine', vol:0.4*k, slide:0.4 }); this.noise(0.1, { vol:0.2*k, freq:700, end:90 }); }
   hit(k){ this.tone(150, 0.16, { type:'sine', vol:0.3+k*0.15, slide:0.5 }); this.noise(0.12, { vol:0.25+k*0.2, freq:1800, end:200 }); }
   crack(){ for(let i=0;i<4;i++) this.tone(1500+Math.random()*1800, 0.05, { type:'square', vol:0.035, delay:i*0.07+Math.random()*0.04 }); this.noise(0.25, { vol:0.16, freq:5000, type:'highpass', end:2000 }); }
   brk(){ this.noise(0.7, { vol:0.4, freq:900, end:70 }); this.tone(75, 0.6, { type:'sine', vol:0.28, slide:0.5 }); for(let i=0;i<5;i++) this.tone(1800+Math.random()*2200, 0.12, { type:'sine', vol:0.03, delay:Math.random()*0.3 }); }
@@ -572,6 +575,7 @@ const CSS = `
 .mg.es .es-wind{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:9px 18px;border-radius:16px;background:rgba(8,12,34,.68);border:1px solid rgba(190,225,255,.45);font-weight:700;font-size:15px}
 .mg.es .es-wind svg{width:38px;height:38px}
 .mg.es .es-wind.warn{border-color:#ff8a5c;color:#ffd0b8}
+.mg.es .es-wucht{position:absolute;inset:0;opacity:0;pointer-events:none}
 .mg.es .es-schnee{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at 50% 50%,rgba(235,246,255,0) 62%,rgba(225,240,255,.6))}
 .mg.es .es-ziel{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border-radius:50%;border:2px solid rgba(255,255,255,.85);box-shadow:0 0 8px rgba(0,20,60,.6)}
 .mg.es .es-ziel::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#fff}
@@ -597,7 +601,7 @@ export class IceFloe {
   constructor({ getVolume }={}){
     this.arena = buildArena(); this.scene = this.arena.scene; this.sfx = new Sfx(getVolume); this.musik = new ActionMusik(getVolume, 'eis');
     this.deck = new THREE.Group(); this.arena.world.add(this.deck);
-    kosmetik(this.arena, 'update'); kosmetik(this, '_kamera', '_hudStep', '_visuals', '_banner', '_feed', '_status', '_beam', '_funken', '_splitter', '_staub', '_welle', '_spritzer');
+    kosmetik(this.arena, 'update'); kosmetik(this, '_kamera', '_wucht', '_hudStep', '_visuals', '_banner', '_feed', '_status', '_beam', '_funken', '_splitter', '_staub', '_welle', '_spritzer');
     this.players = []; this.fx = []; this.hz = []; this.balls = []; this.keys = new Set(); this.active = false;
     this.wind = { x:0, z:0 }; this.kipp = { x:0, z:0 }; this.kippIst = { x:0, z:0 };
     this.touch = { x:0, z:0, active:false, push:false, jump:false };
@@ -667,7 +671,7 @@ export class IceFloe {
   /** Neue Scholle und alle Figuren an den Start stellen (zu Beginn jeder Runde) */
   _aufstellen(liste){
     const n = liste.length;
-    Object.assign(this, { spiel:0, out:[], hz:[], balls:[], finale:false, shake:0, tafel:null, gewertet:false, evT:6, evLetzt:null, evNr:0, kalbT:9, sturmSeite:Math.random()<0.5 ? 1 : -1 });
+    Object.assign(this, { spiel:0, out:[], hz:[], balls:[], finale:false, shake:0, tafel:null, gewertet:false, evT:6, evLetzt:null, evNr:0, kalbT:9, wucht:null, sturmSeite:Math.random()<0.5 ? 1 : -1 });
     this.wind.x = this.wind.z = this.kipp.x = this.kipp.z = 0; this.mouse.down = this.mouse.klick = false;
     this.floe.dispose(); this.floe = buildFloe(floeR(n)); this.deck.add(this.floe.mesh); this.hud.tags.replaceChildren(); this.hud.chips.replaceChildren();
     const dreh = rnd(0, 6.28);
@@ -733,13 +737,13 @@ export class IceFloe {
   _buildHud(){
     if(!document.getElementById('es-css')){ const s = document.createElement('style'); s.id = 'es-css'; s.textContent = CSS; document.head.append(s); }
     const root = document.createElement('div'); root.className = 'mg es';
-    root.innerHTML = `<div class="es-schnee"></div><div class="mg-tags"></div>
+    root.innerHTML = `<div class="es-schnee"></div><div class="es-wucht"></div><div class="mg-tags"></div>
       <div class="mg-top"><div class="mg-title">Ice Punch</div><div class="mg-chips"></div><div class="mg-status"></div></div>
       <div class="es-feed"></div><div class="mg-banner hidden"></div><div class="es-ziel hidden"></div>
       <div class="es-wind hidden"><svg viewBox="0 0 24 24"><path d="M12 2l7 9h-4.5v11h-5V11H5z" fill="currentColor"/></svg><span></span></div>
       <div class="mg-help">Laufen: WASD · Schubsen: Linksklick oder F · Springen: Leertaste · Mausrad: Zoom<br>2. Spieler: Pfeiltasten · Springen: Enter · Schubsen: rechte Umschalttaste</div>`;
     document.body.append(root); const q = s=>root.querySelector(s);
-    this.hud = { root, tags:q('.mg-tags'), chips:q('.mg-chips'), status:q('.mg-status'), banner:q('.mg-banner'), feed:q('.es-feed'), wind:q('.es-wind'), pfeil:q('.es-wind svg'), windT:q('.es-wind span'), schnee:q('.es-schnee'), ziel:q('.es-ziel') };
+    this.hud = { root, tags:q('.mg-tags'), chips:q('.mg-chips'), status:q('.mg-status'), banner:q('.mg-banner'), feed:q('.es-feed'), wind:q('.es-wind'), pfeil:q('.es-wind svg'), windT:q('.es-wind span'), schnee:q('.es-schnee'), wucht:q('.es-wucht'), ziel:q('.es-ziel') };
     if(istTouch()) this._buildTouch(root);
   }
   _buildTouch(root){
@@ -993,7 +997,7 @@ export class IceFloe {
   }
 
   // ---------- Simulation ----------
-  _stoss(p, jx, jz, stun, hoch=0){ p.vel.x += jx; p.vel.z += jz; const v = Math.hypot(p.vel.x,p.vel.z); if(v>16){ p.vel.x *= 16/v; p.vel.z *= 16/v; } p.stun = Math.max(p.stun, stun); if(hoch && p.y<=0.01){ p.vy = hoch; p.y = 0.02; } }
+  _stoss(p, jx, jz, stun, hoch=0){ this._wucht(p, jx, jz, true); p.vel.x += jx; p.vel.z += jz; const v = Math.hypot(p.vel.x,p.vel.z); if(v>16){ p.vel.x *= 16/v; p.vel.z *= 16/v; } p.stun = Math.max(p.stun, stun); if(hoch && p.y<=0.01){ p.vy = hoch; p.y = 0.02; } }
   _schubs(p){
     p.cd = PUSH_CD; p.armT = 0.3; p.will = 0;
     const fx = Math.sin(p.face), fz = Math.cos(p.face); let n = 0;
@@ -1004,9 +1008,9 @@ export class IceFloe {
       if(d>0.6 && Math.abs(winkel(Math.atan2(dx,dz)-p.face))>PUSH_W) continue;
       let ux = fx*1.5+dx/(d||1), uz = fz*1.5+dz/(d||1); const l = Math.hypot(ux,uz)||1, S = o.schutz>0 ? 0.5 : 1; ux*=S/l; uz*=S/l; o.schutz = SCHUTZ;
       this._stoss(o, ux*PUSH, uz*PUSH, STUN, 2); o.von = p; o.vonT = 4; o.grund = 'schubs'; n++; p.stats.treffer++;
-      this._funken(o.pos, p.m.color, 14); if(o.m.human===0 || p.m.human===0) this.shake = Math.max(this.shake, 0.5);
+      this._funken(o.pos, p.m.color, 14);
     }
-    if(n){ this.sfx.hit(0.5); this._welle((p.pos.x+fx*1.2), p.pos.z+fz*1.2, p.m.color, 1.4); p.vel.x -= fx*1.6; p.vel.z -= fz*1.6; }
+    if(n){ this._wucht(p, fx*PUSH, fz*PUSH, false); this.sfx.hit(0.5); this._welle((p.pos.x+fx*1.2), p.pos.z+fz*1.2, p.m.color, 1.4); p.vel.x -= fx*1.6; p.vel.z -= fz*1.6; }
   }
   _step(dt){
     const F = this.floe, spielt = this.phase==='play', K = this.kippIst;
@@ -1086,7 +1090,7 @@ export class IceFloe {
   _baelle(dt){
     for(let i=this.balls.length-1;i>=0;i--){
       const b = this.balls[i], q = b.o.position; b.t += dt; b.v.y -= BALL_G*dt; q.addScaledVector(b.v, dt); let weg = b.t>4;
-      for(const o of this.players){ if(!o.alive || o.faellt) continue; if(Math.hypot(q.x-o.pos.x, q.z-o.pos.z)<0.85 && q.y>o.y-0.2 && q.y<o.y+2.4){ const l = Math.hypot(b.v.x,b.v.z)||1; this._stoss(o, b.v.x/l*BALL_STOSS, b.v.z/l*BALL_STOSS, 0.2, 1); o.von = b.p; o.vonT = 3; b.p.stats.baelle++; this._funken(o.pos, '#ffffff', 10); this.sfx.puff(); if(o.m.human===0) this.shake = 0.35; if(b.p.m.human===0) this._banner('Treffer!', o.m.name, 800); weg = true; break; } }
+      for(const o of this.players){ if(!o.alive || o.faellt) continue; if(Math.hypot(q.x-o.pos.x, q.z-o.pos.z)<0.85 && q.y>o.y-0.2 && q.y<o.y+2.4){ const l = Math.hypot(b.v.x,b.v.z)||1; this._stoss(o, b.v.x/l*BALL_STOSS, b.v.z/l*BALL_STOSS, 0.2, 1); o.von = b.p; o.vonT = 3; b.p.stats.baelle++; this._funken(o.pos, '#ffffff', 10); this.sfx.puff(); if(b.p.m.human===0) this._banner('Treffer!', o.m.name, 800); weg = true; break; } }
       if(!weg && q.y<0.1 && this.floe.fest(q.x,q.z)){ weg = true; this._funken({ x:q.x,y:-0.5,z:q.z }, '#ffffff', 6, 0.5); } else if(!weg && q.y<WASSER){ weg = true; this._spritzer(q.x,q.z,0.3); }
       if(weg){ b.o.parent?.remove(b.o); this.balls.splice(i,1); }
     }
@@ -1130,6 +1134,30 @@ export class IceFloe {
       if(c && c.zustand===1) this._status('Das Eis unter dir bricht!', true); else if(h && h.t<4) this._status(h.text, true); else this._status(`${this.runden>1 ? `Runde ${this.runde}/${this.runden} · ${this.karte ? this.karte.name+' · ' : ''}` : ''}Noch ${this._alive().length} im Spiel · Scholle ${Math.round(this.floe.anteil()*100)} %`); }
     else if(this.phase==='end') this._status(this.runde<this.runden ? `Runde ${this.runde} vorbei` : 'Spiel vorbei');
   }
+  /**
+   * Spürbarer Stoß für die Menschen an diesem Gerät. opfer: p wird gestoßen, sonst hat p selbst getroffen.
+   * Die Kamera federt in Stoßrichtung weg, kippt zur Seite und zoomt kurz auf. Am Bildrand leuchtet es rot, am stärksten dort, wo der Stoß herkam.
+   */
+  _wucht(p, jx, jz, opfer){
+    if(p.m.human==null || !p.alive || p.faellt) return;
+    const l = Math.hypot(jx,jz)||1, x = jx/l, z = jz/l, k = Math.min(1.25, Math.max(0.35, l/PUSH)), W = this.wucht || (this.wucht = { x:0, z:0, vx:0, vz:0, roll:0, vr:0, fov:0, vf:0, licht:0 });
+    this.shake = Math.max(this.shake, opfer ? 0.35+0.4*k : 0.32);
+    vibriere(opfer ? k : 0.35); if(istTouch()) try{ navigator.vibrate?.(opfer ? [Math.round(60+60*k),30,40] : 25); }catch(e){}
+    if(!this._third()) return;   // gemeinsame Kamera: nur wackeln, sonst wüsste niemand, wen es meint
+    const f = this._camFwd(), vor = x*f.x+z*f.z, seite = x*-f.z+z*f.x, s = opfer ? 22*k : 9;
+    W.vx += x*s; W.vz += z*s; W.vr += opfer ? -(seite+(Math.abs(seite)<0.25 ? 0.25 : 0))*2.6*k : 0; W.vf += opfer ? 330*k : -170;
+    if(!opfer) return;
+    this.sfx.wumms(k); W.licht = Math.min(1, 0.55+0.4*k);
+    const bx = 50-seite*58, by = 50+vor*58;
+    this.hud.wucht.style.background = `radial-gradient(ellipse 62% 78% at ${bx.toFixed(0)}% ${by.toFixed(0)}%, rgba(255,48,72,.95), transparent), radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(255,48,72,.6))`;
+  }
+  /** Federn der Kamera weiterrechnen: schneller Ausschlag, nach rund einer halben Sekunde wieder ruhig */
+  _federn(dt){
+    const W = this.wucht; if(!W) return null;
+    for(let t=Math.min(dt,0.1); t>1e-6; t-=1/120){ const h = Math.min(t,1/120), D = 1-Math.min(1,17*h); W.vx = (W.vx-190*W.x*h)*D; W.vz = (W.vz-190*W.z*h)*D; W.vr = (W.vr-190*W.roll*h)*D; W.vf = (W.vf-190*W.fov*h)*D; W.x += W.vx*h; W.z += W.vz*h; W.roll += W.vr*h; W.fov += W.vf*h; }
+    W.licht = Math.max(0, W.licht-dt*2); this.hud.wucht.style.opacity = (W.licht*W.licht*(getFx().lights ? 1 : 0.5)).toFixed(3);
+    return getFx().shake ? W : null;
+  }
   _kamera(dt, camera){
     let ziel = this._third() ? this._me() : null; this._ego = null; const w = this._w;
     if(!ziel){
@@ -1146,7 +1174,9 @@ export class IceFloe {
       hinterKopf(this.zoom, { kopf:h, f:this._camFwd(), pitch:this.camPitch, seite:0.9, pos, look });
       const r = Math.hypot(pos.x,pos.z), grenze = BECKEN-1.5+Math.min(1,Math.max(0,(pos.y-7)/6))*7; if(r>grenze){ pos.x *= grenze/r; pos.z *= grenze/r; } if(pos.y<WASSER+0.9) pos.y = WASSER+0.9;
       camera.position.copy(pos); camera.position.y += this.phase==='intro' ? Math.max(0,1-this.phaseT/2.6)*12 : 0; camera.lookAt(look);
-      if(Math.abs(camera.fov-62)>0.01){ camera.fov = 62; camera.updateProjectionMatrix(); }
+      const W = this._federn(dt), fov = 62+(W ? W.fov : 0);
+      if(W){ const n = this._ego ? 0.35 : 1; camera.position.x += W.x*n; camera.position.z += W.z*n; camera.rotateZ(W.roll); }
+      if(Math.abs(camera.fov-fov)>0.01){ camera.fov = fov; camera.updateProjectionMatrix(); }
     }
     this.arena.auge.copy(camera.position);
     if(this.shake>0){ this.shake = Math.max(0,this.shake-dt*1.5); if(getFx().shake){ const s = this.shake*this.shake*0.5; camera.position.x += rnd(-.5,.5)*s; camera.position.y += rnd(-.5,.5)*s; } }
