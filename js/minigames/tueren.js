@@ -1,6 +1,7 @@
 // Minispiel „Türchaos“ (alle gegen alle, 2–8 Spieler, Jans Idee vom 25.12.2026): Jeder läuft allein durch seine eigenen Räume.
 // Raum 1 hat zwei Türen, dann drei, vier und fünf. Nur eine führt weiter, hinter den anderen wartet Unsinn. Wer zuerst durch ist, gewinnt.
-// Jeder sieht nur seine eigene Bahn, rechts zeigt eine Skala, wie weit alle sind. Laufen geht von selbst, man wählt nur die Tür.
+// In jedem Raum ist genau eine Tür richtig, und zwar für alle dieselbe. Jeder sieht nur seine eigene Bahn, rechts zeigt eine Skala, wie weit alle sind.
+// Im Ziel treffen sich alle: Wer ankommt, läuft herein und stellt sich neben die anderen. Laufen geht von selbst, man wählt nur die Tür.
 import * as THREE from 'three';
 import { klemm, weich, istMensch, istTouch, zeitlupe } from './basis.js';
 import { Schiene, zu } from './schiene.js';
@@ -20,7 +21,9 @@ export const INFO = {
   .mg.bs.tueren .mg-banner{top:27%} @media(max-width:700px){.mg.bs .tc{right:4px;height:46vh;transform:translateY(-50%) scale(.8);transform-origin:right}}`,
 };
 const TUEREN = [2,3,4,5], P = 16, START = 4.5, VOR = -5.1, BAHN = 70, FRIST = 14;
-const T_HIN = 1.05, T_AUF = 0.36, T_GAG = 1.75, T_ZUR = 0.95, T_DURCH = 0.95;
+const T_HIN = 1.05, T_AUF = 0.36, T_GAG = 1.75, T_ZUR = 0.95, T_DURCH = 0.95, T_REIHE = 0.8;
+/** Platz in der Reihe im Ziel: Der Erste steht in der Mitte, die anderen abwechselnd rechts und links daneben */
+const xZiel = rang=>(rang%2 ? -1 : 1)*Math.floor(rang/2)*1.65;
 const xTuer = (r,d)=>{ const n = TUEREN[r]; return (d-(n-1)/2)*[0,0,6,5,4.1,3.45][n]; };
 export const GAGS = ['BOING!','PLATSCH!','BONK!','QUAAAK!','BUH!','KAWUMM!','BRRRR!','BESETZT!'];
 const WELT = [ { b:'#263a8a', b2:'#30489f', w:'#3f58c0', w2:'#2c3f92', l:'#4fe3ff', name:'Neonlabor' }, { b:'#a83a7c', b2:'#bd4a8d', w:'#f07ab6', w2:'#c24f8e', l:'#ffd23f', name:'Zuckerbad' }, { b:'#1d6a52', b2:'#247a5f', w:'#34a57c', w2:'#22785b', l:'#b6ff5a', name:'Dschungel' }, { b:'#6a2a3a', b2:'#7d3444', w:'#d2603a', w2:'#a0422e', l:'#ff5a4a', name:'Lavakeller' } ];
@@ -87,7 +90,7 @@ class Bahn {
   optik(dt, p, t){
     const sp = this.sp, r = Math.min(p.r,4), ziel = p.st==='ziel'; this.g.visible = true; this.raum.forEach((q,i)=>q.g.visible = i===r || i===r+1 || p.st==='durch' && i===r+2 && p.tt>0.5);
     this.raum.forEach((q,i)=>q.tuer.forEach((d,k)=>{
-      const an = p.r===i && p.tuer===k, offen = an && (p.st==='auf' || p.st==='gag' || p.st==='durch') ? 1 : 0; d.auf = zu(d.auf,offen,offen ? 13 : 9,dt); d.an.rotation.y = -d.auf*(p.gag===2 && p.st!=='durch' ? 2.2 : 1.95); d.wand.visible = k!==p.recht[i]; const weg = !!p.probiert[i]?.[k]; d.kreuz.visible = weg && !offen; d.klick.visible = i===p.r;
+      const an = p.r===i && p.tuer===k, offen = an && (p.st==='auf' || p.st==='gag' || p.st==='durch') ? 1 : 0; d.auf = zu(d.auf,offen,offen ? 13 : 9,dt); d.an.rotation.y = -d.auf*(p.gag===2 && p.st!=='durch' ? 2.2 : 1.95); d.wand.visible = k!==p.recht[i]; const weg = !!p.probiert[i]?.[k] || p.r===i && p.st==='durch' && k!==p.recht[i]; d.kreuz.visible = weg && !offen; d.klick.visible = i===p.r;
     }));
     const q = this.raum[r], me = p.m.human!=null, m = p.mark; if(q.zeig){ const an = me && p.st==='wahl' && sp.phase==='play' && m>=0; q.zeig.visible = an; if(an){ q.zeig.position.set(zu(q.zeig.position.x,xTuer(r,m),16,dt),4.95+Math.sin(t*6)*0.14,-5.4); q.zeig.rotation.y = t*2.4; } }
     // Unsinn hinter der Tür
@@ -130,7 +133,8 @@ export class DoorChaos extends Schiene {
   aufbau(){ this.rang = 0; this.frist = 0; this.sieger = null; }
   platz(i){ return { x:i*BAHN, z:START, y:0, face:Math.PI }; }
   bereitgestellt(){
-    for(const p of this.players){ Object.assign(p, { r:0, st:'wahl', tt:0, tuer:-1, gag:-1, mark:0, rang:0, probiert:TUEREN.map(()=>[]), recht:TUEREN.map(n=>(Math.random()*n)|0), beutel:mische([0,1,2,3,4,5,6,7]), fig:{ x:0, z:START, y:0, rx:0, rz:0, sy:1, sz:1 }, wart:0, stand_:0 }); p.wart = this._denk(p); }
+    const recht = TUEREN.map(n=>(Math.random()*n)|0);
+    for(const p of this.players){ Object.assign(p, { r:0, st:'wahl', tt:0, tuer:-1, gag:-1, mark:0, rang:0, probiert:TUEREN.map(()=>[]), recht, beutel:mische([0,1,2,3,4,5,6,7]), fig:{ x:0, z:START, y:0, rx:0, rz:0, sy:1, sz:1 }, wart:0, stand_:0 }); p.wart = this._denk(p); }
     this.sk.querySelectorAll('i').forEach(e=>e.remove()); for(const p of this.players){ const e = p.sk = document.createElement('i'); e.style.setProperty('--c',p.m.color); if(p.m.skin) e.style.backgroundImage = `url(${thumbUrl(p.m.skin)})`; if(p.m.human!=null) e.className = 'ich'; this.sk.append(e); }
     const zwei = this.players.filter(p=>p.m.human!=null); this.zeigt = zwei.length ? zwei.slice(0,2) : [this.players[0]]; if(this.zeigt.length>1 && !this.bahnen[1]){ const b = new Bahn(this); this.buehne.add(b.g); this.bahnen.push(b); }
   }
@@ -143,7 +147,7 @@ export class DoorChaos extends Schiene {
   statusText(me){ const p = me || this.zeigt?.[0]; if(this.frist>0) return [`Noch ${Math.ceil(this.frist)} Sekunden für die anderen`,this.frist<5]; return p.st==='ziel' ? 'Geschafft!' : `Raum ${p.r+1} von 4 · ${TUEREN[p.r]} Türen, eine ist richtig`; }
   spannung(){ return klemm(Math.max(0,...this.players.map(p=>this.weit(p)))/4,0,1); }
   regie(dt){
-    if(this.frist>0){ this.frist -= dt; } const fertig = this.players.filter(p=>p.st==='ziel'); if(fertig.length && (this.frist<=0 || fertig.length>=this.players.length)){ const s = fertig.find(p=>p.rang===1); if(this.players.every(p=>p.st!=='ziel' || p.tt>1.1)) this.rundeVorbei([s]); }
+    if(this.frist>0){ this.frist -= dt; } const fertig = this.players.filter(p=>p.st==='ziel'); if(fertig.length && (this.frist<=0 || fertig.length>=this.players.length)){ const s = fertig.find(p=>p.rang===1); if(this.players.every(p=>p.st!=='ziel' || p.tt>1.9)) this.rundeVorbei([s]); }
   }
   tat(p, w){ const d = parseInt(w,10), n = TUEREN[p.r]; if(this.phase!=='play' || p.st!=='wahl' || !(d>=0 && d<n) || p.probiert[p.r][d]) return; p.tuer = d; p.mark = d; p.st = 'hin'; p.tt = 0; p.vonX = p.fig.x; p.vonZ = p.fig.z; }
   zug(p, dt){
@@ -153,15 +157,19 @@ export class DoorChaos extends Schiene {
     else if(p.st==='auf'){ p.face = Math.PI; p.armT = 0.1; if(p.tt>=T_AUF){ p.tt = 0; if(p.tuer===p.recht[p.r]){ p.st = 'durch'; p.vonX = F.x; p.vonZ = F.z; if(!p.probiert[p.r].some(Boolean)) p.stats.erste++; if(this.da(p)){ this.klang.gut(); this.banner('Richtig!','',650,'#8dffa8'); } } else { p.st = 'gag'; p.stats.falsch++; p.probiert[p.r][p.tuer] = true; if(!p.beutel.length) p.beutel = mische([0,1,2,3,4,5,6,7]); p.gag = p.beutel.pop(); this._gagTon(p); } } }
     else if(p.st==='gag'){ this._gagPos(p,F,zr); if(p.tt>=T_GAG){ p.st = 'zur'; p.tt = 0; p.vonX = F.x; p.vonZ = F.z; if(this.da(p)) this.klang.rausch(0.12,{ vol:0.2, f:500, bis:90 }); } }
     else if(p.st==='zur'){ const u = klemm(p.tt/T_ZUR,0,1), k = weich(u), ax = F.x, az = F.z; F.x = p.vonX*(1-k); F.z = p.vonZ+(zr+START-p.vonZ)*k; const l = Math.hypot(F.x-ax,F.z-az); if(l>0.02){ p.face = Math.atan2(F.x-ax,F.z-az); p.moving = true; v = 7; } if(u>=1){ p.st = 'wahl'; p.tt = 0; p.gag = -1; p.tuer = -1; const n = TUEREN[p.r]; for(let i=0;i<n && p.probiert[p.r][p.mark];i++) p.mark = (p.mark+1)%n; } }
-    else if(p.st==='durch'){ const u = klemm(p.tt/T_DURCH,0,1), nz = zr-P+(p.r===3 ? 1.4 : START); F.z = p.vonZ+(nz-p.vonZ)*u; F.x = p.vonX*(1-weich((u-0.45)/0.55)); p.face = Math.PI+(p.vonX ? Math.sign(p.vonX)*0.5*Math.sin(weich((u-0.45)/0.55)*Math.PI) : 0); p.moving = true; v = 9; if(u>=1) this._weiter(p); }
-    else if(p.st==='ziel'){ F.x = 0; p.face = p.tt>0.25 ? 0 : Math.PI; F.y = Math.abs(Math.sin(p.tt*6))*0.5; }
+    else if(p.st==='durch'){ const u = klemm(p.tt/T_DURCH,0,1), nz = zr-P+(p.r===3 ? 5.2 : START); F.z = p.vonZ+(nz-p.vonZ)*u; F.x = p.vonX*(1-weich((u-0.45)/0.55)); p.face = Math.PI+(p.vonX ? Math.sign(p.vonX)*0.5*Math.sin(weich((u-0.45)/0.55)*Math.PI) : 0); p.moving = true; v = 9; if(u>=1) this._weiter(p); }
+    else if(p.st==='ziel'){ const u = klemm(p.tt/T_REIHE,0,1), k = u*(2-u), x = xZiel(p.rang), ax = F.x, az = F.z; F.x = p.vonX+(x-p.vonX)*k; F.z = p.vonZ+(zr+1.4-p.vonZ)*k; if(u<1){ p.face = Math.atan2(F.x-ax,F.z-az); p.moving = true; v = 7; } else { p.face = 0; F.y = Math.abs(Math.sin((p.tt-T_REIHE)*6))*0.5*Math.max(0.35,1-(p.tt-T_REIHE)*0.12); } }
     p.pos.x = this.bx(p)+F.x; p.pos.z = F.z; p.y = 0; p.vel.set(0,0,v);
   }
   _weiter(p){
     p.r++; p.tt = 0; p.tuer = -1; p.mark = 0; p.wart = this._denk(p)*0.8;
-    if(p.r<4){ p.st = 'wahl'; return; } p.st = 'ziel'; p.rang = ++this.rang; p.c.cheer(); p.pkt.hidden = false; this.stand(p,'#'+p.rang); this.feed(p.rang===1 ? `${p.m.name} ist als Erster durch!` : `${p.m.name} ist auf Platz ${p.rang}`,p.m.color); if(p.rang===1) this.frist = FRIST;
+    if(p.r<4){ p.st = 'wahl'; return; } p.st = 'ziel'; p.rang = ++this.rang; p.vonX = p.fig.x; p.vonZ = p.fig.z; p.c.cheer(); p.pkt.hidden = false; this.stand(p,'#'+p.rang); this.feed(p.rang===1 ? `${p.m.name} ist als Erster durch!` : `${p.m.name} ist auf Platz ${p.rang}`,p.m.color); if(p.rang===1) this.frist = FRIST;
+    const h = this._gastgeber(p); if(h && h!==p){ this.klang.gut(); this.effekt.konfetti({ x:this._ox(h)+p.fig.x, y:3, z:p.pos.z+(this.bahnen[this.zeigt.indexOf(h)]?.zz||0) },26); }
     if(this.da(p)){ this.klang.finale(); this.effekt.konfetti({ x:p.pos.x, y:3, z:p.pos.z },70); this.banner(p.rang===1 ? 'Erster!' : `Platz ${p.rang}`,p.rang===1 ? 'Durch alle Türen' : 'Geschafft',1800,p.rang===1 ? '#ffd23f' : ''); } else if(p.rang===1) this.klang.alarm();
   }
+  /** In wessen Bahn ist p gerade zu sehen? In der eigenen, oder als Gast im Ziel eines Spielers, der schon dort steht. Nur für die Anzeige */
+  _gastgeber(p){ if(this.zeigt.includes(p)) return p; if(p.st!=='ziel' && !(p.st==='durch' && p.r===3 && p.tt>T_DURCH*0.3)) return null; return this.zeigt.find(q=>q.st==='ziel') || null; }
+  vorbei(sieger){ for(const p of sieger){ const h = this._gastgeber(p); if(h && h!==p) this.effekt.konfetti({ x:this._ox(h)+p.fig.x, y:2, z:p.pos.z },60); } }
   /** Wird diese Bahn gerade gezeigt? Nur für Töne und Effekte */
   da(p){ return !!this.zeigt?.includes(p); }
   _gagTon(p){
@@ -189,7 +197,7 @@ export class DoorChaos extends Schiene {
 
   // ----- Anzeige -----
   optik(dt){
-    const t = this.t; if(this.phase==='end' && this.sieger?.[0] && !this.zeigt.includes(this.sieger[0]) && this.phaseT>0.5){ this.zeigt = [this.sieger[0]]; this._kp = null; } const zwei = this.zeigt.length>1; this.bahnen.forEach((b,i)=>{ const p = this.zeigt[i]; if(!p) return b.frei(); if(b.p!==p){ b.p = p; b.zz = 0; } b.optik(dt,p,t); b.zz = zwei ? zu(b.zz,Math.min(p.r+(p.st==='durch' ? 1 : 0),4)*P,5,dt) : 0; b.g.position.set(this._ox(p),0,b.zz); });
+    const t = this.t; if(this.phase==='end' && this.sieger?.[0] && !this.zeigt.some(q=>q.st==='ziel') && this.phaseT>0.5){ this.zeigt = [this.sieger[0]]; this._kp = null; } const zwei = this.zeigt.length>1; this.bahnen.forEach((b,i)=>{ const p = this.zeigt[i]; if(!p) return b.frei(); if(b.p!==p){ b.p = p; b.zz = 0; } b.optik(dt,p,t); b.zz = zwei ? zu(b.zz,Math.min(p.r+(p.st==='durch' ? 1 : 0),4)*P,5,dt) : 0; b.g.position.set(this._ox(p),0,b.zz); });
     const me = this.zeigt[0]; if(me && me.m.human===0 && me.st==='wahl' && !zwei && !istTouch() && this.mouse.inside && this.phase==='play' && (this.mouse.x!==this._mx || this.mouse.y!==this._my)){ this._mx = this.mouse.x; this._my = this.mouse.y; const d = this._unter(this.mouse.x,this.mouse.y,me); if(d>=0 && !me.probiert[me.r][d] && d!==me.mark){ me.mark = d; this.klang.tick(0.9); } document.body.style.cursor = d>=0 ? 'pointer' : ''; }
     for(const p of this.zeigt) if(p.st==='gag' && p.gag===5 && p.tt>0.42 && p.knall){ p.knall = false; const o = { x:p.pos.x, y:1.4, z:p.pos.z-0.6 }; this.klang.knall(0.8); this.effekt.ausbruch(o,'#ff9a3a',1.5); this.effekt.hauch(o,'#2a2438',16,{ gross:1.7, v:3, hoch:2, leben:1.2, a:0.8 }); this.ruettel(0.9); } else if(p.st!=='gag' && p.gag===5 && p.st==='zur' && Math.random()<dt*22) this.effekt.hauch({ x:p.pos.x, y:1.6, z:p.pos.z },'#3a3448',1,{ gross:0.6, hoch:1.4, a:0.6, leben:0.8 });
     if(me){ const b = this.L.sonne, x = zwei ? 0 : this._ox(me), z = zwei ? 0 : this._zk ?? 0; b.position.set(x-7,20,z+13); b.target.position.set(x,0,z-2); this.ferne.position.set(x,0,z); this.himmel.position.set(x,0,z); }
@@ -199,15 +207,15 @@ export class DoorChaos extends Schiene {
   aufraeumen(){ document.body.style.cursor = ''; this._zk = null; this._kp = null; }
   _ox(p){ if(this.zeigt.length>1) return (this.zeigt.indexOf(p)-0.5)*20.5; return this.bx(p); }
   figur(p, dt){
-    const F = p.fig, b = p.body, da = this.zeigt.includes(p); b.visible = da; p.ring.visible = da && p.st!=='gag'; if(!da) return; if(this.zeigt.length>1){ const q = this.bahnen[this.zeigt.indexOf(p)], dx = this._ox(p)-this.bx(p); b.position.x += dx; b.position.z += q.zz||0; p.ring.position.x += dx; p.ring.position.z += q.zz||0; }
+    const F = p.fig, b = p.body, h = this._gastgeber(p); b.visible = !!h; p.ring.visible = !!h && p.st!=='gag'; if(!h) return; const q = this.bahnen[this.zeigt.indexOf(h)], dx = this._ox(h)-this.bx(p); b.position.x += dx; b.position.z += q?.zz||0; p.ring.position.x += dx; p.ring.position.z += q?.zz||0;
     if(!F) return; if(p.st==='gag' || p.st==='ziel'){ b.position.y += F.y+(Math.abs(F.rx)>1 ? 0.5*Math.min(1,Math.abs(Math.sin(F.rx))) : 0); b.rotation.x += F.rx; b.rotation.z += F.rz; b.scale.y *= F.sy; b.scale.z *= F.sz; }
   }
-  _hudStep(){ super._hudStep(); for(const p of this.players) if(!this.zeigt?.includes(p) || this.zeigt.length<2) p.tag.style.opacity = 0; }
+  _hudStep(){ super._hudStep(); for(const p of this.players) if(!this.zeigt || !this._gastgeber(p) || this.zeigt.length<2 && p.st!=='ziel') p.tag.style.opacity = 0; }
   kamera(dt, cam){
     const hk = cam.aspect<1.25 ? 1.25/cam.aspect : 1; if(this.zeigt.length>1){ this._fov(cam,44); cam.position.set(0,11*hk,22*hk); cam.lookAt(0,1.6,-3); return true; }
     const p = this.zeigt[0], F = p.fig, x = this.bx(p); this._fov(cam,52); const mx = this.mouse.inside && !istTouch() ? this.mouse.x : 0, zr = -p.r*P; let A, B, k = 4;
     if(p.st==='durch'){ const u = klemm(p.tt/T_DURCH,0,1); A = V(x+F.x,2.5,F.z+4.6); B = V(x+F.x*0.6,2.0,F.z-5); k = 9; }
-    else if(p.st==='ziel'){ A = V(x+Math.sin(this.t*0.4)*2.2,3.0,zr+1.4+8.2*hk); B = V(x,2.0,zr); k = 3; }
+    else if(p.st==='ziel'){ A = V(x+Math.sin(this.t*0.4)*2.2,3.0,zr+1.4+(this.players.length>5 ? 10.6 : 8.8)*hk); B = V(x,1.9,zr); k = 3; }
     else { const nah = p.st==='gag' || p.st==='auf' ? 1 : 0, tx = p.tuer>=0 && nah ? xTuer(p.r,p.tuer) : 0; A = V(x+mx*0.8+tx*0.45,3.7-nah*0.4,zr+START+(6.4-nah*2.2)*hk); B = V(x+mx*0.4+tx*0.6,2.3,zr-6); if(p.tt<0.6 && p.st==='wahl') k = 5; }
     const q = 1-Math.exp(-dt*k); this._kp = (this._kp||A.clone()).lerp(A,q); this._kl = (this._kl||B.clone()).lerp(B,q); this._zk = this._kl.z+4; cam.position.copy(this._kp); cam.lookAt(this._kl); return true;
   }

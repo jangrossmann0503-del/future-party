@@ -481,12 +481,12 @@ export class Basis {
       b.rotation.y += winkel(p.face-b.rotation.y)*Math.min(1,dt*15);
       if(p.geist){ b.rotation.x = Math.min(0.45, hyp(p.vel.x,p.vel.z)*0.04); b.position.set(p.pos.x, p.y*Math.min(1,0.3+p.geist.t)+Math.sin(t*2.3+p.i)*0.15, p.pos.z); if(p.armT>0) this._pose(p); continue; }
       const v = hyp(p.vel.x,p.vel.z); if(this.phase!=='end' && !p.eigenePose) p.c.run?.(p.moving, klemm(v/2.6,0.7,3)); p.runAmt = L(p.runAmt||0, p.moving ? 1 : 0, Math.min(1,dt*12)); const alt = p.schritt||0; p.schritt = alt+Math.max(v, p.moving ? 3 : 0)*dt/SCHRITT*p.runAmt; this._pose(p);
-      if(p.runAmt>0.5 && Math.floor(alt*2)!==Math.floor(p.schritt*2)) this.effekt.staub({ x:p.pos.x-Math.sin(p.face)*0.3, y:p.y, z:p.pos.z-Math.cos(p.face)*0.3 }, this.I.staub || '#b9b4ff', 1, 0.8);
+      if(p.runAmt>0.5 && p.sicht!==false && Math.floor(alt*2)!==Math.floor(p.schritt*2)) this.effekt.staub({ x:p.pos.x-Math.sin(p.face)*0.3, y:p.y, z:p.pos.z-Math.cos(p.face)*0.3 }, this.I.staub || '#b9b4ff', 1, 0.8);
       // Strecken beim Springen, Stauchen beim Landen
       const zs = p.am ? 1 : 1+klemm(Math.abs(p.vy)*0.012,0,0.12); if(p.am && p.warLuft) p.stauch = 0.18; p.warLuft = !p.am; p.stauch = Math.max(0,(p.stauch||0)-dt); const st = zs-Math.sin(p.stauch/0.18*Math.PI)*0.16; const G = (p.gross||1)*(this.karte?.gross || 1), dk = p.duckV = L(p.duckV||0, p.duck||0, Math.min(1,dt*16)); b.scale.set(FIGUR/Math.sqrt(st)*G, FIGUR*st*(1-dk*0.42)*G, FIGUR/Math.sqrt(st)*G); if(this.karte?.kopf && p.J?.Head) p.J.Head.scale.setScalar(this.karte.kopf);
       const taumel = p.stun>0 ? Math.sin(t*34)*0.16 : 0; b.position.set(p.pos.x, p.y+Math.abs(Math.sin(p.schritt*Math.PI*2))*0.13*p.runAmt, p.pos.z); b.rotation.x = 0.13*p.runAmt+(p.armT>0 ? 0.22 : 0)+(p.stun>0 ? -0.25 : 0)+(p.faellt ? 0.5+(p.weg||0) : 0)+dk*0.25; b.rotation.z = taumel+Math.sin(p.schritt*Math.PI*2)*0.06*p.runAmt;
       const hB = p.h>-1e8 ? p.h : null; p.ring.visible = hB!=null && !p.faellt; if(hB!=null) p.ring.position.set(p.pos.x, hB+0.04, p.pos.z); p.ring.scale.setScalar(klemm(1.05-(p.y-(hB||0))*0.12,0.5,1.05));
-      if(v>this.I.tempo*1.55 && Math.random()<dt*30) this.effekt.hauch({ x:p.pos.x, y:p.y+0.7, z:p.pos.z }, p.m.color, 1, { gross:0.75, v:0.4, hoch:0.3, leben:0.35, a:0.45 });
+      if(v>this.I.tempo*1.55 && p.sicht!==false && Math.random()<dt*30) this.effekt.hauch({ x:p.pos.x, y:p.y+0.7, z:p.pos.z }, p.m.color, 1, { gross:0.75, v:0.4, hoch:0.3, leben:0.35, a:0.45 });
       if(this._sk===p && p.am && !p.eigenePose){ b.position.y += Math.abs(Math.sin(t*6.5))*0.42; const J = p.J; if(J) for(const n of ['ArmL','ArmR']) if(J[n]) J[n].rotation.x = -2.75+Math.sin(t*13+(n==='ArmR' ? 1 : 0))*0.28; }
       this.figur?.(p, dt);
     }

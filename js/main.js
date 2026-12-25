@@ -111,7 +111,8 @@ function bildstil(art){
 // Schafft die Grafikkarte das Bild dauerhaft nicht flüssig, sinkt die Auflösung um eine kleine Stufe (höchstens zwei). Hilft das nicht, geht es zurück.
 const wacht = { stufe:0, zeiten:[], ruhe:60, vorher:0, fest:false };
 function aufloesung(){
-  const voll = { low:0.75, mid:1, high:Math.min(devicePixelRatio,1.5) }[settings.quality] || 1;
+  const scharf = mode==='minispiel' && starter?.spiel?.I?.scharf ? { mid:1.25, high:1.5 }[settings.quality] || 0 : 0;      // Nah dran zeigt Oberflächen bildfüllend und rechnet darum feiner
+  const voll = Math.max(scharf, { low:0.75, mid:1, high:Math.min(devicePixelRatio,1.5) }[settings.quality] || 1);
   const pr = Math.max(Math.min(voll,.88), voll*[1,.85,.72][wacht.stufe]);
   renderer.setPixelRatio(pr); composer.setPixelRatio(pr);
 }
@@ -640,6 +641,7 @@ async function spieleMinispiel(id, { nochmal=true, faktor=1, netz=null, runde=nu
   $('hud').classList.add('hidden'); $('boardHud').classList.add('hidden');
   tags.forEach(el=>el.style.opacity=0);
   renderPass.scene = starter.scene; bildstil('lobby'); renderer.toneMappingExposure = 0.95; bloom.strength = starter.glow;
+  if(starter.spiel.I?.scharf && settings.quality!=='low'){ glatt(4); lauf.wacht = { ...wacht }; aufloesung(); }
   const players = online ? online.spieler : mix ? (mix.fest ||= minispielSpieler(def)) : minispielSpieler(def);
   const los = ()=>starter.start({
     players, difficulty:netz ? netz.diff : (lauf.zurueck==='board' ? game.rules : rules).difficulty,
@@ -681,7 +683,7 @@ function verlasseMinispiel(ziel, { still=false, blende=false }={}){
   closePanels();
   starter.weg();
   $('btnMinispielMenue').classList.add('hidden');
-  bildstil('lobby');
+  bildstil('lobby'); if(lauf.wacht){ Object.assign(wacht, lauf.wacht, { zeiten:[] }); mode = 'lobby'; aufloesung(); }      // die feinere Auflösung galt nur für dieses Spiel
   if(!blende){ music.duck(1); fade(false); }
   if(ziel==='board'){ mode = 'board'; renderPass.scene = game.scene; bildstil('board'); $('boardHud').classList.remove('hidden'); if(lauf.faktor>1 && lauf.lohn.size) toast('Bonus-Minispiel: Alle bekommen doppelte Sparks!'); game.auszahlen(lauf.lohn).finally(()=>lauf.fertig(lauf.ergebnis)); return; }
   else {

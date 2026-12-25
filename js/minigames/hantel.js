@@ -1,5 +1,7 @@
 // Minispiel „Muskelprobe“ (alle gegen alle, 2–8 Spieler, Jans Idee vom 25.12.2026): Halte die Hantel oben, sie wird immer schwerer.
-// Drei Runden, drei Arten in zufälliger Reihenfolge: Balance (mit A/D gegenhalten), Rhythmus (A und D im Takt), Power (Leertaste hämmern).
+// Drei Runden, drei Arten in zufälliger Reihenfolge: Rhythmus (A und D im Takt), Power (Linksklick hämmern) und Balance.
+// Balance: Die Stange selbst ist der Zeiger. Links und rechts davon liegt ein Bogen mit einer grünen Zone, dorthin muss die Stange mit A/D geneigt werden.
+// Die Zone wandert, wird schmaler, und die Stange ist träge und will kippen. Im Grünen kommt Kraft zurück, daneben geht sie verloren.
 // Alle paar Sekunden kommen neue Scheiben dazu. Wem die Hantel fällt, der ist raus. Wer zuletzt oben hält, gewinnt die Runde.
 import * as THREE from 'three';
 import { klemm, weich, istTouch } from './basis.js';
@@ -9,20 +11,19 @@ import { V, rnd, pick, TAU, himmel, neonstadt, verkehr, zuschauer, tribuene, lic
 
 export const INFO = {
   id:'hantel', name:'Muskelprobe', kategorie:'Alle gegen alle', spieler:[2,8], ort:'Muscle Beach 2100', akzent:'#ff7a3a', musik:'hantel', runden:3,
-  regeln:'Halte die immer schwerere Hantel oben: durch Balance, im Rhythmus oder mit purer Kraft. Wer sie fallen lässt, ist raus.',
+  regeln:'Halte die immer schwerere Hantel oben: in Balance, im Rhythmus oder mit purer Kraft. Wer sie fallen lässt, ist raus.',
   springen:false, geist:null, stupsen:false, freieMaus:true, tod:-1e9, keinFall:true, nachlauf:2.4, tafel:'Kraftwertung', kopfgeld:false, flug:{ r:22, h:10, blick:2 },
-  hilfe:'Balance: A/D · Rhythmus: A und D im Takt · Power: Leertaste hämmern', rundenText:'Balance, Rhythmus und Power kommen je einmal dran, die Reihenfolge ist zufällig. Wer länger hält, bekommt mehr Punkte.',
-  eigeneTasten:[['A / D','Balance halten oder Takt treffen'],['Leertaste','Hämmern (Power)']],
-  anleitung:[ { title:'Balance', text:'Die Stange kippt. Halte mit A und D dagegen, der Punkt muss in der Mitte bleiben.' }, { title:'Rhythmus', text:'Drück A oder D genau dann, wenn das Zeichen im Ring ist.' }, { title:'Power', text:'Hämmere auf die Leertaste, so schnell du kannst. Die Hantel wird immer schwerer!' } ],
+  hilfe:'Balance: A/D · Rhythmus: A und D im Takt · Power: Linksklick hämmern', rundenText:'Balance, Rhythmus und Power kommen je einmal dran, die Reihenfolge ist zufällig. Wer länger hält, bekommt mehr Punkte.',
+  eigeneTasten:[['A / D','Stange neigen oder Takt treffen'],['Linksklick','Hämmern (Power)']],
+  anleitung:[ { title:'Balance', text:'Neige die Stange mit A und D in den grünen Bereich. Er wandert und wird immer schmaler.' }, { title:'Rhythmus', text:'Drück A oder D genau dann, wenn das Zeichen im Ring ist.' }, { title:'Power', text:'Hämmere auf die linke Maustaste, so schnell du kannst. Die Hantel wird immer schwerer!' } ],
   css:`.mg.bs.hantel:not(.bal) .mg-stick{display:none} .mg.bs .ha{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);display:grid;justify-items:center;gap:10px;width:min(560px,94vw)} .mg.bs .ha-kg{font:900 26px Unbounded,Rubik,sans-serif;padding:5px 20px;border-radius:99px;background:rgba(40,16,8,.82);border:2px solid var(--a)} .mg.bs .ha-kg.neu{animation:bsPop2 .4s} @keyframes bsPop2{40%{transform:scale(1.35);background:var(--a)}}
-  .mg.bs .ha-b{position:relative;width:100%;height:44px;border-radius:22px;background:linear-gradient(90deg,#ff3a4a,#ff9a3a 18%,#4fe07a 38%,#4fe07a 62%,#ff9a3a 82%,#ff3a4a);border:4px solid rgba(20,10,30,.85);box-shadow:0 6px 22px rgba(30,8,0,.45)} .mg.bs .ha-b::after{content:"";position:absolute;left:50%;top:-6px;bottom:-6px;width:4px;margin-left:-2px;background:#fff;border-radius:3px} .mg.bs .ha-b i{position:absolute;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#c9d4ff 50%,#6a78c0);border:3px solid #1a1030;z-index:2}
   .mg.bs .ha-r{position:relative;width:100%;height:82px;border-radius:24px;background:rgba(24,10,34,.84);border:2px solid rgba(255,255,255,.2);overflow:hidden} .mg.bs .ha-r u{position:absolute;left:110px;top:50%;width:66px;height:66px;margin:-33px;border-radius:50%;border:5px solid #fff;box-sizing:border-box;box-shadow:0 0 18px rgba(255,255,255,.4)} .mg.bs .ha-r u.gut{border-color:#6dff8a;box-shadow:0 0 26px #6dff8a} .mg.bs .ha-r u.mies{border-color:#ff5a6a;box-shadow:0 0 26px #ff5a6a}
   .mg.bs .ha-r i{position:absolute;left:0;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;display:grid;place-items:center;font:900 22px Unbounded,Rubik,sans-serif;font-style:normal;color:#10081c;will-change:transform} .mg.bs .ha-r i.l{background:#4fd8ff} .mg.bs .ha-r i.r{background:#ffb03a}
   .mg.bs .ha-k{width:100%;height:26px;border-radius:13px;background:rgba(24,10,34,.84);border:3px solid rgba(255,255,255,.3);overflow:hidden} .mg.bs .ha-k i{display:block;height:100%;transform-origin:left;transform:scaleX(var(--p,1));background:linear-gradient(90deg,#ff3a4a,#ffb03a 45%,#6dff8a)} .mg.bs .ha-t{font:900 24px Unbounded,Rubik,sans-serif;padding:12px 40px;border-radius:16px;background:linear-gradient(180deg,#fff,#d8dcf4);color:#1a1030;box-shadow:0 8px 0 #7a80a8,0 14px 26px rgba(20,8,0,.5)} .mg.bs .ha-t.ab{transform:translateY(6px);box-shadow:0 2px 0 #7a80a8}
   .mg.bs .mg-tag s{display:block;height:5px;margin-top:2px;border-radius:3px;background:linear-gradient(90deg,#ff3a4a,#ffb03a,#6dff8a);transform-origin:left;text-decoration:none} .mg.bs.hantel .mg-banner{top:32%}`,
 };
-const MODI = { balance:{ n:'Balance', t:'Mit A und D gegenhalten' }, rhythmus:{ n:'Rhythmus', t:'A und D genau im Ring drücken' }, power:{ n:'Power', t:'Leertaste hämmern!' } };
-const KIPP = 0.62, TAKT = 6, OBEN = 3.18, VOR = 1.7, PX = 210;     // TAKT: alle so viele Sekunden neue Scheiben
+const MODI = { balance:{ n:'Balance', t:'Halt die Stange mit A und D im Grünen' }, rhythmus:{ n:'Rhythmus', t:'A und D genau im Ring drücken' }, power:{ n:'Power', t:'Linke Maustaste hämmern!' } };
+const NEIG = 0.55, TAKT = 6, OBEN = 3.18, VOR = 1.7, PX = 210;     // NEIG: Neigung der Stange am Anschlag, TAKT: alle so viele Sekunden neue Scheiben
 const SCH = ['#e8303a','#2f7ae8','#ffc52a','#2fb85a','#f4f4fa','#7a3ae0'];
 
 export class DumbbellHold extends Schiene {
@@ -51,10 +52,21 @@ export class DumbbellHold extends Schiene {
     // Hanteln: Stange und sechs Scheibenpaare
     const st = X([teil(Z(0.055,0.055,2.9,14).rotateZ(Math.PI/2),'#eef1fa'),...[-1,1].flatMap(q=>[teil(Z(0.09,0.09,0.09,16).rotateZ(Math.PI/2),'#ffd23f',mat4(q*0.82,0,0)),teil(Z(0.075,0.075,0.6,14).rotateZ(Math.PI/2),'#3a3a4a',mat4(q*0.42,0,0))])]), sm = new THREE.MeshStandardMaterial({ vertexColors:true, metalness:0.55, roughness:0.26 }), sg = SCH.map((f,i)=>X([-1,1].flatMap(q=>[teil(Z(0.34+i*0.055,0.34+i*0.055,0.085,36).rotateZ(Math.PI/2),f,mat4(q*(0.93+i*0.092),0,0)),teil(new THREE.TorusGeometry((0.34+i*0.055)*0.7,0.016,6,30).rotateY(Math.PI/2),'#ffffff',mat4(q*(0.977+i*0.092),0,0))])));
     this.han = Array.from({ length:8 },()=>{ const g = new THREE.Group(), a = new THREE.Mesh(st,sm); a.castShadow = true; g.add(a); const sch = sg.map(q=>{ const m = new THREE.Mesh(q,this.lm); m.castShadow = true; m.visible = false; g.add(m); return m; }); g.userData = { sch, vy:0, rz:0, unten:false }; this.buehne.add(g); return g; });
-    this.pod = Array.from({ length:8 },()=>{ const m = new THREE.Mesh(new THREE.TorusGeometry(1.05,0.07,8,50),new THREE.MeshBasicMaterial()); m.rotation.x = Math.PI/2; this.buehne.add(m); return m; });
+    this._bogen(); this.pod = Array.from({ length:8 },()=>{ const m = new THREE.Mesh(new THREE.TorusGeometry(1.05,0.07,8,50),new THREE.MeshBasicMaterial()); m.rotation.x = Math.PI/2; this.buehne.add(m); return m; });
   }
+  /** Bögen links und rechts der Stange: uZ grüne Mitte, uB halbe Breite, uW Neigung, uG im Grünen */
+  _bogen(){
+    const g = new THREE.PlaneGeometry(5,3.4); this.bogen = Array.from({ length:8 },()=>{ const m = new THREE.Mesh(g,new THREE.ShaderMaterial({ transparent:true, depthTest:false, depthWrite:false, uniforms:{ uZ:{ value:0 }, uB:{ value:0.3 }, uW:{ value:0 }, uG:{ value:0 }, uT:{ value:0 } }, vertexShader:'varying vec2 v; void main(){ v=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader:`varying vec2 v; uniform float uZ,uB,uW,uG,uT; float k(float a,float b,float x){ float f=fwidth(x)*.8; return smoothstep(a-f,a+f,x)*(1.-smoothstep(b-f,b+f,x)); }
+      void main(){ float s=v.x<0. ? -1. : 1., r=length(v), w=-atan(v.y*s,v.x*s)/${NEIG}; float rand=k(1.68,2.14,r)*k(-1.1,1.1,w), band=k(1.73,2.09,r)*k(-1.06,1.06,w), zone=band*k(uZ-uB,uZ+uB,w), kern=band*k(uZ-.012,uZ+.012,w);
+      vec3 c=mix(vec3(.05,.03,.10),mix(vec3(.42,.012,.03),vec3(.80,.20,.01),smoothstep(.55,.0,abs(w-uZ)-uB)),band); float a=rand*.92; vec3 gr=mix(vec3(.01,.42,.07),vec3(.05,1.0,.16),uG*(.75+.25*sin(uT*9.))); c=mix(c,gr,zone); c=mix(c,vec3(.0,.16,.04),kern*.7);
+      float z=k(1.62,2.18,r)*k(uW-.030,uW+.030,w), zr=k(1.58,2.22,r)*k(uW-.052,uW+.052,w); c=mix(c,vec3(.05,.03,.10),zr); a=max(a,zr); c=mix(c,vec3(1.25),z); if(a<.01) discard; gl_FragColor=vec4(c,a); }` })); m.renderOrder = 5; m.visible = false; this.buehne.add(m); return m; });
+  }
+  /** Mitte der grünen Zone zur Zeit t: steht kurz, gleitet dann zum nächsten Punkt. Für alle gleich */
+  zone(t){ const Z = this.zonen; let i = 0; while(i<Z.length-2 && Z[i+1].t<=t) i++; const a = Z[i], b = Z[i+1]; return a.x+(b.x-a.x)*weich((t-a.t)/(b.t-a.t)*1.45-0.45); }
+  breite(t){ return Math.max(0.105,0.3-t*0.0062); }
   hudBau(H){
-    const d = document.createElement('div'); d.className = 'ha hidden'; d.innerHTML = '<div class="ha-kg"></div><div class="ha-b"><i></i></div><div class="ha-r"><u></u></div><div class="ha-k"><i></i></div><div class="ha-t">'+(istTouch() ? 'TIPPEN!' : 'LEERTASTE')+'</div>'; H.extra.append(d); const q = s=>d.querySelector(s), R = q('.ha-r'); this.ha = { d, kg:q('.ha-kg'), b:q('.ha-b'), bi:q('.ha-b i'), r:R, ring:q('.ha-r u'), k:q('.ha-k'), ki:q('.ha-k i'), t:q('.ha-t'), noten:Array.from({ length:9 },()=>{ const i = document.createElement('i'); i.style.visibility = 'hidden'; R.append(i); return i; }) };
+    const d = document.createElement('div'); d.className = 'ha hidden'; d.innerHTML = '<div class="ha-kg"></div><div class="ha-r"><u></u></div><div class="ha-k"><i></i></div><div class="ha-t">'+(istTouch() ? 'TIPPEN!' : 'LINKSKLICK')+'</div>'; H.extra.append(d); const q = s=>d.querySelector(s), R = q('.ha-r'); this.ha = { d, kg:q('.ha-kg'), r:R, ring:q('.ha-r u'), k:q('.ha-k'), ki:q('.ha-k i'), t:q('.ha-t'), noten:Array.from({ length:9 },()=>{ const i = document.createElement('i'); i.style.visibility = 'hidden'; R.append(i); return i; }) };
   }
 
   // ----- Runde -----
@@ -63,11 +75,12 @@ export class DumbbellHold extends Schiene {
   aufbau(n){
     if(this.runde===1 || !this.plan) this.plan = mische(['balance','rhythmus','power']); this.modus = this.plan[(this.runde-1)%3]; this.mt = -VOR; this.stufe = 0; this.beben = 0;
     if(this.modus==='rhythmus'){ this.noten = []; let t = 1.6, alt = 0; for(let i=0;i<260;i++){ const s = Math.random()<0.62 ? (alt ? 0 : 1) : alt; alt = s; this.noten.push({ t, s }); const a = Math.max(0.33,0.78-t*0.0085); t += t>14 && Math.random()<0.18 ? a*0.5 : a; } }
+    if(this.modus==='balance'){ this.zonen = [{ t:0, x:0 },{ t:1.6, x:0 }]; let t = 1.6, x = 0; while(t<240){ t += Math.max(1.0,2.5-t*0.035)*rnd(0.8,1.25); let n = rnd(-0.68,0.68); if(Math.abs(n-x)<0.34) n = x>0 ? x-rnd(0.4,0.8) : x+rnd(0.4,0.8); x = klemm(n,-0.68,0.68); this.zonen.push({ t, x }); } }
     this.han.forEach((g,i)=>{ g.visible = i<n; Object.assign(g.userData,{ vy:0, unten:false, y:null }); g.userData.sch.forEach((m,k)=>{ m.visible = k<1; m.userData.f = 0; }); }); this.pod.forEach((m,i)=>m.visible = i<n);
   }
   platz(i, n){ const vorn = n<=4 ? n : Math.ceil(n/2), h = i>=vorn, k = h ? n-vorn : vorn, j = h ? i-vorn : i; return { x:(j-(k-1)/2)*(h ? 3.7 : 3.9), z:h ? -4.4 : 0.9, y:h ? 1.2 : 0, face:0 }; }
   boden(x, z){ return z<-2.7 ? 1.2 : 0; }
-  bereitgestellt(){ this.camYaw = Math.PI; this.players.forEach((p,i)=>{ Object.assign(p,{ unten:false, kraft:1, win:rnd(-0.04,0.04), wv:0, bo:rnd(0.5,1.2), bi:0, sicht:0, serie:0, puls:0, tempoB:rnd(0.92,1.08), nt:0, faellT:0 }); p.y = p.pos.z<-2.7 ? 1.2 : 0; this.pod[i].position.set(p.pos.x,p.y+0.05,p.pos.z); this.pod[i].material.color.set(p.m.color).multiplyScalar(1.5); p.eigenePose = J=>this._arme(J,p); const s = document.createElement('s'); p.tag.append(s); p.balken = s; }); }
+  bereitgestellt(){ this.camYaw = Math.PI; this.players.forEach((p,i)=>{ Object.assign(p,{ unten:false, kraft:1, win:0, wv:0, gruen:true, irr:0, steuer:0, bi:0, serie:0, puls:0, tempoB:rnd(0.92,1.08), nt:0, faellT:0 }); p.y = p.pos.z<-2.7 ? 1.2 : 0; this.pod[i].position.set(p.pos.x,p.y+0.05,p.pos.z); this.pod[i].material.color.set(p.m.color).multiplyScalar(1.5); p.eigenePose = J=>this._arme(J,p); const s = document.createElement('s'); p.tag.append(s); p.balken = s; }); }
   lebende(){ return this.players.filter(p=>p.alive && !p.unten); }
   kg(){ return 20+this.stufe*20; }
   rundenHinweis(){ return `${MODI[this.modus].n}: ${MODI[this.modus].t}`; }
@@ -76,14 +89,15 @@ export class DumbbellHold extends Schiene {
   spannung(){ return klemm(this.mt/40,0,1); }
   rundeText(w){ return [w.length===1 ? w[0].m.name : 'Unentschieden', w.length===1 ? `hält ${this.kg()} Kilo am längsten oben` : 'Alle gleichzeitig']; }
   regie(dt){
-    this.mt += dt; const s = Math.max(0,Math.floor(this.mt/TAKT)); if(s>this.stufe){ this.stufe = s; this.klang.ton(220,0.5,{ art:'triangle', vol:0.16, zu:0.7 }); this.klang.ton(1460,0.35,{ art:'sine', vol:0.05 }); this.ruettel(0.25); if(this.modus==='balance') for(const p of this.lebende()) p.wv += (Math.random()<0.5 ? -1 : 1)*(0.3+Math.min(0.5,s*0.06)); this.jubel(0.5); } for(const p of this.lebende()) p.stats.kg = Math.max(p.stats.kg,this.kg());
+    this.mt += dt; const s = Math.max(0,Math.floor(this.mt/TAKT)); if(s>this.stufe){ this.stufe = s; this.klang.ton(220,0.5,{ art:'triangle', vol:0.16, zu:0.7 }); this.klang.ton(1460,0.35,{ art:'sine', vol:0.05 }); this.ruettel(0.25); if(this.modus==='balance') for(const p of this.lebende()) p.wv += (Math.random()<0.5 ? -1 : 1)*(0.55+Math.min(0.6,s*0.09)); this.jubel(0.5); } for(const p of this.lebende()) p.stats.kg = Math.max(p.stats.kg,this.kg());
   }
   fallen(p){ if(p.unten || this.phase!=='play') return; p.unten = true; p.faellT = 0; p.rausT = this.spiel; p.chip.classList.add('out'); this.klang.raus(); this.klang.knall(0.35); this.jubel(0.9); this.feed(`${p.m.name} lässt die Hantel fallen`,p.m.color); this.effekt.staub({ x:p.pos.x, y:p.y, z:p.pos.z+1 },'#fff0d8',10,2); if(p.m.human!=null){ this.banner('Fallen gelassen!',`Platz ${this.lebende().length+1}`,1500,'#ff9a8a'); this.ruettel(0.8); } }
   zug(p, dt){
     p.vel.set(0,0,0); p.moving = false; p.puls = Math.max(0,p.puls-dt*5); if(p.unten){ p.faellT += dt; return; } if(this.phase!=='play' || this.mt<0){ if(this.phase==='play' && !p.bot) this._mensch(p); return; } const t = this.mt, inp = p.bot ? null : this._mensch(p);
     if(this.modus==='balance'){
-      const s = 1.25+t*0.14; let x = 0; if(p.bot){ p.ai.t -= dt; if(p.ai.t<=0){ p.ai.t = 0.05+this.level.denk*rnd(0.35,0.75); p.sicht = p.win+p.wv*(0.34+rnd(-0.18,0.18)*(0.5+this.level.fehler)); if(Math.random()<this.level.fehler*0.05) p.sicht *= -0.5; } x = Math.abs(p.sicht)<0.03 ? 0 : p.sicht>0 ? -1 : 1; } else x = klemm(inp.x,-1,1);
-      p.bo -= dt; if(p.bo<=0){ p.bo = rnd(0.7,1.5)-Math.min(0.35,t*0.006); p.wv += (Math.random()<0.5 ? -1 : 1)*rnd(0.18,0.42+t*0.018)*Math.min(1,0.45+t*0.07); } p.wv += (p.win*s*1.6+x*(3.6+t*0.03))*dt; p.wv *= Math.exp(-dt*0.55); p.win += p.wv*dt; p.kraft = 1-Math.abs(p.win)/KIPP; if(Math.abs(p.win)>=KIPP) this.fallen(p);
+      const z = this.zone(t), b = this.breite(t); let x; if(p.bot){ p.ai.t -= dt; if(p.ai.t<=0){ const L = this.level; p.ai.t = 0.05+L.denk*rnd(0.2,0.55); if(Math.random()<0.3) p.irr = rnd(-1,1)*(0.05+L.fehler*0.42)*(0.7+t/45); const u = z+p.irr-(p.win+p.wv*0.34); p.steuer = Math.abs(u)<0.05 ? 0 : Math.sign(u); } x = p.steuer; } else x = klemm(inp.x,-1,1);
+      p.wv += (x*4.6+p.win*(0.7+t*0.035))*dt; p.wv *= Math.exp(-dt*2.0); p.win += p.wv*dt; if(Math.abs(p.win)>1){ p.win = Math.sign(p.win); p.wv = 0; }
+      const ab = Math.abs(p.win-z)-b, g = ab<=0; if(g) p.kraft += 0.15*dt; else p.kraft -= (0.20+t*0.011)*(1+Math.min(1,ab)*2)*dt; if(g!==p.gruen){ p.gruen = g; if(p.m.human!=null) this.klang.ton(g ? 740 : 210,0.09,{ art:g ? 'sine' : 'square', vol:g ? 0.07 : 0.04 }); } if(p.kraft<=0) this.fallen(p);
     } else if(this.modus==='rhythmus'){
       p.kraft -= dt*(0.012+t*0.0006); const N = this.noten[p.bi]; if(N && t>N.t+0.3){ p.bi++; p.kraft -= 0.17; p.serie = 0; if(p.m.human===0) this._urteil('Verpasst',false); } if(p.bot && N){ if(p.nt!==p.bi+1){ p.nt = p.bi+1; const g = Math.random()+Math.random()-1; p.ab = g*(0.07+this.level.denk*0.42)*(1+t/55); p.patzt = Math.random()<0.015+this.level.fehler*0.09+t*0.0012; } if(!p.patzt && t>=N.t+p.ab) this._note(p,p.bi,p.ab,N.s); }
       if(p.kraft<=0) this.fallen(p);
@@ -100,29 +114,30 @@ export class DumbbellHold extends Schiene {
     if(p.unten || this.mt<0) return; if(w==='d'){ if(this.modus==='power') this._druck(p); return; } if(this.modus!=='rhythmus' || w[0]!=='n') return; const [,i,ab,s] = w.split(':').map(Number); if(isFinite(i) && isFinite(ab)) this._note(p,i,klemm(ab,-1,1),s);
   }
   druck(p, a){
-    if(p.unten || this.mt<0) return; if(this.modus==='power'){ if(a===0) this.will(p,'d'); return; } if(this.modus!=='rhythmus' || a!==-1 && a!==1) return;
+    if(p.unten || this.mt<0) return; if(this.modus==='power'){ if(a===0 && p.m.human===1) this.will(p,'d'); return; } if(this.modus!=='rhythmus' || a!==-1 && a!==1) return;
     let b = -1, bd = 0.3; for(let i=p.bi;i<p.bi+3;i++){ const N = this.noten[i]; if(!N) break; const d = this.mt-N.t; if(Math.abs(d)<bd){ bd = Math.abs(d); b = i; } } if(b<0) return; this.will(p,`n:${b}:${(this.mt-this.noten[b].t).toFixed(3)}:${a===1 ? 1 : 0}`);
   }
-  klick(x){ const me = this._me(); if(!me) return; this.druck(me,this.modus==='power' ? 0 : x<0 ? -1 : 1); }
+  klick(x){ const me = this._me(); if(!me) return; if(this.modus!=='power') this.druck(me,x<0 ? -1 : 1); else if(!me.unten && this.mt>=0) this.will(me,'d'); }
 
   // ----- Figuren und Hanteln -----
   _arme(J, p){ const unten = p.unten, z = (1-p.kraft)*0.16, t = this.t; for(const n of ['ArmL','ArmR']) if(J[n]) J[n].rotation.x = unten ? -0.7 : -3.0+Math.sin(t*38+(n==='ArmR' ? 2 : 0))*z+(this.modus==='rhythmus' ? 0.22*p.puls : 0); const b = unten ? 1.35 : 0; if(J.LegL) J.LegL.rotation.x = unten ? -b : 0.12; if(J.LegR) J.LegR.rotation.x = unten ? -b : -0.12; }
   figur(p, dt){
     const b = p.body, g = this.han[p.i], u = g.userData, zitter = p.unten ? 0 : (1-p.kraft)*0.05, t = this.t; if(this.phase==='end' && !p.unten) b.position.y += Math.abs(Math.sin(t*6))*0.12;
-    if(p.unten){ const k = weich(p.faellT/0.35); b.position.z -= 1.0*k; b.position.y = p.y-0.42*k; b.rotation.x = -0.28*k; } else { const knie = (this.modus==='balance' ? 0 : (1-p.kraft)*0.16)+p.puls*(this.modus==='power' ? -0.03 : 0.03); b.scale.y *= 1-knie; b.rotation.z = this.modus==='balance' ? p.win*0.35 : 0; b.position.x += Math.sin(t*41)*zitter; }
-    const H = p.unten ? 0 : OBEN*(1-(this.modus==='balance' ? 0 : (1-p.kraft)*0.17))+(this.modus==='power' ? p.puls*0.07 : -p.puls*0.05); if(p.unten){ if(!u.unten){ u.unten = true; u.vy = 1.5; u.rz = p.win>0 ? 1.2 : -1.2; u.y = g.position.y; } u.vy -= 22*dt; u.y += u.vy*dt; const bo = p.y+0.36+this.stufeR()*0.055; if(u.y<bo){ u.y = bo; if(u.vy<-3){ this.klang.ton(95,0.3,{ art:'sine', vol:0.25, zu:0.6 }); this.klang.ton(620,0.4,{ art:'triangle', vol:0.05, zu:0.9 }); this.effekt.staub({ x:p.pos.x, y:p.y, z:p.pos.z+1.1 },'#ffe9c8',6,1.6); } u.vy *= -0.34; u.rz *= 0.4; } g.position.y = u.y; g.position.z = zu(g.position.z,p.pos.z+1.15,7,dt); g.rotation.z = zu(g.rotation.z,0,3,dt)+u.rz*dt; } else { g.position.set(b.position.x+Math.sin(t*37)*zitter*0.7-(this.modus==='balance' ? p.win*0.5 : 0),p.y+(b.position.y-p.y)+H,p.pos.z+0.08); g.rotation.z = -(this.modus==='balance' ? p.win : Math.sin(t*23+p.i)*(1-p.kraft)*0.07); }
+    if(p.unten){ const k = weich(p.faellT/0.35); b.position.z -= 1.0*k; b.position.y = p.y-0.42*k; b.rotation.x = -0.28*k; } else { const knie = (1-p.kraft)*0.16+p.puls*(this.modus==='power' ? -0.03 : 0.03); b.scale.y *= 1-knie; b.rotation.z = this.modus==='balance' ? p.win*0.2 : 0; b.position.x += Math.sin(t*41)*zitter; }
+    const H = p.unten ? 0 : OBEN*(1-(1-p.kraft)*0.17)+(this.modus==='power' ? p.puls*0.07 : -p.puls*0.05); if(p.unten){ if(!u.unten){ u.unten = true; u.vy = 1.5; u.rz = p.win>0 ? 1.2 : -1.2; u.y = g.position.y; } u.vy -= 22*dt; u.y += u.vy*dt; const bo = p.y+0.36+this.stufeR()*0.055; if(u.y<bo){ u.y = bo; if(u.vy<-3){ this.klang.ton(95,0.3,{ art:'sine', vol:0.25, zu:0.6 }); this.klang.ton(620,0.4,{ art:'triangle', vol:0.05, zu:0.9 }); this.effekt.staub({ x:p.pos.x, y:p.y, z:p.pos.z+1.1 },'#ffe9c8',6,1.6); } u.vy *= -0.34; u.rz *= 0.4; } g.position.y = u.y; g.position.z = zu(g.position.z,p.pos.z+1.15,7,dt); g.rotation.z = zu(g.rotation.z,0,3,dt)+u.rz*dt; } else { g.position.set(b.position.x+Math.sin(t*37)*zitter*0.7,p.y+(b.position.y-p.y)+H,p.pos.z+0.08); g.rotation.z = -(this.modus==='balance' ? p.win*NEIG : Math.sin(t*23+p.i)*(1-p.kraft)*0.07); }
     u.sch.forEach((m,i)=>{ const an = i<=this.stufe; if(an && !m.visible){ m.visible = true; m.userData.f = 1; if(!p.unten) this.effekt.funken({ x:p.pos.x, y:p.y+4, z:p.pos.z },[SCH[i],'#ffffff'],6,{ v:2.4, hoch:2 }); } if(p.unten && m.userData.f===1) m.visible = i<=(p.st_ ??= this.stufe); m.userData.f = Math.max(0,m.userData.f-dt*3.2); m.position.y = m.userData.f*m.userData.f*3; }); if(!p.unten) p.st_ = undefined;
   }
   stufeR(){ return Math.min(5,this.stufe); }
   optik(dt){
-    const t = this.t, H = this.ha, me = this._me() || null, an = !!H && this.phase==='play' && !!me && !me.unten && !this.zweiMenschen(), M = this.modus; if(H){ const zeigKg = this.phase==='play'; H.d.classList.toggle('hidden',!zeigKg); if(zeigKg){ const k = this.kg()+' kg'; if(H.kg.textContent!==k){ H.kg.textContent = k; H.kg.classList.remove('neu'); void H.kg.offsetWidth; H.kg.classList.add('neu'); } H.b.classList.toggle('hidden',!an || M!=='balance'); this.hud.root.classList.toggle('bal',M==='balance'); H.r.classList.toggle('hidden',!(an || this.zweiMenschen()) || M!=='rhythmus'); H.k.classList.toggle('hidden',!an || M==='balance'); H.t.classList.toggle('hidden',!an || M!=='power');
-      if(an){ if(M==='balance') H.bi.style.left = 50+klemm(me.win/KIPP,-1,1)*46+'%'; H.ki.style.setProperty('--p',me.kraft.toFixed(3)); H.t.classList.toggle('ab',me.puls>0.35 || Math.sin(t*22)>0); }
+    const t = this.t, H = this.ha, me = this._me() || null, an = !!H && this.phase==='play' && !!me && !me.unten && !this.zweiMenschen(), M = this.modus; if(H){ const zeigKg = this.phase==='play'; H.d.classList.toggle('hidden',!zeigKg); if(zeigKg){ const k = this.kg()+' kg'; if(H.kg.textContent!==k){ H.kg.textContent = k; H.kg.classList.remove('neu'); void H.kg.offsetWidth; H.kg.classList.add('neu'); } this.hud.root.classList.toggle('bal',M==='balance'); H.r.classList.toggle('hidden',!(an || this.zweiMenschen()) || M!=='rhythmus'); H.k.classList.toggle('hidden',!an); H.t.classList.toggle('hidden',!an || M!=='power');
+      if(an){ H.ki.style.setProperty('--p',me.kraft.toFixed(3)); H.t.classList.toggle('ab',me.puls>0.35 || Math.sin(t*22)>0); }
       if(M==='rhythmus'){ const b0 = me ? me.bi : 0; H.noten.forEach((e,i)=>{ const N = this.noten[b0+i], x = N ? 110+(N.t-this.mt)*PX : -99; if(!N || x>600 || x<20){ e.style.visibility = 'hidden'; return; } e.style.visibility = 'visible'; e.className = N.s ? 'r' : 'l'; const s = N.s ? 'D' : 'A'; if(e.textContent!==s) e.textContent = s; e.style.transform = `translateX(${x.toFixed(1)}px)`; }); } } }
+    for(const p of this.players){ const m = this.bogen[p.i], z = M==='balance' && this.phase==='play' && p.m.human!=null && !p.unten; m.visible = z; if(z){ const u = m.material.uniforms, q = Math.max(0,this.mt); m.position.copy(this.han[p.i].position); m.position.z += 0.3; u.uZ.value = this.zone(q); u.uB.value = this.breite(q); u.uW.value = p.win; u.uG.value = zu(u.uG.value,p.gruen ? 1 : 0,14,dt); u.uT.value = t; } }
     if(an) this.rand(me.kraft<0.3 ? (0.3-me.kraft)*2.6 : 0,'#ff2a3a'); else this.rand(0); for(const p of this.players) if(p.balken) p.balken.style.transform = `scaleX(${p.unten ? 0 : klemm(p.kraft,0,1).toFixed(2)})`;
     this.himmel.material.uniforms.uT.value = this.stadt.material.uniforms.uT.value = this.autos.material.uniforms.uT.value = this.meer.material.uniforms.uT.value = t; this.fans.userData.tick(t,dt);
   }
   kamera(dt, cam){
-    const hk = cam.aspect<1.3 ? 1.3/cam.aspect : 1, me = this._me(), n = this.players.length; let A, B, f = 46; if(!me || this.zweiMenschen()){ A = V(0,5.0,17.5*hk); B = V(0,2.6,-1.5); } else { const h = me.pos.z<-2 ? 1 : 0; A = V(me.pos.x*0.72,4.4+h*1.4,me.pos.z+(h ? 13 : 10.8)*hk); B = V(me.pos.x*0.86,me.y+2.0,me.pos.z-1); if(me.unten){ A = V(0,5.2,16.5*hk); B = V(0,2.4,-1.5); } }
+    const hk = cam.aspect<1.3 ? 1.3/cam.aspect : 1, me = this._me(), n = this.players.length; let A, B, f = 46; if(!me || this.zweiMenschen()){ A = V(0,5.0,17.5*hk); B = V(0,2.6,-1.5); } else { const h = me.pos.z<-2 ? 1 : 0; const nah = this.modus==='balance' && this.phase==='play'; A = V(me.pos.x*(nah ? 0.92 : 0.72),(nah ? 3.9 : 4.4)+h*1.4,me.pos.z+(h ? 13 : 10.8)*hk*(nah ? 0.74 : 1)); B = V(me.pos.x*(nah ? 1 : 0.86),me.y+(nah ? 2.35 : 2.0),me.pos.z-1); if(me.unten){ A = V(0,5.2,16.5*hk); B = V(0,2.4,-1.5); } }
     this._fov(cam,f); const q = 1-Math.exp(-dt*3); this._kp = (this._kp||A.clone()).lerp(A,q); this._kl = (this._kl||B.clone()).lerp(B,q); cam.position.copy(this._kp); cam.lookAt(this._kl); return true;
   }
   stop(){ clearTimeout(this._uT); super.stop(); }
