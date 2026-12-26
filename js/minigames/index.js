@@ -94,6 +94,16 @@ export const MINISPIELE = [
     lade:()=>import('./unterschied.js').then(m=>m.SpotDiff), ausblenden:g=>[kulisse(g)] },
   { id:'pizza', name:'Pizza-Bäckerei', min:2, max:8, text:'Nur einer kennt die Bestellung. Belegt sie trotzdem richtig!',
     lade:()=>import('./pizza.js').then(m=>m.PizzaBakery), ausblenden:g=>[kulisse(g)] },
+  { id:'hockey', name:'Neon-Hockey', min:2, max:8, text:'Airhockey eins gegen eins. Wer schießt zuerst fünf Tore?',
+    lade:()=>import('./hockey.js').then(m=>m.NeonHockey), ausblenden:g=>[kulisse(g)] },
+  { id:'duell', name:'Neon-Duell', min:2, max:8, text:'Wer drückt schneller? Rot ist eine Falle.',
+    lade:()=>import('./duell.js').then(m=>m.NeonDuel), ausblenden:g=>[kulisse(g)] },
+  { id:'sumo', name:'Kugel-Sumo', min:2, max:8, text:'Ramm deinen Gegner mit der Riesenkugel von der Scheibe.',
+    lade:()=>import('./sumo.js').then(m=>m.BallSumo), ausblenden:g=>[kulisse(g)] },
+  { id:'stapel', name:'Stapelturm', min:2, max:8, text:'Lass die Etagen genau fallen. Wer hat zuerst zwanzig?',
+    lade:()=>import('./stapel.js').then(m=>m.StackTower), ausblenden:g=>[kulisse(g)] },
+  { id:'panzer', name:'Prallpanzer', min:2, max:8, text:'Panzerduell im Labyrinth. Die Kugeln prallen ab!',
+    lade:()=>import('./panzer.js').then(m=>m.BounceTanks), ausblenden:g=>[kulisse(g)] },
 ];
 /** Pausiert: taucht nirgends auf und wird nie ausgelost, der Code bleibt aber da. Zum Zurückholen die Zeilen nach MINISPIELE verschieben. (Russisch Roulette: Jan, 25.12.2026) */
 export const PAUSIERT = [
