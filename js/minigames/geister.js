@@ -9,10 +9,10 @@ export const INFO = {
   id:'geister', name:'Geisterjäger', kategorie:'Alle gegen alle', spieler:[2,8], ort:'Museum bei Nacht', akzent:'#8affd8', musik:'geister', karten:['turbo','mini','kopf'],
   regeln:'Leuchte die Geister an, bis sie verschwinden. Die meisten Punkte gewinnen.',
   tempo:6.6, sprung:7.4, schwer:21, ausscheiden:false, finale:false, keinFall:true, tod:-1e9, geist:null, zieltImmer:true, neigung:0.42, sicht:66, zoom:{ start:7.5, max:18 }, flug:{ r:21, h:14, blick:0 }, staub:'#5a6aa8',
-  tasten:{ d:'Taschenlampe', D:'LAMPE' }, hilfe:'Laufen: WASD · Taschenlampe: Linksklick halten · Umschauen: Maus', rundenText:'Eine Minute Jagd. Wer mehr Punkte leuchtet, bekommt mehr Siegpunkte.',
+  tasten:{ d:'Taschenlampe', D:'LAMPE' }, hilfe:'Laufen: WASD · Taschenlampe: Linksklick halten · Umschauen: Maus', rundenText:'35 Sekunden Jagd. Wer mehr Punkte leuchtet, bekommt mehr Siegpunkte.',
   anleitung:[ { title:'Anleuchten', text:'Halt Linksklick und bleib mit dem Licht auf dem Geist, bis er platzt.' }, { title:'Akku', text:'Das Licht frisst Strom. Lass los, dann lädt der Akku wieder.' }, { title:'Gold und Rot', text:'Goldene Geister zählen 3. Rote schleichen sich an und klauen dir einen Punkt.' } ],
 };
-const B = 19, D = 14.5, ZEIT = 60, WEITE = 9.5, WINKEL = 0.36, ARTEN = { weiss:{ hp:0.75, v:2.5, pkt:1, f:'#dfefff', g:1 }, gross:{ hp:1.8, v:1.7, pkt:2, f:'#b9a8ff', g:1.55 }, gold:{ hp:0.6, v:5.6, pkt:3, f:'#ffd23f', g:0.8 }, rot:{ hp:0.9, v:3.7, pkt:2, f:'#ff4a4a', g:1.1 } };
+const B = 19, D = 14.5, ZEIT = 35, WEITE = 9.5, WINKEL = 0.36, ARTEN = { weiss:{ hp:0.75, v:2.5, pkt:1, f:'#dfefff', g:1 }, gross:{ hp:1.8, v:1.7, pkt:2, f:'#b9a8ff', g:1.55 }, gold:{ hp:0.6, v:5.6, pkt:3, f:'#ffd23f', g:0.8 }, rot:{ hp:0.9, v:3.7, pkt:2, f:'#ff4a4a', g:1.1 } };
 const AUSSTELLUNG = [[-11,-7],[-11,7],[11,-7],[11,7],[0,0],[-5.5,-1],[5.5,1],[0,-9.6],[0,9.6]];
 
 export class GhostHunt extends Basis {
@@ -61,7 +61,7 @@ export class GhostHunt extends Basis {
       const v = A.v*(hell ? 0.72 : 1); vx += Math.sin(g.a); vz += Math.cos(g.a); const l = hyp(vx,vz)||1; g.x += vx/l*v*dt; g.z += vz/l*v*dt; if(Math.abs(g.x)>B-0.4){ g.x = klemm(g.x,-B+0.4,B-0.4); g.a = -g.a; } if(Math.abs(g.z)>D-0.4){ g.z = klemm(g.z,-D+0.4,D-0.4); g.a = Math.PI-g.a; } g.dr = Math.atan2(vx,vz);
       if(g.hp<=0){ let b = null, m = -1; for(const p of this.players) if((g.dmg[p.i]||0)>m){ m = g.dmg[p.i]||0; b = p; } this._weg(g,b,i); }
     }
-    if(!spielt) return; this.gT -= dt; this.goldT -= dt; if(this.goldT<=0){ this.goldT = rnd(8,12); if(!this.gs.some(g=>g.art==='gold')) this._geistNeu('gold'); } if(this.gT<=0 && this.gs.length<this.anz){ this.gT = 0.55; const r = Math.random(), k = this.spiel/ZEIT; this._geistNeu(r<0.16+k*0.12 ? 'rot' : r<0.42 ? 'gross' : 'weiss'); }
+    if(!spielt) return; this.gT -= dt; this.goldT -= dt; if(this.goldT<=0){ this.goldT = rnd(6,9); if(!this.gs.some(g=>g.art==='gold')) this._geistNeu('gold'); } if(this.gT<=0 && this.gs.length<this.anz){ this.gT = 0.55; const r = Math.random(), k = this.spiel/ZEIT; this._geistNeu(r<0.16+k*0.12 ? 'rot' : r<0.42 ? 'gross' : 'weiss'); }
   }
   _weg(g, p, i){ const A = ARTEN[g.art]; this.gs.splice(i,1); const q = { x:g.x, y:1, z:g.z }; this.effekt.blitz(q,A.f,6,0.3); this.effekt.funken(q,[A.f,'#ffffff'],24,{ v:5, hoch:5, g:3 }); this.effekt.hauch(q,A.f,8,{ gross:1.2, hoch:3, add:0.7 }); this.klang.ton(700,0.3,{ zu:2.4, vol:0.09 }); p.pkt_ += A.pkt; p.stats.geister++; if(g.art==='gold') p.stats.gold++; this.zahl({ x:g.x, y:2.4, z:g.z },'+'+A.pkt,A.f); if(p.m.human!=null) this.klang.muenze(p.stats.geister); }
   _schreck(p, g){ p.schreckT = this.t+3; p.stats.schreck++; if(p.pkt_>0) p.pkt_--; const dx = p.pos.x-g.x, dz = p.pos.z-g.z, d = hyp(dx,dz)||1; this.stoss(p,dx/d*8,dz/d*8,4,0.6); g.a += Math.PI; g.t = 0; this.effekt.ausbruch({ x:p.pos.x, y:p.y, z:p.pos.z },'#ff4a4a',0.7); if(p.m.human!=null){ this.banner('Buh!','−1 Punkt',800,'#ff8a8a'); this.ruettel(0.8); this.klang.ton(900,0.4,{ art:'sawtooth', vol:0.12, zu:0.4 }); } }
