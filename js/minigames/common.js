@@ -55,8 +55,10 @@ export const sounds = {
   count(go){ tone(go?880:440, go?0.45:0.18, { vol:0.2 }); if(go) tone(1320, 0.4, { vol:0.1, delay:0.05 }); },
   ready(){ tone(660, 0.12, { vol:0.15 }); tone(990, 0.16, { vol:0.12, delay:0.08 }); },
   fanfare(){ [523,659,784,1046,784,1046].forEach((f,i)=>tone(f, i>3?0.5:0.22, { vol:0.16, delay:i*0.13 })); },
+  punkt(i=0){ tone(620+i*62, 0.1, { type:'triangle', vol:0.075 }); tone(1240+i*124, 0.13, { type:'sine', vol:0.04, delay:0.02 }); },
   coin(i=0){ tone(1200+i*40, 0.09, { type:'square', vol:0.05, delay:i*0.05 }); tone(1800+i*40, 0.12, { type:'square', vol:0.04, delay:i*0.05+0.05 }); },
   stufe(i=0){ tone(130+i*45, 0.32, { type:'sine', vol:0.16, slide:1.9 }); tone(520+i*130, 0.18, { vol:0.05, delay:0.12 }); },
+  knaller(i=0){ tone(170+i*9, 0.4, { type:'triangle', vol:0.07, slide:0.3 }); tone(1500+i*70, 0.22, { type:'square', vol:0.012, slide:0.4, delay:0.05 }); },
   wirbel(){ tone(95+Math.random()*25, 0.06, { type:'triangle', vol:0.07, slide:0.6 }); },
   perfect(){ tone(1500, 0.08, { type:'square', vol:0.08 }); tone(2400, 0.25, { type:'sine', vol:0.12, slide:0.7, delay:0.04 }); },
 };
@@ -171,6 +173,14 @@ const CSS = `
 .mgc-aw div svg{grid-row:span 2;width:30px;height:30px}
 .mgc-aw div i{grid-row:span 2;width:30px;font-style:normal;font-size:21px;line-height:1;text-align:center}
 .mgc-aw div b{color:#fff;font:700 12.5px/1.3 Unbounded,Rubik,sans-serif}
+.mgc-pod li em.pkt{color:#fff} .mgc-pod li em.pkt::before{display:none}
+.mgc-pod h3{margin:0 4px 8px;font:700 13px/1.3 Unbounded,Rubik,sans-serif}
+.mgc-spiele{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:7px;margin:0 0 12px}
+.mgc-spiele div{position:relative;overflow:hidden;border-radius:13px;background:rgba(255,255,255,.07);border-bottom:3px solid var(--c);animation:mgcZeile .45s cubic-bezier(.2,1.1,.4,1) both;animation-delay:calc(.7s + var(--i)*.08s)}
+.mgc-spiele img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover} .mgc-spiele b,.mgc-spiele span{display:block;padding:0 7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 11px/1.4 Rubik,sans-serif;color:#cfd8ff} .mgc-spiele b{padding-top:4px} .mgc-spiele span{padding-bottom:5px;font-weight:800;font-size:13px;color:#fff}
+.mgc-warte{flex:1;margin:0;min-height:50px;display:grid;place-items:center;padding:8px 14px;border-radius:16px;background:rgba(255,255,255,.08);font:600 15px/1.35 Rubik,sans-serif;text-align:center;color:#e6ecff}
+.mgc-frage{animation:mgcFrage 1s ease-in-out infinite alternate} @keyframes mgcFrage{from{opacity:.55;transform:scale(.97)}}
+.mgc-held.gross b{font-size:clamp(28px,7.2vh,68px);animation:mgcChamp .8s cubic-bezier(.2,1.7,.35,1) both} @keyframes mgcChamp{from{opacity:0;transform:scale(2.6) rotate(-5deg);filter:blur(8px)}}
 .mgc-serie{margin:0 0 12px;padding:10px 12px;border-radius:14px;background:rgba(120,160,255,.1);font-size:13px;display:grid;gap:5px}
 .mgc-serie>b{font:700 12.5px Unbounded,Rubik,sans-serif}
 .mgc-serie>div{display:grid;grid-template-columns:78px 1fr auto;gap:8px;align-items:center}
@@ -203,7 +213,8 @@ let letztesIntro = {};   // Titel, Akzentfarbe und Menschen des laufenden Spiels
 export function showIntro(info){
   const netz = netzLauf(), alle = netz && netz.personen.map(m=>({ id:m.id, name:m.name, color:m.color, ich:m.id===netz.ich }));
   letztesIntro = { title:info.title, accent:info.accent, humans:netz ? alle.filter(h=>h.ich) : info.humans };
-  const accent = info.accent || '#ff8a3d';
+  const accent = info.accent || '#ff8a3d', schnell = helfer.schnell; helfer.schnell = null;
+  if(schnell) info = { ...info, title:schnell.runde===schnell.runden ? 'Letzte Runde' : `Runde ${schnell.runde}`, tagline:`${info.title} · Runde ${schnell.runde} von ${schnell.runden}`, rules:null, controls:null, touchControls:null };
   const r = root(); r.style.setProperty('--a', accent);
   const wrap = el('div', 'mgc-intro'); r.append(wrap);
   const box = el('div', 'mgc-box'); wrap.append(box);
@@ -225,7 +236,7 @@ export function showIntro(info){
     ctrl.forEach(([key, text])=>{ const s = el('span'); s.append(el('kbd', null, key), document.createTextNode(text)); k.append(s); });
     box.append(k);
   }
-  const humans = alle || info.humans || [];
+  const humans = schnell ? [] : alle || info.humans || [];
   const ready = new Set();
   const btns = el('div', 'mgc-ready'); box.append(btns);
   const keyFor = h => h.set===1 ? 'Enter' : (touch ? 'Tippen' : 'Leertaste');
@@ -237,7 +248,7 @@ export function showIntro(info){
   const druecke = h=>{ if(!netz) mark(h); else if(h.ich && !ready.has(h)) befehl('bereit'); };
   let mark = ()=>{};   // wird unten gesetzt, sobald der Titelbildschirm läuft
   const bots = netz ? netz.spieler.length-humans.length : info.botCount ?? 0;
-  if(bots) box.append(el('div', 'mgc-bots', `${bots} Bot${bots>1?'s':''} sind bereit`));
+  if(bots && !schnell) box.append(el('div', 'mgc-bots', `${bots} Bot${bots>1?'s':''} sind bereit`));
 
   const ablauf = resolve=>{
     let started = false, timer = null;
@@ -268,7 +279,7 @@ export function showIntro(info){
     }
     addEventListener('keydown', onKey, true);
     info.signal?.addEventListener('abort', ()=>{ cleanup(); r.remove(); });
-    if(!humans.length) timer = setTimeout(go, 2500);
+    if(!humans.length) timer = setTimeout(go, schnell ? 1300 : 2500);
     else setTimeout(()=>(netz ? bmap.find(x=>x.h.ich) : bmap[0])?.b.focus({ preventScroll:true }), 50);
     if(netz){
       const wer = id=>humans.find(h=>h.id===id);
@@ -355,7 +366,7 @@ const weich = x=>{ x = Math.min(1, Math.max(0, x)); return x*x*(3-2*x); };
 const federn = x=>x<=0 ? 0 : x>=1 ? 1 : 1 + 2.2*Math.pow(x-1,3) + 1.2*Math.pow(x-1,2);
 
 /** Hilfen vom Hauptspiel: uebersetze(teil, kamera, szene) bereitet Shader im Hintergrund vor. Auf den Testseiten leer. */
-export const helfer = { uebersetze:null, nochmal:null };   // nochmal: im Party-Mix heißt der Knopf auf dem Podium „Nächstes Spiel“
+export const helfer = { uebersetze:null, nochmal:null, gast:null, schnell:null };   // nochmal: im Party-Mix heißt der Knopf auf dem Podium „Nächstes Spiel“ · gast: Hinweis statt der Knöpfe, weil der Host entscheidet · schnell: { runde, runden } nur Countdown statt Titelbild (serie.js)
 
 /**
  * Siegerehrung am Spielende: eigene Show-Bühne in der Szene des Minispiels (die Map wird so lange ausgeblendet) und Ergebniskarte.
@@ -479,6 +490,24 @@ function podium(opts){
     return { x:s*5.2, y:0.2, z:-0.5+Math.random()*1.5, vx:-s*(1.5+Math.random()*7), vy:8+Math.random()*8, vz:(Math.random()-0.6)*4, r:Math.random()*6, s:2+Math.random()*5, ph:Math.random()*6 }; });
   conf.frustumCulled = false; conf.visible = false; g.add(conf);
 
+  // ----- Party-Mix: Feuerwerk über der Bühne, solange die Ehrung läuft -----
+  const FW = opts.mix && !ruhig ? (voll ? 9 : 4) : 0, FN = 70, fwGeo = FW && keep(new THREE.BufferGeometry()), fwP = new Float32Array(FW*FN*3), fwC = new Float32Array(FW*FN*3), raketen = [];
+  if(FW){
+    fwGeo.setAttribute('position', new THREE.BufferAttribute(fwP,3)); fwGeo.setAttribute('color', new THREE.BufferAttribute(fwC,3));
+    const punkt = keep(leinwand(64, 64, c=>{ const v = c.createRadialGradient(32,32,0,32,32,32); v.addColorStop(0,'#fff'); v.addColorStop(.25,'rgba(255,255,255,.75)'); v.addColorStop(1,'rgba(255,255,255,0)'); c.fillStyle = v; c.fillRect(0,0,64,64); }));
+    const pts = new THREE.Points(fwGeo, keep(new THREE.PointsMaterial({ size:0.52, map:punkt, vertexColors:true, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:false }))); pts.frustumCulled = false; g.add(pts);
+    for(let i=0;i<FW;i++) raketen.push({ t:-0.15-i*0.32, v:Array.from({ length:FN }, ()=>{ const w = Math.random()*Math.PI*2, z = Math.random()*2-1, r = Math.sqrt(1-z*z), k = 0.75+Math.random()*0.35; return [Math.cos(w)*r*k, z*k, Math.sin(w)*r*k]; }) });
+  }
+  function feuerwerk(dt){
+    raketen.forEach((R,i)=>{
+      const vor = R.t; R.t += dt; if(vor<0 && R.t>=0 || !R.o){ R.o = [(i%2 ? 1 : -1)*(2.5+Math.random()*6.5), 5+Math.random()*4.6, -7-Math.random()*5]; R.f = farbe(bunt[(Math.random()*bunt.length)|0], 2.4); R.g = 2.6+Math.random()*2; if(R.t>=0 && t<SCHNITT+tKarte+9) sounds.knaller(i); }
+      const u = R.t/1.9, a = u<0 || u>1 ? 0 : (1-u)*(1-u), weg = u<0 ? 0 : 1-Math.pow(1-Math.min(1,u),3);
+      for(let k=0;k<FN;k++){ const j = (i*FN+k)*3, v = R.v[k], fl = a*(u>0.5 && (k+(R.t*24|0))%3===0 ? 0.2 : 1); fwP[j] = R.o[0]+v[0]*weg*R.g; fwP[j+1] = R.o[1]+v[1]*weg*R.g-u*u*1.5; fwP[j+2] = R.o[2]+v[2]*weg*R.g; fwC[j] = R.f.r*fl; fwC[j+1] = R.f.g*fl; fwC[j+2] = R.f.b*fl; }
+      if(u>1) R.t = -0.3-Math.random()*1.5;
+    });
+    fwGeo.attributes.position.needsUpdate = fwGeo.attributes.color.needsUpdate = true;
+  }
+
   // ----- Map ausblenden: kurz vor jedem Zeichnen, damit auch später erzeugte Effekte und Nebel wegbleiben -----
   const alt = { bg:scene.background, env:scene.environment, envI:scene.environmentIntensity, vorher:scene.onBeforeRender, nebel:scene.fog && { d:scene.fog.density, n:scene.fog.near, f:scene.fog.far } };
   const studio = keep(studioTex(akzent)), nacht = new THREE.Color('#05071a'), versteckt = new Set(); let gezeigt = false;
@@ -497,21 +526,26 @@ function podium(opts){
   // ----- Oberfläche -----
   const r = root(); r.style.setProperty('--a', akzent);
   if(!ruhig) r.append(el('div', 'mgc-wisch'));
-  const held = el('div', 'mgc-held'); r.append(held); held.append(el('small', null, titel));
+  const held = el('div', 'mgc-held'); r.append(held); held.append(el('small', null, titel)); if(opts.mix) held.append(el('b', 'mgc-frage', 'Und gewonnen hat …'));
   const skip = el('div', 'mgc-skip', matchMedia('(pointer:coarse)').matches ? 'Tippen zum Überspringen' : 'Klick oder Leertaste zum Überspringen'); r.append(skip);
-  const serie = serieEintragen(titel, ranking, coinsFor);   // Sparks und Siege über mehrere Runden mit denselben Leuten
+  const serie = opts.mix ? null : serieEintragen(titel, ranking, coinsFor);   // Sparks und Siege über mehrere Runden mit denselben Leuten
   let resolveDone; const done = new Promise(res=>resolveDone = res);
   let card = null;
   function zeigeKarte(){
     skip.remove(); card = el('div', 'mgc-pod'); r.append(card);
-    const roll = el('div', 'mgc-roll'); card.append(roll); roll.append(el('h2', null, 'Ergebnis'));
+    const roll = el('div', 'mgc-roll'); card.append(roll); roll.append(el('h2', null, opts.mix ? `Endstand nach ${opts.mix.spiele.length} Spielen` : 'Ergebnis'));
     const ich = new Set((letztesIntro.humans||[]).map(h=>h.name)), ol = el('ol'); roll.append(ol);
     ranking.forEach((e,i)=>{
       const li = el('li', `p${e.place}${ich.has(kurz(e)) ? ' ich' : ''}`); li.style.setProperty('--c', e.color); li.style.setProperty('--i', i);
       const bild = el('div', 'mgc-bild', (kurz(e)[0]||'').toUpperCase());
       if(e.skin){ const im = new Image(); im.alt = ''; im.onload = ()=>bild.replaceChildren(im); im.src = `skins/thumbs/${e.skin}.webp`; }
-      li.append(el('b', null, e.place), bild, el('span', null, e.name), el('em', null, '+'+coinsFor(e.place))); ol.append(li); sounds.coin(i);
+      li.append(el('b', null, e.place), bild, el('span', null, e.name), opts.mix ? el('em', 'pkt', `${e.punkte} Punkte`) : el('em', null, '+'+coinsFor(e.place))); ol.append(li); sounds.coin(i);
     });
+    if(opts.mix){
+      const s = el('div', 'mgc-spiele'); s.style.setProperty('--n', Math.min(5, opts.mix.spiele.length));
+      opts.mix.spiele.forEach((x,i)=>{ const d = el('div'), im = new Image(), k = el('span', null, x.sieger.map(w=>w.name).join(' & ')); im.alt = x.name; im.src = x.bild; d.title = x.name; d.style.setProperty('--c', x.sieger[0]?.color || akzent); d.style.setProperty('--i', i); d.append(im, el('b', null, x.name), k); s.append(d); });
+      roll.append(el('h3', null, 'Wer hat was gewonnen?'), s);
+    }
     if(opts.awards?.length){
       const aw = el('div', 'mgc-aw');
       opts.awards.forEach(a=>{ const d = el('div'), [, zeichen, name] = a.title.match(/^([^\p{L}\d\s]+)\s+(.+)$/u) || [null, '', a.title];   // Emoji am Anfang wird zum Symbol, sonst Medaille
@@ -527,6 +561,7 @@ function podium(opts){
       roll.append(s);
     }
     const btns = el('div', 'mgc-btns'); card.append(btns);
+    if(helfer.gast){ btns.append(el('p', 'mgc-warte', helfer.gast)); return; }
     [['exit', opts.exit ?? 'Zurück'], ['again', opts.again==='' ? '' : helfer.nochmal || opts.again || 'Nochmal']].forEach(([id, label])=>{
       if(!label) return;
       const b = el('button', id==='again' ? 'main' : '', label); b.type = 'button';
@@ -587,6 +622,7 @@ function podium(opts){
       gesiegt = true; conf.visible = true; kr.visible = sieger.length===1; sounds.fanfare();
       const w = sieger[0]; if(w) announceOne(['{name} gewinnt!','Und der Sieg geht an {name}!','{name} holt sich die Krone!'], { name:kurz(w) });
       held.firstChild.textContent = `${titel} · ${sieger.length>1 ? 'Gleichstand' : 'Sieg'}`;
+      held.querySelector('.mgc-frage')?.remove(); if(opts.mix) held.classList.add('gross');
       held.append(el('b', null, sieger.length>3 ? `${sieger.length} Sieger` : sieger.map(kurz).join(' & ')));
     }
     if(T>=tKarte && !card) zeigeKarte();
@@ -611,6 +647,7 @@ function podium(opts){
       }
       conf.instanceMatrix.needsUpdate = true;
     }
+    if(FW && gesiegt) feuerwerk(dt);
     kamera(T, dt);
   }
 

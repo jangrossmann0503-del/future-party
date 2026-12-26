@@ -334,7 +334,7 @@ export class SniperRun {
     // Modelle sind im Code enthalten und meist sofort da; sonst einen Augenblick warten
     sobald(this.geladen, ()=>{ if(this._lauf===lauf && this.active) this._start(o); })?.catch(e=>{ console.error('Sniper Run:', e); if(this._lauf===lauf){ this.stop(); o.onExit?.(); } });
   }
-  _start({ players, difficulty='normal', guard='random', seed, onFinish, onAgain, onExit }){
+  _start({ players, difficulty='normal', guard='random', seed, nichtJaeger, onFinish, onAgain, onExit }){
     this.onFinish = onFinish; this.onAgain = onAgain; this.onExit = onExit; this.L = STUFE[difficulty] || STUFE.normal;
     this.phase = 'intro'; this.phaseT = 0; this.elapsed = 0; this._fertig = false; this.guardWins = false; this.seed = seed ?? ((Math.random()*1e9)|0);
     document.activeElement?.blur?.();
@@ -342,6 +342,7 @@ export class SniperRun {
     // Schütze bestimmen. Mit zwei Menschen am Gerät laufen beide, der Schütze ist ein Bot.
     // Online hat jeder sein eigenes Bild, da darf es jeden treffen.
     let gi = netzAn() ? (Math.random()*order.length)|0 : humans.length>=2 || guard==='bot' ? (bots.length ? irgend(bots) : 0) : guard==='me' ? order.findIndex(m=>m.human===0) : (Math.random()*order.length)|0; if(gi<0) gi = 0;
+    if(nichtJaeger?.includes(order[gi].id)){ const frei = order.map((m,i)=>i).filter(i=>!nichtJaeger.includes(order[i].id) && (netzAn() || humans.length<2 || !istMensch(order[i]))); if(frei.length) gi = irgend(frei); }
     const n = order.length-1; this.len = strecke(n); this.repetier = REPETIER-Math.max(0,n-3)*0.045;      // viele Läufer: er schießt etwas schneller
     this.zeitRest = this.zeitGesamt = zeit(this.len);
     this.K = buildCourse(this.len, this.seed); kosmetik(this.K, 'bild', 'podest'); this.w.world.add(this.K.group); this._gitter();
@@ -721,7 +722,7 @@ export class SniperRun {
     return (this.guardWins ? [this.guard,...fin,...rest] : [...fin,this.guard,...rest]).map((p,i)=>({ id:p.m.id, name:p.m.name, color:p.m.color, place:i+1, role:p.role==='guard' ? 'Schütze' : 'Läufer' }));
   }
   _ergebnis(){
-    this._fertig = true; const r = this.ranking(); this.onFinish?.(r); if(!this.active) return; if(this.nx) this.nx.style.display = 'none'; clearTimeout(this._bannerT); this.hud.root.style.display = 'none'; if(this.ego) this.ego.g.visible = false; document.body.style.cursor = ''; try{ if(document.pointerLockElement) document.exitPointerLock(); }catch(e){} this.zoom.zeigen(null);
+    this._fertig = true; let r = this.ranking(); if(this.serie && !(r = this.serie(r))) return; this.onFinish?.(r); if(!this.active) return; if(this.nx) this.nx.style.display = 'none'; clearTimeout(this._bannerT); this.hud.root.style.display = 'none'; if(this.ego) this.ego.g.visible = false; document.body.style.cursor = ''; try{ if(document.pointerLockElement) document.exitPointerLock(); }catch(e){} this.zoom.zeigen(null);
     const k = v=>v.toFixed(1).replace('.',','), st = this.players.map(p=>{ const l = p.role==='runner'; return { id:p.m.id, name:p.m.name, color:p.m.color, ziel:p.done ? p.finishT : null, quote:!l && p.st.schuss>=3 && p.st.hits ? Math.min(100,Math.round(p.st.hits/p.st.schuss*100)) : null, holo:p.st.holo||null, knapp:p.st.knapp||null, rollen:p.st.rollen||null, deckung:l ? p.st.deckung : null }; });
     const awards = pickAwards([ { title:'🏃 Schnellster', stat:'ziel', low:true, text:v=>`nach ${k(v)} s durchs Tor` }, { title:'🎯 Adlerauge', stat:'quote', min:20, text:v=>`${v} % der Schüsse getroffen` }, { title:'👻 Trickser', stat:'holo', min:1, text:v=>`${S(v,'Schuss','Schüsse')} ins Hologramm gelockt` }, { title:'🍀 Glückskind', stat:'knapp', min:1, text:v=>`${v}× nur knapp verfehlt` }, { title:'🤸 Rollmeister', stat:'rollen', min:3, text:v=>`${v} Hechtrollen` }, { title:'📦 Versteckprofi', stat:'deckung', min:8, text:v=>`${k(v)} s in Deckung` } ], st).slice(0,4);
     this.pod = showPodium({ scene:this.scene, camera:this._cam, center:V(0,10,20), title:'Sniper Run', ranking:r.map(e=>({ ...e, kurz:e.name, name:e.role==='Schütze' ? `🎯 ${e.name}` : e.name, skin:this.players.find(p=>p.m.id===e.id)?.m.skin })), awards, again:this.onAgain ? 'Nochmal' : '', exit:'Zurück' });

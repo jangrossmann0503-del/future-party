@@ -16,7 +16,7 @@ import { Game } from './game.js';
 import { RULE_DEFS, defaultRules, cleanRules } from './rules.js';
 import { MINISPIELE, GRUPPEN, gruppeVon, minispiel, MinispielStarter } from './minigames/index.js';
 import { spielbild } from './slotmaschine.js';
-import { coinsFor, helfer } from './minigames/common.js';
+import { coinsFor, helfer, showPodium } from './minigames/common.js';
 import { zeigeTafel } from './minigames/tafel.js';
 import { Controller } from './controller.js';
 
@@ -212,11 +212,11 @@ function renderParty(){
 
 const party = new Party({
   onState: (list, info)=>{ partyInfo = info; applyMembers(list); },
-  onStart: rules=>{ if(mode==='minispiel') verlasseMinispiel('lobby', { still:true }); runCountdown(cleanRules(rules)); },
-  onLobby: ()=>{ if(mode==='minispiel') verlasseMinispiel('lobby', { still:true }); else leaveBoard(); },
+  onStart: rules=>{ endeFinale(); if(mode==='minispiel') verlasseMinispiel('lobby', { still:true }); runCountdown(cleanRules(rules)); },
+  onLobby: ()=>{ endeFinale(); if(mode==='minispiel') verlasseMinispiel('lobby', { still:true }); else leaveBoard(); },
   onStatus: msg=>{ $('netStatus').textContent = msg; },
   onError: msg=>toast(msg),
-  onHostLost: ()=>{ if(mgLauf?.netz) verlasseMinispiel('lobby', { still:true }); createOwnParty(); },
+  onHostLost: ()=>{ endeFinale(); if(mgLauf?.netz) verlasseMinispiel('lobby', { still:true }); createOwnParty(); },
   onSpiel: (m, von)=>netzNachricht(m, von),
   onWeg: id=>netzWeg(id),
   onNeu: id=>{ if(mgLauf?.netz) party.sende({ t:'mglaeuft', id:mgLauf.netz.spiel }, [id]); },
@@ -341,6 +341,7 @@ addEventListener('keydown', e=>{
   if(e.target.closest?.('input,select,textarea')) return;
   if(mode==='minispiel'){ if(e.key==='Escape') openPanel ? closePanels() : zeigeMinispielMenue(); return; }
   if(mode==='board'){ if(e.key==='Escape'){ if(openPanel) closePanels(); else if(game.mode==='intro') game.skip(); else showPanel('panelBoardMenu'); } return; }
+  if(mode==='finale') return;
   if(e.key==='Escape'){ if(openPanel) closePanels(); else showPanel('panelMenu'); }
   else if((e.key==='Enter'||e.key===' ') && !openPanel && document.activeElement===document.body){ e.preventDefault(); startGame(); }
 });
@@ -556,10 +557,11 @@ $('btnBackLobby').addEventListener('click', ()=>{ if(partyInfo.isHost) party.bac
 // Aus der Lobby startet der Host ein Minispiel für die ganze Party (starteFuerAlle). Ablauf der Nachrichten:
 //   Host → alle  mg { nr, id, saat, diff, spieler }    alle laden dasselbe Spiel mit demselben Zufall
 //   Gast → Host  mgda { nr }                           fertig geladen. Sind alle da, gibt der Host den Takt vor (minigames/netz.js)
-//   Gast → Host  mgweg { nr }                          steigt aus, ein Bot spielt für ihn weiter
+//   Gast → Host  mgweg { nr }                          kann nicht mitspielen (z. B. beim Laden gescheitert), ein Bot spielt für ihn. Aussteigen kann ein Gast nicht
 //   Host → alle  mgende { nr }                         alle zurück in die Lobby
 // Vom Brett aus spielt jeder noch für sich, die anderen Menschen der Party werden dabei von Bots gesteuert.
 let mgLauf = null;           // { zurueck:'lobby'|'board', ergebnis, fertig, netz }
+const HOST_WAEHLT = 'Der Host entscheidet, wie es weitergeht.';
 const WARTE_MAX = 25000;     // so lange wartet der Host höchstens auf Geräte, die noch laden. Sie holen danach auf
 const menschen = ()=>members.filter(m=>!m.bot).length;
 function starteFuerAlle(id, info=null){
@@ -586,7 +588,7 @@ function netzNachricht(m, von){
     spieleOnline(m);
   }
   else if(m.t==='mglaeuft') toast(`Die anderen spielen gerade ${minispiel(m.id)?.name || 'ein Minispiel'}. Beim nächsten Spiel bist du dabei.`);
-  else if(m.t==='mgmix'){ if(Array.isArray(m.stand) && mode!=='title') setTimeout(()=>zeigeMixEnde(m.stand, m.n|0), 900); }
+  else if(m.t==='mgmix'){ if(m.zu) endeFinale(); else if(Array.isArray(m.stand) && Array.isArray(m.spiele) && (mode==='minispiel' || mode==='lobby')) zeigeFinale(m.stand, m.spiele); }
   else if(!N) return;
   else if(m.t==='mgende'){ if(m.nr===N.nr || m.nr===mgLauf.naechstes?.nr) verlasseMinispiel('lobby', { still:true }); }
   else if(m.nr!==N.nr) return;      // Nachzügler vom vorigen Spiel („Nochmal“, Party-Mix) würden sonst als erste Schritte des neuen gerechnet
@@ -612,6 +614,7 @@ function minispielSpieler(def){
   return list;
 }
 async function spieleMinispiel(id, { nochmal=true, faktor=1, netz=null, runde=null }={}){
+  if(finale) endeFinale();
   const def = minispiel(id), info = netz ? netz.mix : runde, neues = netz || runde;      // info: Stand vom Party-Mix
   if(neues && mgLauf){      // Host hat „Nochmal“ gedrückt (oder schon das nächste Spiel gestartet): hinter der Blende wechseln
     $('fadeText').textContent = (def?.name || 'Minispiel') + ' wird geladen …'; closePanels(); fade(true, true, id);
@@ -647,8 +650,9 @@ async function spieleMinispiel(id, { nochmal=true, faktor=1, netz=null, runde=nu
     players, difficulty:netz ? netz.diff : (lauf.zurueck==='board' ? game.rules : rules).difficulty,
     onFinish:r=>{ if(starter.netz) starter.netz.fertig = true; lauf.ergebnis = r; merkeGespielt(id); if(mix && info) mixWerten(r, players); r.forEach(e=>lauf.lohn.set(e.id, (lauf.lohn.get(e.id)||0)+coinsFor(e.place)*faktor)); },      // jede Runde „Nochmal“ zählt dazu
     onAgain:mix && info ? mixWeiter : netz ? (netz.host ? ()=>starteFuerAlle(id) : undefined) : nochmal ? los : undefined,
-    onExit:()=>verlasseMinispiel(),
+    onExit:()=>verlasseMinispiel(), runden:info ? MIX_RUNDEN : undefined,
   }, camera);
+  helfer.gast = netz && !netz.host ? HOST_WAEHLT : null;      // Gäste bleiben dabei, bis der Host weiterschaltet oder beendet
   helfer.nochmal = mix && info ? (info.i+1<info.n ? 'Nächstes Spiel' : 'Endstand') : null;
   los();
   if(!netz) try{ starter.update(0, camera); }catch(e){}
@@ -695,9 +699,11 @@ function verlasseMinispiel(ziel, { still=false, blende=false }={}){
 }
 function zeigeMinispielMenue(){ if(!starter.spiel) return;
   const N = mgLauf?.netz; $('mgMenueTitel').textContent = N ? 'Menü' : 'Pause';
-  $('mgMenueHinweis').textContent = !N ? '' : N.host ? 'Das Spiel läuft für alle weiter. Beendest du es, kommen alle in die Lobby zurück.' : 'Das Spiel läuft für alle weiter. Steigst du aus, spielt ein Bot für dich weiter.';
+  $('mgMenueHinweis').textContent = !N ? '' : N.host ? 'Das Spiel läuft für alle weiter. Beendest du es, kommen alle in die Lobby zurück.' : '';
+  const gast = N && !N.host; if(gast) $('mgMenueHinweis').textContent = 'Das Spiel läuft für alle weiter. Beenden kann es nur der Host.';
+  $('btnMinispielEnde').classList.toggle('hidden', !!gast);
   if(mix) $('mgMenueHinweis').textContent += ' Der Party-Mix bleibt gespeichert, du kannst ihn in der Lobby fortsetzen.';
-  $('btnMinispielEnde').textContent = !N ? 'Minispiel beenden' : N.host ? 'Für alle beenden' : 'Aussteigen';
+  $('btnMinispielEnde').textContent = N ? 'Für alle beenden' : 'Minispiel beenden';
   showPanel('panelMinispielMenue'); starter.pausiere(true); }
 // In der Pause bekommen die Spiele keine Tasten, und Klicks ins Menü sind keine Klicks ins Spiel
 addEventListener('keydown', e=>{ if((starter.pause || mgLauf?.netz && openPanel) && e.key!=='Escape') e.stopImmediatePropagation(); }, true);
@@ -705,8 +711,9 @@ addEventListener('keydown', e=>{ if((starter.pause || mgLauf?.netz && openPanel)
 
 // ---------- Party-Mix: mehrere zufällige Minispiele am Stück ----------
 // Nur der Host (oder wer allein spielt) führt die Punkte und startet das nächste Spiel. Die anderen bekommen den Stand mit
-// jeder mg-Nachricht (mix:{ i, n, stand }) und am Ende mit { t:'mgmix', stand }. stand: [{ id, name, color, skin, vorher, plus, punkte }]
-const MIX_PUNKTE = [10,7,5,3,2,1];
+// jeder mg-Nachricht (mix:{ i, n, stand }) und am Ende mit { t:'mgmix', stand, spiele } für die große Siegerehrung.
+// Schließt der Host sie, kommt { t:'mgmix', zu:true }. stand: [{ id, name, color, skin, vorher, plus, punkte }]
+const MIX_PUNKTE = [10,7,5,3,2,1], MIX_RUNDEN = 3;      // jedes Spiel im Mix geht über drei Runden
 let mix = null, mixLang = 5, zuletzt = [], mixRest = null;      // mixRest: abgebrochener Mix, lässt sich in der Lobby fortsetzen
 function zeigeMixRest(){ const b = $('btnMixLobby'), i = mixRest && Math.min(mixRest.ids.length, mixRest.i+(mixRest.gewertet===mixRest.i ? 2 : 1)); b.firstChild.textContent = mixRest ? 'Mix fortsetzen' : 'Party-Mix'; b.querySelector('small').textContent = mixRest ? `Weiter mit Spiel ${i} von ${mixRest.ids.length}` : '5 Minispiele am Stück'; }
 function setzeMixFort(){ if(!darfStarten()) return; mix = mixRest; mixRest = null; mix.fest = null; zeigeMixRest(); if(mix.gewertet===mix.i) mixWeiter(); else mixSpiel(); }
@@ -723,7 +730,7 @@ function darfStarten(){
 /** Was sich die Gäste gewünscht haben, kommt im Party-Mix auf jeden Fall dran */
 const mischeListe = l=>{ for(let i=l.length-1;i>0;i--){ const j = (Math.random()*(i+1))|0; [l[i],l[j]] = [l[j],l[i]]; } return l; };
 function starteMix(n=mixLang){ if(!darfStarten()) return; mixRest = null; zeigeMixRest(); mixLang = n; const w = [...new Set(offeneWuensche().map(e=>e[1]))].slice(0, n);
-  mix = { ids:mischeListe([...w, ...zufallsSpiele(MINISPIELE.length).filter(id=>!w.includes(id))].slice(0, n)), i:0, stand:[], fest:null }; mixSpiel(); }
+  mix = { ids:mischeListe([...w, ...zufallsSpiele(MINISPIELE.length).filter(id=>!w.includes(id))].slice(0, n)), i:0, stand:[], spiele:[], fest:null }; mixSpiel(); }
 function mixSpiel(){
   const info = { i:mix.i, n:mix.ids.length, stand:mix.stand }, id = mix.ids[mix.i];
   return menschen()>1 ? starteFuerAlle(id, info) : spieleMinispiel(id, { runde:info });
@@ -732,31 +739,49 @@ function mixWerten(r, spieler){
   if(mix.gewertet===mix.i) return; mix.gewertet = mix.i;
   mix.stand = spieler.map(s=>{ const vorher = mix.stand.find(z=>z.id===s.id)?.punkte || 0, plus = MIX_PUNKTE[(r.find(e=>e.id===s.id)?.place || 99)-1] || 0; return { id:s.id, name:s.name, color:s.color, skin:s.skin, vorher, plus, punkte:vorher+plus }; })
     .sort((a,b)=>b.punkte-a.punkte || b.plus-a.plus);
+  mix.spiele.push({ id:mix.ids[mix.i], sieger:r.filter(e=>e.place===1).map(e=>e.id), folge:mix.stand.map(z=>z.id) });
 }
 function mixWeiter(){
   if(!mix) return verlasseMinispiel();
   if(++mix.i<mix.ids.length) return mixSpiel();
-  mix.zu = true; const stand = mix.stand, n = mix.ids.length; if(mgLauf?.netz) party.sende({ t:'mgmix', stand, n });
-  verlasseMinispiel(); setTimeout(()=>zeigeMixEnde(stand, n), 900);
+  mix.zu = true; const { stand, spiele } = mix; if(mgLauf?.netz) party.sende({ t:'mgmix', stand, spiele });
+  zeigeFinale(stand, spiele);
 }
 function mixTafel(root, stand, runde, runden){
   const ich = members.find(m=>m.isMe)?.id;
   const t = zeigeTafel({ root, titel:'Party-Mix', runde, runden, farbe:'#ffc233', zeilen:stand.map(z=>({ ...z, ich:z.id===ich })) });
   t.el.querySelector('.pt-kopf small').textContent = `Nach Spiel ${runde} von ${runden}`; return t;
 }
-function zeigeMixEnde(stand, lang){
-  if(mode!=='lobby' || mgLauf || !stand.length) return;
-  const best = stand.filter(z=>z.punkte===stand[0].punkte).map(z=>z.name), n = $('mixTafel');
-  $('mixSieger').textContent = best.length>1 ? `${best.slice(0,-1).join(', ')} und ${best.at(-1)} gewinnen!` : `${best[0]} gewinnt den Party-Mix!`;
-  $('btnMixNeu').classList.toggle('hidden', menschen()>1 && !party.isHost);
-  showPanel('panelMix'); n.replaceChildren(); mixTafel(n, stand, lang, lang).el.querySelector('.pt-kopf small').textContent = `Endstand nach ${lang} Spielen`;
-  const pod = $('mixPodium'); pod.replaceChildren(...[1,0,2].filter(i=>stand[i]).map(i=>{ const z = stand[i], platz = 1+stand.filter(o=>o.punkte>z.punkte).length, d = document.createElement('div'), im = new Image(), na = document.createElement('b'), st = document.createElement('span'); d.className = 'p'+platz; d.style.setProperty('--c', z.color); im.src = `skins/thumbs/${z.skin}.webp`; im.alt = ''; na.textContent = z.name; st.textContent = platz; d.append(im, na, st); return d; }));
-  for(let i=0;i<46;i++){ const k = document.createElement('i'); k.style.cssText = `left:${Math.random()*100}%;background:${['#ff4f9a','#4fe3ff','#ffd23f','#7cff9b','#b98bff'][i%5]};animation-delay:${Math.random()*1.6}s;animation-duration:${2+Math.random()*1.6}s`; pod.append(k); }
-  setTimeout(()=>stand.forEach(z=>{ if(z.punkte===stand[0].punkte) chars[members.findIndex(m=>m.id===z.id)]?.cheer?.(); }), 2600);
+// ----- Die große Siegerehrung nach dem letzten Spiel: dieselbe Bühne wie nach jedem Spiel, dazu Feuerwerk und alle Spiele im Überblick -----
+let finale = null;      // { podium }
+async function zeigeFinale(stand, spiele){
+  if(finale || !stand.length) return;
+  const f = finale = { podium:null }; $('fadeText').textContent = 'Siegerehrung vom Party-Mix'; fade(true, true);
+  await new Promise(r=>setTimeout(r, 750)); if(finale!==f) return;
+  verlasseMinispiel('lobby', { still:true, blende:true }); mix = null; zeigeMixRest();
+  if(mode!=='lobby'){ finale = null; fade(false); return; }
+  mode = 'finale'; closePanels(); $('hud').classList.add('hidden'); tags.forEach(el=>el.style.opacity = 0);
+  renderPass.scene = scene; renderer.toneMappingExposure = 0.95; bloom.strength = starter.glow; music.duck(0.35);
+  const host = menschen()<2 || party.isHost, name = z=>z.name, siege = id=>spiele.filter(s=>s.sieger.includes(id)).length;
+  // Auszeichnungen: die meisten gewonnenen Spiele und wer sich am weitesten nach vorn gearbeitet hat
+  const awards = [], viel = Math.max(...stand.map(z=>siege(z.id))), top = stand.filter(z=>siege(z.id)===viel);
+  if(viel>1) awards.push({ title:'Seriensieger', name:top.map(name).join(' und '), text:`${viel} Spiele gewonnen` });
+  const auf = stand.map((z,i)=>({ z, d:Math.max(...spiele.map(s=>s.folge.indexOf(z.id)))-i })).sort((a,b)=>b.d-a.d)[0];
+  if(auf.d>1) awards.push({ title:'Aufholjagd', name:auf.z.name, text:`${auf.d} Plätze gutgemacht` });
+  helfer.gast = host ? null : HOST_WAEHLT; helfer.nochmal = null;
+  f.podium = showPodium({ scene, camera, center:new THREE.Vector3(0, 40, 0), title:'Party-Mix', accent:'#8f6bff', awards, exit:'Zur Lobby', again:'Neuer Mix',
+    ranking:stand.map(z=>({ id:z.id, name:z.name, color:z.color, skin:z.skin, punkte:z.punkte, place:1+stand.filter(o=>o.punkte>z.punkte).length })),
+    mix:{ spiele:spiele.map(s=>({ name:minispiel(s.id)?.name || '', bild:spielbild(s.id), sieger:s.sieger.map(id=>stand.find(z=>z.id===id)).filter(Boolean) })) } });
+  f.podium.done.then(w=>{ if(finale!==f) return; if(menschen()>1 && party.isHost) party.sende({ t:'mgmix', zu:true }); endeFinale(); if(w==='again') starteMix(); });
+  setTimeout(()=>fade(false), 150);
+}
+/** Zurück in die Lobby. Ruft auch auf, wer aus der Siegerehrung heraus etwas Neues startet */
+function endeFinale(){
+  const f = finale; if(!f) return; finale = null; helfer.gast = null; f.podium?.close(); if(mode!=='finale') return;
+  bildstil('lobby'); mode = 'lobby'; introT = 0; music.duck(1); fade(false); $('hud').classList.remove('hidden'); applyMembers(members);
 }
 document.querySelectorAll('[data-mix]').forEach(b=>b.addEventListener('click', ()=>starteMix(+b.dataset.mix)));
 $('btnMixLobby').addEventListener('click', ()=>mixRest ? setzeMixFort() : starteMix(5));
-$('btnMixNeu').addEventListener('click', ()=>starteMix());
 $('btnZufall').addEventListener('click', ()=>{ if(!darfStarten()) return; const w = offeneWuensche().map(e=>e[1]); waehleMinispiel(w.length ? w[(Math.random()*w.length)|0] : zufallsSpiele(1)[0]); });
 
 // ----- Wünsche: Gäste klicken ein Spiel an, der Host sammelt und alle sehen, wer was spielen will -----
@@ -841,7 +866,7 @@ $('btnMinispielEnde').addEventListener('click', ()=>verlasseMinispiel());
 let padGruss = false;
 const pad = new Controller({
   spielt:()=>mode==='minispiel' && !!starter.spiel && !openPanel && !$('fade').classList.contains('on'),
-  menue:()=>{ if(openPanel) closePanels(); else if(mode==='minispiel') zeigeMinispielMenue(); else if(mode==='board') game.mode==='intro' ? game.skip() : showPanel('panelBoardMenu'); else if(mode==='lobby') showPanel('panelMenu'); else enterLobby(); },
+  menue:()=>{ if(openPanel) closePanels(); else if(mode==='minispiel') zeigeMinispielMenue(); else if(mode==='board') game.mode==='intro' ? game.skip() : showPanel('panelBoardMenu'); else if(mode==='lobby') showPanel('panelMenu'); else if(mode!=='finale') enterLobby(); },
   zurueck:()=>{ if(openPanel) closePanels(); else if(tab==='skins') setTab('lobby'); },
   gefunden:()=>{ if(!padGruss){ padGruss = true; toast('Controller erkannt! A springt, X ist deine Aktion, B das Extra. Rechter Stick dreht die Kamera.'); } },
 });
@@ -873,6 +898,7 @@ function frame(){
     return;
   }
 
+  if(mode==='finale'){ finale?.podium?.update(dt); composer.render(dt); requestAnimationFrame(frame); return; }
   if(mode==='title'){
     bandSchritt(dt);
     // Langsamer Schwenk über die Skyline

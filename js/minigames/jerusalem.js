@@ -1932,7 +1932,7 @@ export class MusicalSeats {
   }
   _showResult(){
     this._resultShown = true;
-    const r = this.ranking();
+    let r = this.ranking(); if(this.serie && !(r = this.serie(r))) return;
     this.onFinish?.(r);
     this._hideBanner();
     if(this.crown){ this.crown.obj.visible = false; }

@@ -1037,7 +1037,7 @@ export class HotPotato {
 
   _showResult(){
     this._resultShown = true;
-    const r = this.ranking();
+    let r = this.ranking(); if(this.serie && !(r = this.serie(r))) return;
     this.onFinish?.(r);
     this._hideBanner(); this.hud?.root.classList.add('podium');
     if(this.nx) this.nx.style.display = 'none';

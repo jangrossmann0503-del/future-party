@@ -1425,7 +1425,7 @@ export class GlassBridge {
   }
   _showResult(){
     this._resultShown = true;
-    const r = this.ranking();
+    let r = this.ranking(); if(this.serie && !(r = this.serie(r))) return;
     this.onFinish?.(r);
     this.players.forEach(p=>{ if(p.geist){ p.c.hide(); p.ring.visible = false; } });
     if(this.nx) this.nx.style.display = 'none';

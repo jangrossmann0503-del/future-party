@@ -122,7 +122,9 @@ export class NetzLauf {
   get personen(){ return this.spieler.filter(m=>m.mensch); }
   /** Rechnet f mit gemeinsamem Zufall (Bauen der Map, Start des Spiels) */
   rechne(f){ return imSpiel(f); }
-  starte(spiel, f, cam){ this.spiel = spiel; for(const k of ['sfx','snd','ton','audio','sound','musik','music','zoom','begleit']) if(spiel[k] && typeof spiel[k]==='object') kosmetik(spiel[k]);      // Töne und Zoom sind immer nur Anzeige
+  /** Töne und Zoom sind immer nur Anzeige */
+  leise(spiel){ for(const k of ['sfx','snd','ton','audio','sound','musik','music','zoom','begleit']) if(spiel[k] && typeof spiel[k]==='object') kosmetik(spiel[k]); }
+  starte(spiel, f, cam){ this.spiel = spiel; this.leise(spiel);
     saat(this.saat, 1); imSpiel(()=>{ f(); spiel.update(0, cam); }); }
   /** Browser halten verdeckte Tabs an. Damit das Spiel für die anderen weiterläuft, taktet dann ein Worker */
   hintergrund(an){

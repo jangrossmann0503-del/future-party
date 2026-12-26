@@ -12,7 +12,7 @@ export const INFO = {
   regeln:'Erkenne den stark vergrößerten Gegenstand, während die Kamera langsam herauszoomt. Je früher, desto mehr Punkte.',
   springen:false, geist:null, stupsen:false, freieMaus:true, ausscheiden:false, finale:false, zaehlt:true, tod:-1e9, keinFall:true, nachlauf:2.2, scharf:true, flug:{ r:21, h:9, blick:3 },
   hilfe:'Antwort anklicken · oder Zahl 1 bis 6 · oder A/D und Leertaste', eigeneTasten:[['Maus','Antwort anklicken'],['1 – 6','Antwort direkt'],['A / D','Antwort wechseln'],['Leertaste','Einloggen']],
-  anleitung:[ { title:'Genau hinschauen', text:'Du siehst einen Gegenstand aus nächster Nähe. Die Kamera fährt langsam weg.' }, { title:'Früh tippen', text:'Am Anfang gibt es 5 Punkte, dann werden es immer weniger.' }, { title:'Nur ein Versuch', text:'Eingeloggt ist eingeloggt. Falsch bringt nichts. Acht Bilder, die höchste Summe gewinnt.' } ],
+  anleitung:[ { title:'Genau hinschauen', text:'Du siehst einen Gegenstand aus nächster Nähe. Die Kamera fährt langsam weg.' }, { title:'Früh tippen', text:'Am Anfang gibt es 5 Punkte, dann werden es immer weniger.' }, { title:'Nur ein Versuch', text:'Eingeloggt ist eingeloggt. Falsch bringt nichts. Die höchste Summe gewinnt.' } ],
   css:`.mg.bs.nah .mg-stick{display:none} .mg.bs .nd{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:grid;gap:8px;width:min(1120px,calc(100vw - 32px))} .mg.bs .nd-p{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding:0 4px;font:800 15px Rubik,sans-serif;text-shadow:0 1px 6px rgba(0,8,24,.9),0 0 2px rgba(0,8,24,.9)} .mg.bs .nd-p em{font-style:normal;font:900 20px Unbounded,Rubik,sans-serif;color:#fff}
   .mg.bs .nd-z{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;height:6px} .mg.bs .nd-z i{border-radius:3px;background:rgba(6,18,36,.62);overflow:hidden} .mg.bs .nd-z i::before{content:"";display:block;height:100%;background:var(--a);transform-origin:left;transform:scaleX(var(--f,0))}
   .mg.bs .nd-k{display:grid;grid-template-columns:repeat(6,1fr);border-radius:18px;overflow:hidden;background:rgba(7,17,34,.78);backdrop-filter:blur(16px) saturate(1.3);box-shadow:0 14px 40px rgba(0,6,20,.5),inset 0 0 0 1px rgba(255,255,255,.14)}
@@ -21,7 +21,7 @@ export const INFO = {
   .mg.bs .nd-k button.fix{background:var(--a);color:#04231d} .mg.bs .nd-k button.fix b{background:rgba(4,35,29,.2);color:#04231d} .mg.bs .nd-k.zu button:not(.fix){opacity:.42} .mg.bs .nd-k button.ja{opacity:1!important;background:#35d07a;color:#03240f} .mg.bs .nd-k button.nein{background:#e8465c;color:#fff} .mg.bs .nd-k button.ja b,.mg.bs .nd-k button.nein b{background:rgba(0,0,0,.18);color:inherit}
   .mg.bs.nah .mg-banner{top:26%} @media(max-width:760px){.mg.bs .nd{bottom:10px;width:calc(100vw - 16px)} .mg.bs .nd-k{grid-template-columns:repeat(3,1fr)} .mg.bs .nd-k button{min-height:56px;padding:7px 5px;gap:4px;font-size:14px} .mg.bs .nd-k button:nth-child(4){border-left:0} .mg.bs .nd-k button:nth-child(n+4){border-top:1px solid rgba(255,255,255,.1)}}`,
 };
-const BILDER = 8, ZEIT = 16, NAH = 0.15, WEIT = 4.6, FOV = 30, HOCH = 3.3;
+const BILDER = 8, KURZ = 4, ZEIT = 16, NAH = 0.15, WEIT = 4.6, FOV = 30, HOCH = 3.3;
 
 export class CloseUp extends Schiene {
   constructor(o){ super(o, INFO); this.R = 13; this.z = null; this.lager = new Map(); this._welt(); this._waehle(); }
@@ -50,14 +50,14 @@ export class CloseUp extends Schiene {
 
   // ----- Ablauf -----
   statistik(){ return { richtig:0, blitz:0, falsch:0 }; }
-  auszeichnungen(){ return [ { title:'Adlerauge', stat:'blitz', min:1, text:v=>`${v}× für volle 5 Punkte erkannt` }, { title:'Sicherer Tipp', stat:'richtig', min:4, text:v=>`${v} von ${BILDER} richtig` }, { title:'Zu schnell geschossen', stat:'falsch', min:3, text:v=>`${v}× danebengetippt` } ]; }
-  aufbau(n){ if(this._gespielt) this._waehle(); this._gespielt = true; this.z = null; this.nr = 0; this.pause = 0.5; for(const g of this.lager.values()) g.visible = false; this.pult.forEach((g,i)=>g.visible = i<n); }
+  auszeichnungen(){ return [ { title:'Adlerauge', stat:'blitz', min:1, text:v=>`${v}× für volle 5 Punkte erkannt` }, { title:'Sicherer Tipp', stat:'richtig', min:4, text:v=>`${v} richtig erkannt` }, { title:'Zu schnell geschossen', stat:'falsch', min:3, text:v=>`${v}× danebengetippt` } ]; }
+  aufbau(n){ if(this._gespielt) this._waehle(); this._gespielt = true; this.z = null; this.nr = 0; this.bilder = this.runden>1 ? KURZ : BILDER; this.pause = 0.5; for(const g of this.lager.values()) g.visible = false; this.pult.forEach((g,i)=>g.visible = i<n); }
   platz(i, n){ const q = i%2 ? 1 : -1, k = (i>>1), z = 0.6+k*1.15; return { x:q*(4.3+k*1.45), z, y:0, face:-q*0.22 }; }
   bereitgestellt(){ this.players.forEach((p,i)=>{ Object.assign(p,{ n:0, wahl:null, wahlT:0, mark:0, plusN:0, urteil:null, serie:0 }); const g = this.pult[i]; g.position.set(p.pos.x,0,p.pos.z); g.rotation.y = p.face; this._pult(p,'?','#5ff0d0'); }); }
   _pult(p, text, farbe){ const u = this.pult[p.i].userData, k = text+farbe; if(u.t===k) return; u.t = k; const t = u.f.material.map, g = t.userData.g; g.fillStyle = '#0c2238'; g.fillRect(0,0,192,112); g.strokeStyle = farbe; g.lineWidth = 8; g.strokeRect(4,4,184,104); g.fillStyle = farbe; g.font = `900 64px ${SCHRIFT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text,96,60); t.needsUpdate = true; }
   rundenPunkte(p){ return p.n; }
   rundeText(w){ const m = Math.max(...this.players.map(p=>p.n)); return [w.length===1 ? w[0].m.name : 'Gleichstand', w.length===1 ? `gewinnt mit ${m} Punkten` : `${m} Punkte`]; }
-  statusText(){ return `Bild ${Math.max(1,this.nr)} von ${BILDER}${this.z?.st==='zoom' ? ` · ${this.players.filter(p=>p.wahl!=null).length} von ${this.players.length} haben getippt` : ''}`; }
+  statusText(){ return `Bild ${Math.max(1,this.nr)} von ${this.bilder}${this.z?.st==='zoom' ? ` · ${this.players.filter(p=>p.wahl!=null).length} von ${this.players.length} haben getippt` : ''}`; }
   spannung(){ return this.z?.st==='zoom' ? 0.3+0.6*this.z.t/ZEIT : 0.1; }
   wert(z){ return 5-Math.min(4,Math.floor(z.t/ZEIT*5)); }
   _bild(){
@@ -66,7 +66,7 @@ export class CloseUp extends Schiene {
     for(const p of this.players){ p.wahl = null; p.urteil = null; p.mark = 0; const L = this.level; p.tippT = p.bot ? ZEIT*klemm(rnd(0.12,0.62)+L.denk*rnd(0.2,1.2),0.1,0.93) : 0; p.weiss = Math.random()<klemm(0.28+L.reflex*0.4+p.tippT/ZEIT*0.5,0,0.97); this._pult(p,'?','#5ff0d0'); } this.klang.item();
   }
   regie(dt){
-    const z = this.z; if(!z){ this.pause -= dt; if(this.pause<=0){ if(this.nr>=BILDER){ const m = Math.max(...this.players.map(p=>p.n)); this.rundeVorbei(this.players.filter(p=>p.n===m)); } else this._bild(); } return; }
+    const z = this.z; if(!z){ this.pause -= dt; if(this.pause<=0){ if(this.nr>=this.bilder){ const m = Math.max(...this.players.map(p=>p.n)); this.rundeVorbei(this.players.filter(p=>p.n===m)); } else this._bild(); } return; }
     z.t += dt;
     if(z.st==='zoom'){ for(const p of this.players) if(p.bot && p.wahl==null && z.t>=p.tippT) this._tippe(p,p.weiss ? z.karten.indexOf(z.d) : (Math.random()*6)|0); if(this.players.every(p=>p.wahl!=null)) z.alle = (z.alle||0)+dt; if(z.t>=ZEIT || z.alle>0.5) this._loese(z); }
     else if(z.t>=4.3){ this.z = null; this.pause = 0.05; }

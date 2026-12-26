@@ -5,17 +5,19 @@
 import * as THREE from 'three';
 import { getFx, helfer } from './common.js';
 import { NetzLauf } from './netz.js';
+import { serie } from './serie.js';
 import { istTouch } from './neu.js';
 
 const kulisse = g=>g.arena.world;
+// einzeln: Das Spiel hat von sich aus nur eine Partie. Mit runden (Party-Mix) läuft es über serie.js mehrmals.
 export const MINISPIELE = [
-  { id:'kartoffel', name:'Hot Potato', min:2, max:8, text:'Gib die Kartoffel weiter, bevor sie knallt.',
+  { id:'kartoffel', einzeln:true, name:'Hot Potato', min:2, max:8, text:'Gib die Kartoffel weiter, bevor sie knallt.',
     lade:()=>import('./kartoffel.js').then(m=>m.HotPotato) },
-  { id:'jerusalem', name:'Reise nach Jerusalem', min:2, max:8, text:'Musik aus? Schnapp dir einen Platz!',
+  { id:'jerusalem', einzeln:true, name:'Reise nach Jerusalem', min:2, max:8, text:'Musik aus? Schnapp dir einen Platz!',
     lade:()=>import('./jerusalem.js').then(m=>m.MusicalSeats) },
-  { id:'glasbruecke', name:'Glass Bridge', min:2, max:8, text:'Nur eine von zwei Platten hält.',
+  { id:'glasbruecke', einzeln:true, name:'Glass Bridge', min:2, max:8, text:'Nur eine von zwei Platten hält.',
     lade:()=>import('./glasbruecke.js').then(m=>m.GlassBridge), ausblenden:g=>[g.bridge?.group, kulisse(g)] },
-  { id:'rotlicht', name:'Red Light, Green Light', min:2, max:8, text:'Lauf bei Grün, steh bei Rot. Der Wächter zielt.',
+  { id:'rotlicht', einzeln:true, name:'Red Light, Green Light', min:2, max:8, text:'Lauf bei Grün, steh bei Rot. Der Wächter zielt.',
     lade:()=>import('./rotlicht.js').then(m=>m.RedLightGuard), ausblenden:g=>[g.w?.world] },
   { id:'bikeline', name:'Bike Cut', min:2, max:8, text:'Schneide den anderen mit deiner Lichtspur den Weg ab.',
     lade:()=>import('./bikeline.js').then(m=>m.BikeLine), ausblenden:g=>[kulisse(g)], hoehe:6 },
@@ -29,7 +31,7 @@ export const MINISPIELE = [
     lade:()=>import('./lavarun.js').then(m=>m.LavaRun), ausblenden:g=>[kulisse(g)], hoehe:60 },
   { id:'treppenlauf', name:'Treppenlauf', min:2, max:8, text:'Renn die Treppe hoch, weich Fässern und Sofas aus und bleib im Bild.',
     lade:()=>import('./treppenlauf.js').then(m=>m.StairRun), ausblenden:g=>[kulisse(g)] },
-  { id:'sniperrun', name:'Sniper Run', min:2, max:8, text:'Von Deckung zu Deckung. Oben zielt der Scharfschütze.',
+  { id:'sniperrun', einzeln:true, name:'Sniper Run', min:2, max:8, text:'Von Deckung zu Deckung. Oben zielt der Scharfschütze.',
     lade:()=>import('./sniperrun.js').then(m=>m.SniperRun), hoehe:6 },
   // ---- seit 24.12.2026, alle auf basis.js und kulisse.js aufgebaut ----
   { id:'sparkregen', name:'Spark-Regen', min:2, max:8, text:'Es regnet Sparks! Sammel mehr als alle anderen.',
@@ -150,7 +152,7 @@ export class MinispielStarter {
 
   /** online: Angaben für den NetzLauf (siehe netz.js). Dann rechnen alle Geräte dasselbe Spiel */
   async lade(id, online){
-    const def = minispiel(id);
+    const def = this.def = minispiel(id);
     if(!def) throw new Error('Unbekanntes Minispiel: '+id);
     const Klasse = await def.lade();
     this.weg();
@@ -165,8 +167,10 @@ export class MinispielStarter {
     pm.dispose(); hide.forEach(o=>o.visible = true);
     g.scene.environment = this.env.texture; g.scene.environmentIntensity = 0.4;
   }
-  /** opts: { players, difficulty, onFinish, onAgain?, onExit }. Ohne onAgain gibt es am Ende kein „Nochmal“. */
+  /** opts: { players, difficulty, runden?, onFinish, onAgain?, onExit }. Ohne onAgain gibt es am Ende kein „Nochmal“. */
   start(opts, camera){
+    const g = this.spiel, netz = this.netz; helfer.schnell = null;
+    g.serie = opts.runden>1 && this.def.einzeln ? serie(g, opts, opts.runden, f=>{ f(); netz?.leise(g); }) : null;
     this.pausiere(false); this._frei = false;
     // Die Spiele benutzen teils gleiche Klassennamen: nur das CSS des laufenden Spiels darf aktiv sein
     document.querySelectorAll('style[id^="mg-css"],#rl-css,#es-css,#sr-css').forEach(s=>s.remove());

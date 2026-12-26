@@ -392,11 +392,11 @@ export class Basis {
       p.stun -= dt; p.armT -= dt; p.vonT -= dt; p.schutz -= dt; p.tempoT -= dt; p.jB -= dt; p.starr -= dt; p.starrFrei -= dt; if(p.schild>0) p.schild -= dt;
       if(p.geist){ this._geist(p, dt); continue; }
       if(!p.alive){ p.weg += dt; if(I.geist && p.weg>1.4 && this.phase==='play') this._werdeGeist(p); continue; }
-      let inp = { x:0, z:0 }; const frei = spielt && !p.faellt && !p.fest; if(frei) inp = p.bot ? this.bot(p, dt) : this._mensch(p); else if(spielt && !p.bot && !eingabe(p)) this._tasten(p); if(p.starr>0) inp = { x:0, z:0 }; p.inp = inp;
+      let inp = { x:0, z:0 }; let halt = null; const frei = spielt && !p.faellt && !p.fest; if(frei) inp = p.bot ? this.bot(p, dt) : this._mensch(p); else if(spielt && !p.bot) halt = this._mensch(p); if(p.starr>0) inp = { x:0, z:0 }; p.inp = inp;
       if(frei && p.stun<=0){ if(inp.ziel && (inp.aktion || inp.extra || p.armT>0 || I.zieltImmer)) p.face = Math.atan2(inp.ziel.x, inp.ziel.z); else if(hyp(inp.x,inp.z)>0.15) p.face = Math.atan2(inp.x, inp.z); }
-      const neuD = inp.aktion && !p.druck, neuB = inp.extra && !p.druckB; p.druck = !!inp.aktion; p.druckB = !!inp.extra; if(neuD) p.will = 0.16; else p.will = (p.will||0)-dt;
+      const neuD = inp.aktion && !p.druck, neuB = inp.extra && !p.druckB; p.druck = !!(halt || inp).aktion; p.druckB = !!(halt || inp).extra; if(neuD) p.will = 0.16; else p.will = (p.will||0)-dt;
       if(frei && p.stun<=0){ if(p.will>0 && this.aktion(p, inp)!==false) p.will = 0; if(neuB) this.extra(p, inp); }
-      this._lauf(p, inp, dt);
+      this._lauf(p, inp, dt); if(halt) p.jD = halt.sprung;      // wer beim Fallen eine Taste hält, soll danach nicht von selbst hechten oder springen
     }
     if(I.stupsen){ const l = this.players.filter(p=>p.alive && !p.faellt && !p.fest);
       for(let i=0;i<l.length;i++) for(let j=i+1;j<l.length;j++){ const a = l[i], b = l[j]; if(Math.abs(a.y-b.y)>1.3) continue; let dx = b.pos.x-a.pos.x, dz = b.pos.z-a.pos.z, d = hyp(dx,dz); const m = RADIUS*2; if(d<m){ if(d<1e-4){ dx = 1; dz = 0; d = 1; } dx/=d; dz/=d; const u = (m-Math.min(d,m))/2; a.pos.x -= dx*u; a.pos.z -= dz*u; b.pos.x += dx*u; b.pos.z += dz*u; const v = (a.vel.x-b.vel.x)*dx+(a.vel.z-b.vel.z)*dz; if(v>0){ const s = v*0.5; a.vel.x -= dx*s; a.vel.z -= dz*s; b.vel.x += dx*s; b.vel.z += dz*s; if(v>7){ b.von = a; b.vonT = 2.5; this.klang.treffer(0); } } } } }

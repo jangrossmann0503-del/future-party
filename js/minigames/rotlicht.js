@@ -854,7 +854,7 @@ export class RedLightGuard {
   _camFwd(){ return { x:Math.sin(this.camYaw), z:Math.cos(this.camYaw) }; }
 
   // ---------- Start / Ende ----------
-  start({ players, difficulty='normal', guard='random', seed, onFinish, onAgain, onExit }){
+  start({ players, difficulty='normal', guard='random', seed, nichtJaeger, onFinish, onAgain, onExit }){
     this.stop();
     this.onFinish = onFinish; this.onAgain = onAgain; this.onExit = onExit;
     this.level = BOT_LEVEL[difficulty] || BOT_LEVEL.normal; this.diff = difficulty;
@@ -872,6 +872,7 @@ export class RedLightGuard {
     else if(guard==='me') gi = order.findIndex(m=>m.human===0);
     else gi = (Math.random()*order.length)|0;
     if(gi<0) gi = 0;
+    if(nichtJaeger?.includes(order[gi].id)){ const frei = order.map((m,i)=>i).filter(i=>!nichtJaeger.includes(order[i].id) && (netzAn() || humans.length<2 || order[i].human==null)); if(frei.length) gi = frei[(Math.random()*frei.length)|0]; }
     const nRun = order.length - 1;
     this.len = courseLen(nRun);
     this.timeLeft = this.timeTotal = timeLimit(this.len);
@@ -1759,7 +1760,7 @@ export class RedLightGuard {
   }
   _showResult(){
     this._resultShown = true;
-    const r = this.ranking();
+    let r = this.ranking(); if(this.serie && !(r = this.serie(r))) return;
     this.onFinish?.(r);
     if(this.nx) this.nx.style.display = 'none';
     this._hideBanner();
