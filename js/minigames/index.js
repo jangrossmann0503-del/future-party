@@ -66,6 +66,12 @@ export const MINISPIELE = [
     lade:()=>import('./memory.js').then(m=>m.PatternMemory), ausblenden:g=>[kulisse(g)] },
   { id:'draht', name:'Heißer Draht', min:2, max:8, text:'Führ deine Kugel durchs Labyrinth. Berührst du die Wand, macht es bzzt!',
     lade:()=>import('./draht.js').then(m=>m.HotWire), ausblenden:g=>[kulisse(g)] },
+  { id:'krone', name:'Krone klauen', min:2, max:8, text:'Schnapp dir die Krone und lauf! Alle anderen jagen dich.',
+    lade:()=>import('./krone.js').then(m=>m.CrownGrab), ausblenden:g=>[kulisse(g)] },
+  { id:'geister', name:'Geisterjäger', min:2, max:8, text:'Lösch mit der Taschenlampe Geister aus und sammle Punkte.',
+    lade:()=>import('./geister.js').then(m=>m.GhostHunt), ausblenden:g=>[kulisse(g)] },
+  { id:'schaetzen', name:'König der Wahrheit', min:2, max:8, text:'Wie viele Eulen sind im Bild? Wer am besten schätzt, gewinnt.',
+    lade:()=>import('./schaetzen.js').then(m=>m.TruthKing), ausblenden:g=>[kulisse(g)] },
 ];
 /** Pausiert: taucht nirgends auf und wird nie ausgelost, der Code bleibt aber da. Zum Zurückholen die Zeilen nach MINISPIELE verschieben. (Russisch Roulette: Jan, 25.12.2026) */
 export const PAUSIERT = [

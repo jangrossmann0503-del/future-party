@@ -787,7 +787,7 @@ function waehleMinispiel(id){
 }
 // ----- „Neu“ steht an neuen Spielen, bis man sie auf diesem Gerät einmal gespielt hat -----
 let gespielt = {}; try{ const p = JSON.parse(localStorage.getItem('skynest-pokale')||'{}'); if(p && typeof p==='object') gespielt = p; }catch(e){}
-const NEUE_SPIELE = new Set(['parkour','memory','draht']);
+const NEUE_SPIELE = new Set(['parkour','memory','draht','krone','geister','schaetzen']);
 function merkeGespielt(id){ if(gespielt[id]) return; gespielt[id] = 1; try{ localStorage.setItem('skynest-pokale', JSON.stringify(gespielt)); }catch(e){} }
 function zeigeNeu(){ for(const b of $('minispielGrid').children) b.querySelector('.abzeichen').classList.toggle('hidden', !!gespielt[b.dataset.spiel] || !NEUE_SPIELE.has(b.dataset.spiel)); }
 function zeigeMinispiele(){
