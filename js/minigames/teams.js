@@ -10,7 +10,8 @@ import { mische } from './netz.js';
 import { istMensch } from './netz.js';
 
 export const TEAM = [ { name:'Team Türkis', kurz:'Türkis', f:'#2fd8ff', d:'#0e6fae' }, { name:'Team Pink', kurz:'Pink', f:'#ff4f9a', d:'#a81e62' } ];
-const CSS = `.mg.bs .tm{display:flex;align-items:center;justify-content:center;gap:10px;font-family:Unbounded,Rubik,sans-serif;font-weight:900}
+const CSS = `body .mg.bs.zt .mg-banner{top:38%}
+.mg.bs .tm{display:flex;align-items:center;justify-content:center;gap:10px;font-family:Unbounded,Rubik,sans-serif;font-weight:900}
 .mg.bs .tm div{display:flex;align-items:center;gap:10px;padding:5px 16px;border-radius:14px;background:color-mix(in srgb,var(--c) 32%,rgba(10,10,38,.86));border:2px solid var(--c);font-size:14px} .mg.bs .tm div.wir{box-shadow:0 0 18px var(--c)} .mg.bs .tm b{font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums} .mg.bs .tm i{font-style:normal;opacity:.7;font-size:14px}
 .mg.bs .tm b.plop{animation:bsPlop .3s} @media(max-width:700px){.mg.bs .tm div{font-size:11px;padding:3px 9px} .mg.bs .tm b{font-size:19px}}`;
 
@@ -31,7 +32,7 @@ export const mitTeams = B => class extends B {
   meinTeam(){ return this._me()?.team ?? 0; }
   ausgleich(t){ const a = this.groesse[t], b = this.groesse[1-t]; return a && b && a<b ? b/a : 1; }
   _teamHud(){
-    if(!this.hud) return; let e = this.hud.root.querySelector('.tm'); if(!e){ e = document.createElement('div'); e.className = 'tm'; this.hud.chips.after(e); }
+    if(!this.hud) return; let e = this.hud.root.querySelector('.tm'); if(!e){ e = document.createElement('div'); e.className = 'tm'; this.hud.root.classList.add('zt'); this.hud.chips.after(e); }
     e.replaceChildren(); this._tb = [0,1].map(t=>{ if(t){ const x = document.createElement('i'); x.textContent = 'gegen'; e.append(x); } const d = document.createElement('div'), s = document.createElement('span'), b = document.createElement('b'); d.style.setProperty('--c', TEAM[t].f); s.textContent = TEAM[t].kurz; b.textContent = '0'; if(t) d.append(b,s); else d.append(s,b); if(this._me()?.team===t) d.classList.add('wir'); e.append(d); return b; });
   }
   teamStand(t, text){ const b = this._tb?.[t]; text = String(text); if(!b || b.textContent===text) return; b.textContent = text; b.classList.remove('plop'); void b.offsetWidth; b.classList.add('plop'); }
@@ -41,8 +42,13 @@ export const mitTeams = B => class extends B {
   /** Wer im selben Team gleich viele Punkte hat, teilt sich den Platz */
   ranking(){ const r = super.ranking(); for(const e of r) e.place = 1+r.filter(o=>o.punkte>e.punkte).length; return r; }
   spannung(){ return Math.min(1, this.spiel/60); }
-  statusText(me){ return me ? `Du spielst für ${TEAM[me.team].name}` : 'Zwei Teams'; }
+  statusText(me){ return me ? TEAM[me.team].name : 'Zwei Teams'; }
   _los(){ super._los(); const me = this._me(); if(me && this.runde===1) this.banner(TEAM[me.team].name, this.team(me.team).filter(p=>p!==me).map(p=>p.m.name).join(', ').replace(/^(.+)$/,'mit $1') || 'Du spielst allein', 1900, TEAM[me.team].f); }
 };
+/** Große Rollenkarte unten links: Was ist meine Aufgabe, welche Taste */
+export function rollenKarte(hud, titel, tasten, farbe){
+  let e = hud.root.querySelector('.rk'); if(!titel){ e?.remove(); return; } if(!e){ e = document.createElement('div'); e.className = 'rk'; e.append(document.createElement('b'),document.createElement('span')); e.style.cssText = 'position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:grid;gap:3px;justify-items:center;padding:10px 26px;border-radius:18px;background:rgba(10,10,38,.82);border:2px solid var(--c)'; e.firstChild.style.cssText = 'font:900 21px Unbounded,Rubik,sans-serif'; e.lastChild.style.cssText = 'font-size:15px;font-weight:700;opacity:.92'; hud.root.append(e); }
+  e.style.setProperty('--c',farbe); if(e.firstChild.textContent!==titel) e.firstChild.textContent = titel; if(e.lastChild.textContent!==tasten) e.lastChild.textContent = tasten;
+}
 /** Farbiges Leibchen: ein Band in Teamfarbe um den Bauch, damit man Freund und Gegner sofort erkennt */
 export function leibchen(p){ const m = new THREE.Mesh(new THREE.TorusGeometry(0.44,0.075,8,28).rotateX(Math.PI/2), new THREE.MeshBasicMaterial({ color:new THREE.Color(TEAM[p.team].f).multiplyScalar(1.5) })); m.position.y = 0.72; p.body.add(m); p.leib = m; return m; }

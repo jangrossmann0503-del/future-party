@@ -50,7 +50,7 @@ export class HotWire extends Schiene {
     this.tor.forEach(g=>g.visible = false); this.block.forEach(g=>g.visible = false); let a = 0, b = 0; for(const h of this.hi){ if(h.art==='tor'){ h.o = this.tor[a++]; h.o.position.set(h.x,0,h.z); h.o.rotation.y = h.quer ? 0 : Math.PI/2; h.o.userData.l.scale.x = w; h.o.userData.a.position.x = -w/2-0.15; h.o.userData.b.position.x = w/2+0.15; } else h.o = this.block[b++]; h.o.visible = true; }
   }
   platz(i, n){ const r = n>1 ? 0.55 : 0; return { x:this.start_.x+Math.cos(i/n*TAU)*r, z:this.start_.z+Math.sin(i/n*TAU)*r, y:0, face:0 }; }
-  bereitgestellt(){ for(const p of this.players){ Object.assign(p,{ ziel:0, cp:0, k:0, n:0, los_:0, gross:0.5, mz_:null, wi:1 }); const u = this.kugeln[p.i].userData; u.k.material.color.set(p.m.color); u.h.material.color.set(p.m.color).multiplyScalar(2); } this.kugeln.forEach((g,i)=>g.visible = i<this.players.length); }
+  bereitgestellt(){ this.camYaw = Math.PI; for(const p of this.players){ Object.assign(p,{ ziel:0, cp:0, k:0, n:0, los_:0, gross:0.5, mz_:null, wi:1 }); const u = this.kugeln[p.i].userData; u.k.material.color.set(p.m.color); u.h.material.color.set(p.m.color).multiplyScalar(2); } this.kugeln.forEach((g,i)=>g.visible = i<this.players.length); }
   /** Abstand zum nächsten Gang */
   _ab(x, z){ let m = 1e9; for(const [a,b] of this.E){ const x0 = Math.min(a.x,b.x), x1 = Math.max(a.x,b.x), z0 = Math.min(a.z,b.z), z1 = Math.max(a.z,b.z), dx = x<x0 ? x0-x : x>x1 ? x-x1 : 0, dz = z<z0 ? z0-z : z>z1 ? z-z1 : 0, d = dx*dx+dz*dz; if(d<m) m = d; } return Math.sqrt(m); }
   _an(h){ return Math.sin(this.t*h.v+h.p*2)>-0.1; }

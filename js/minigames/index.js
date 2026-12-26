@@ -72,6 +72,14 @@ export const MINISPIELE = [
     lade:()=>import('./geister.js').then(m=>m.GhostHunt), ausblenden:g=>[kulisse(g)] },
   { id:'schaetzen', name:'König der Wahrheit', min:2, max:8, text:'Wie viele Eulen sind im Bild? Wer am besten schätzt, gewinnt.',
     lade:()=>import('./schaetzen.js').then(m=>m.TruthKing), ausblenden:g=>[kulisse(g)] },
+  { id:'erobern', name:'Farbe erobern', min:2, max:8, text:'Zwei Teams färben den Boden. Die größte Fläche gewinnt.',
+    lade:()=>import('./erobern.js').then(m=>m.PaintWar), ausblenden:g=>[kulisse(g)] },
+  { id:'fussball', name:'Fußball', min:2, max:8, text:'Schießt Tore! Mit Feuerball, Riesentor und Grätsche.',
+    lade:()=>import('./fussball.js').then(m=>m.NeonSoccer), ausblenden:g=>[kulisse(g)] },
+  { id:'kanonen', name:'Kanonen-Festung', min:2, max:8, text:'Ein Team schießt die Festung ab, das andere fängt die Kugeln.',
+    lade:()=>import('./kanonen.js').then(m=>m.CannonFort), ausblenden:g=>[kulisse(g)] },
+  { id:'dreibein', name:'Dreibein-Lauf', min:2, max:8, text:'Zusammengebunden ins Ziel: Alle drücken gleichzeitig dieselbe Taste.',
+    lade:()=>import('./dreibein.js').then(m=>m.ThreeLegged), ausblenden:g=>[kulisse(g)] },
 ];
 /** Pausiert: taucht nirgends auf und wird nie ausgelost, der Code bleibt aber da. Zum Zurückholen die Zeilen nach MINISPIELE verschieben. (Russisch Roulette: Jan, 25.12.2026) */
 export const PAUSIERT = [
