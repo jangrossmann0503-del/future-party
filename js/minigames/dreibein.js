@@ -11,7 +11,7 @@ import { mitTeams, leibchen, TEAM } from './teams.js';
 export const INFO = {
   id:'dreibein', name:'Dreibein-Lauf', kategorie:'3 gegen 3', spieler:[2,8], ort:'Neonboulevard', akzent:'#ffb0e0', musik:'dreibein', runden:3,
   regeln:'Ihr seid zusammengebunden! Drückt alle gleichzeitig dieselbe Taste, sonst fallt ihr hin.',
-  springen:false, geist:null, stupsen:false, freieMaus:true, tod:-1e9, keinFall:true, flug:{ r:24, h:12, blick:1 }, nachlauf:3,
+  handy:{ stick:false, t:[['A',-1],['D',1],['W',2]] }, springen:false, geist:null, stupsen:false, freieMaus:true, tod:-1e9, keinFall:true, flug:{ r:24, h:12, blick:1 }, nachlauf:3,
   hilfe:'Drück die Taste, die über eurer Bahn leuchtet: A, D oder W. Alle gleichzeitig!', rundenText:'Jede Runde ist die Strecke länger und bunter.', eigeneTasten:[['A / D','linker, rechter Fuß'],['W','über die Hürde'],['Pfeile','Spieler 2']],
   anleitung:[ { title:'Eine Taste für alle', text:'Über der Bahn leuchtet A, D oder W. Jeder im Team drückt genau diese Taste.' }, { title:'Gleichzeitig!', text:'Je gleichzeitiger ihr drückt, desto größer wird der Schritt.' }, { title:'Falsche Taste', text:'Dann stolpert ihr alle zusammen.' } ],
 };

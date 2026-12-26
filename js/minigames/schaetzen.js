@@ -10,7 +10,7 @@ import { weltBau, Sammler, kacheln } from './welt.js';
 export const INFO = {
   id:'schaetzen', name:'König der Wahrheit', kategorie:'Alle gegen alle', spieler:[2,8], ort:'Quizbühne', akzent:'#b98bff', musik:'schaetzen', runden:3,
   regeln:'Schau genau hin und schätze, wie viele es sind. Wer am nächsten dran ist, bekommt die meisten Punkte.',
-  springen:false, geist:null, stupsen:false, freieMaus:true, ausscheiden:false, finale:false, tod:-1e9, keinFall:true, siegerkamera:true, flug:{ r:22, h:10, blick:4 },
+  handy:{ stick:false, t:[] }, springen:false, geist:null, stupsen:false, freieMaus:true, ausscheiden:false, finale:false, tod:-1e9, keinFall:true, siegerkamera:true, flug:{ r:22, h:10, blick:4 },
   hilfe:'Zahl ändern: Regler ziehen oder A und D · W und S: Zehnerschritte', rundenText:'Drei Fragen pro Runde. Genau richtig gibt zwei Punkte extra.', eigeneTasten:[['Maus','Regler ziehen'],['A / D','eins weniger, eins mehr'],['W / S','zehn mehr, zehn weniger'],['Pfeile','Spieler 2']],
   anleitung:[ { title:'Hinschauen', text:'Auf der Bühne erscheint etwas, aber nur ein paar Sekunden.' }, { title:'Schätzen', text:'Zieh deinen Regler auf deine Zahl. Die anderen sehen sie nicht.' }, { title:'Aufdecken', text:'Wir zählen nach. Je näher, desto mehr Punkte.' } ],
   css:`.mg.bs.schaetzen .sz{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);width:min(680px,86vw);padding:12px 24px 14px;border-radius:22px;background:rgba(12,10,42,.86);border:2px solid var(--a);box-shadow:0 0 34px rgba(150,110,255,.4);display:grid;gap:8px;pointer-events:auto;transition:opacity .25s,transform .25s}

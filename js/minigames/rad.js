@@ -10,7 +10,7 @@ import { mitTeams, rollenKarte, leibchen, TEAM } from './teams.js';
 export const INFO = {
   id:'rad', name:'Fahrradrennen', kategorie:'2 gegen 2', spieler:[2,8], ort:'Skyline-Radbahn', akzent:'#5dffb8', musik:'rad', runden:3,
   regeln:'Tretet abwechselnd links und rechts. Nach der halben Strecke übernimmt dein Teamkollege.',
-  springen:false, geist:null, stupsen:false, freieMaus:true, tod:-1e9, keinFall:true, flug:{ r:24, h:12, blick:1 }, nachlauf:3,
+  handy:{ stick:false, t:[['TURBO',2]] }, springen:false, geist:null, stupsen:false, freieMaus:true, tod:-1e9, keinFall:true, flug:{ r:24, h:12, blick:1 }, nachlauf:3,
   hilfe:'Treten: A und D abwechselnd · Turbo auf den Leuchtfeldern: W oder Leertaste', rundenText:'Drei Rennen, jedes mit anderer Reihenfolge.', eigeneTasten:[['A und D','abwechselnd treten'],['W oder Leertaste','Turbo auf dem Leuchtfeld'],['Pfeile + Enter','Spieler 2']],
   anleitung:[ { title:'Links, rechts', text:'Drück A und D im Wechsel. Zweimal dieselbe Taste bremst dich.' }, { title:'Turbo', text:'Über den gelben Feldern W oder Leertaste drücken, aber nur genau darauf!' }, { title:'Staffel', text:'Am Wechselpunkt springt der Nächste aus dem Team auf sein Rad.' } ],
 };

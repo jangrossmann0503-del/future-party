@@ -11,7 +11,7 @@ import { mitTeams, leibchen, TEAM } from './teams.js';
 export const INFO = {
   id:'unterschied', name:'Finde den Unterschied', kategorie:'2 gegen 2', spieler:[2,8], ort:'Leinwandkino', akzent:'#ffd86a', musik:'unterschied', runden:3,
   regeln:'Findet alle Unterschiede zwischen den beiden Bildern, bevor es das andere Team schafft.',
-  springen:false, geist:null, stupsen:false, freieMaus:true, tod:-1e9, keinFall:true, flug:{ r:22, h:9, blick:5 },
+  handy:{ stick:false, t:[] }, springen:false, geist:null, stupsen:false, freieMaus:true, tod:-1e9, keinFall:true, flug:{ r:22, h:9, blick:5 },
   hilfe:'Klick auf einen Unterschied, egal in welchem Bild. Falsch geklickt: kurze Pause!', rundenText:'Jede Runde ein neues Bild mit einem Fehler mehr.', eigeneTasten:[['Maus','Zeigen'],['Linksklick','Unterschied anklicken'],['Pfeile + Enter','Spieler 2']],
   anleitung:[ { title:'Vergleichen', text:'Links und rechts hängt fast dasselbe Bild.' }, { title:'Anklicken', text:'Klick auf jeden Unterschied. Teilt euch das Bild auf!' }, { title:'Nicht raten', text:'Ein falscher Klick sperrt dich zwei Sekunden.' } ],
   css:`.mg.bs.unterschied .mg-chips,.mg.bs.unterschied .bs-feed,.mg.bs.unterschied .mg-title{display:none} .mg.bs.unterschied .mg-top{flex-direction:row;justify-content:center;gap:18px}`,

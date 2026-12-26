@@ -9,7 +9,7 @@ import { mitPaaren, DF } from './duelle.js';
 export const INFO = {
   id:'sumo', name:'Kugel-Sumo', kategorie:'1 gegen 1', spieler:[2,8], ort:'Schwebescheibe', akzent:'#ff9a4a', musik:'sumo', runden:3, abstand:23, bis:3, zeit:80,
   regeln:'Ramm deinen Gegner von der Scheibe. Wer zuerst drei Treffer hat, gewinnt das Duell.',
-  springen:false, geist:null, stupsen:false, freieMaus:true, tod:-1e9, keinFall:true, tasten:{ d:'Rammen' }, cd:2, flug:{ r:28, h:10, blick:0 },
+  handy:{ stick:true, t:[['RAMMEN',0]] }, springen:false, geist:null, stupsen:false, freieMaus:true, tod:-1e9, keinFall:true, tasten:{ d:'Rammen' }, cd:2, flug:{ r:28, h:10, blick:0 },
   hilfe:'WASD: rollen · Leertaste: Rammen', rundenText:'Jede Runde ein neuer Gegner. Ab Runde 2 stehen Prallpilze im Weg.', eigeneTasten:[['WASD','Rollen'],['Leertaste / Linksklick','Rammen'],['Pfeile + Enter','Spieler 2']],
   anleitung:[ { title:'Rollen', text:'Die Kugel braucht etwas, bis sie in Fahrt kommt. Brems rechtzeitig!' }, { title:'Rammen', text:'Leertaste: kräftiger Schub. Danach zwei Sekunden Pause.' }, { title:'Die Scheibe schrumpft', text:'Bleib in der Mitte und lass den Gegner ins Leere rauschen.' } ],
 };

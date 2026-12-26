@@ -9,7 +9,7 @@ import { mitPaaren, DF } from './duelle.js';
 export const INFO = {
   id:'hockey', name:'Neon-Hockey', kategorie:'1 gegen 1', spieler:[2,8], ort:'Neonhalle', akzent:'#4fe3ff', musik:'hockey', runden:3, abstand:17, bis:5, zeit:75,
   regeln:'Schieb die Scheibe ins Tor deines Gegners. Wer zuerst fünf Tore hat, gewinnt das Duell.',
-  springen:false, geist:null, stupsen:false, freieMaus:true, tod:-1e9, keinFall:true, tasten:{ d:'Schmettern' }, cd:1.1, flug:{ r:26, h:10, blick:0 },
+  handy:{ stick:true, t:[['SCHLAG',0]] }, springen:false, geist:null, stupsen:false, freieMaus:true, tod:-1e9, keinFall:true, tasten:{ d:'Schmettern' }, cd:1.1, flug:{ r:26, h:10, blick:0 },
   hilfe:'WASD: gleiten · Leertaste: Schmettern', rundenText:'Jede Runde ein neuer Gegner. In Runde 3 sind zwei Scheiben im Spiel!', eigeneTasten:[['WASD','Gleiten'],['Leertaste / Linksklick','Schmettern'],['Pfeile + Enter','Spieler 2']],
   anleitung:[ { title:'Gleiten', text:'Du stehst auf dem Schieber und bleibst in deiner Hälfte.' }, { title:'Über Bande', text:'Die Scheibe prallt von der Bande ab. Spiel deinen Gegner aus!' }, { title:'Schmettern', text:'Leertaste: kurzer Vorstoß, damit wird der Schuss richtig hart.' } ],
 };

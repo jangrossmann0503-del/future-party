@@ -9,7 +9,7 @@ import { mitPaaren, DF } from './duelle.js';
 export const INFO = {
   id:'panzer', name:'Prallpanzer', kategorie:'1 gegen 1', spieler:[2,8], ort:'Dachlabyrinth', akzent:'#c8ff5a', musik:'panzer', runden:3, abstand:21, bis:5, zeit:85,
   regeln:'Triff den Panzer deines Gegners fünfmal. Deine Kugeln prallen zweimal ab, auch auf dich selbst!',
-  springen:false, geist:null, stupsen:false, freieMaus:true, tod:-1e9, keinFall:true, tasten:{ d:'Schießen' }, cd:0.45, flug:{ r:26, h:12, blick:0 },
+  handy:{ stick:true, t:[['FEUER',0]] }, springen:false, geist:null, stupsen:false, freieMaus:true, tod:-1e9, keinFall:true, tasten:{ d:'Schießen' }, cd:0.45, flug:{ r:26, h:12, blick:0 },
   hilfe:'WASD: fahren · Maus: zielen · Linksklick oder Leertaste: schießen', rundenText:'Jede Runde ein neuer Gegner und ein anderes Labyrinth.', eigeneTasten:[['WASD','Fahren'],['Maus','Zielen'],['Linksklick / Leertaste','Schießen'],['Pfeile + Enter','Spieler 2']],
   anleitung:[ { title:'Fahren und zielen', text:'WASD fährt, die Maus dreht den Turm.' }, { title:'Über Bande', text:'Kugeln prallen zweimal ab. So triffst du um die Ecke.' }, { title:'Vorsicht', text:'Höchstens drei Kugeln gleichzeitig, und die eigenen treffen dich auch.' } ],
 };

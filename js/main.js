@@ -678,7 +678,7 @@ window.__minispiel = spieleMinispiel; window.__starter = starter;   // zum Teste
 /** Zurück dorthin, wo das Minispiel gestartet wurde (oder nach ziel). still: den anderen nichts davon sagen, blende: Bild bleibt verdeckt */
 function verlasseMinispiel(ziel, { still=false, blende=false }={}){
   const lauf = mgLauf; if(!lauf) return;
-  mgLauf = null; ziel ||= lauf.zurueck; lauf.tafel?.remove(); if(!still) mix = null;
+  mgLauf = null; ziel ||= lauf.zurueck; lauf.tafel?.remove(); if(!still){ if(mix && !mix.zu){ mixRest = mix; toast('Der Party-Mix bleibt gespeichert. Du kannst ihn in der Lobby fortsetzen.'); } mix = null; zeigeMixRest(); }
   if(lauf.netz && !still) party.sende({ t:lauf.netz.host ? 'mgende' : 'mgweg', nr:lauf.netz.nr });
   closePanels();
   starter.weg();
@@ -696,6 +696,7 @@ function verlasseMinispiel(ziel, { still=false, blende=false }={}){
 function zeigeMinispielMenue(){ if(!starter.spiel) return;
   const N = mgLauf?.netz; $('mgMenueTitel').textContent = N ? 'Menü' : 'Pause';
   $('mgMenueHinweis').textContent = !N ? '' : N.host ? 'Das Spiel läuft für alle weiter. Beendest du es, kommen alle in die Lobby zurück.' : 'Das Spiel läuft für alle weiter. Steigst du aus, spielt ein Bot für dich weiter.';
+  if(mix) $('mgMenueHinweis').textContent += ' Der Party-Mix bleibt gespeichert, du kannst ihn in der Lobby fortsetzen.';
   $('btnMinispielEnde').textContent = !N ? 'Minispiel beenden' : N.host ? 'Für alle beenden' : 'Aussteigen';
   showPanel('panelMinispielMenue'); starter.pausiere(true); }
 // In der Pause bekommen die Spiele keine Tasten, und Klicks ins Menü sind keine Klicks ins Spiel
@@ -706,7 +707,9 @@ addEventListener('keydown', e=>{ if((starter.pause || mgLauf?.netz && openPanel)
 // Nur der Host (oder wer allein spielt) führt die Punkte und startet das nächste Spiel. Die anderen bekommen den Stand mit
 // jeder mg-Nachricht (mix:{ i, n, stand }) und am Ende mit { t:'mgmix', stand }. stand: [{ id, name, color, skin, vorher, plus, punkte }]
 const MIX_PUNKTE = [10,7,5,3,2,1];
-let mix = null, mixLang = 5, zuletzt = [];
+let mix = null, mixLang = 5, zuletzt = [], mixRest = null;      // mixRest: abgebrochener Mix, lässt sich in der Lobby fortsetzen
+function zeigeMixRest(){ const b = $('btnMixLobby'), i = mixRest && Math.min(mixRest.ids.length, mixRest.i+(mixRest.gewertet===mixRest.i ? 2 : 1)); b.firstChild.textContent = mixRest ? 'Mix fortsetzen' : 'Party-Mix'; b.querySelector('small').textContent = mixRest ? `Weiter mit Spiel ${i} von ${mixRest.ids.length}` : '5 Minispiele am Stück'; }
+function setzeMixFort(){ if(!darfStarten()) return; mix = mixRest; mixRest = null; mix.fest = null; zeigeMixRest(); if(mix.gewertet===mix.i) mixWeiter(); else mixSpiel(); }
 /** n zufällige Spiele. Was gerade erst dran war, kommt möglichst nicht wieder */
 function zufallsSpiele(n){
   const alle = MINISPIELE.map(m=>({ id:m.id, r:Math.random() + (zuletzt.includes(m.id) ? 1 : 0) })).sort((a,b)=>a.r-b.r).slice(0, n).map(x=>x.id);
@@ -719,7 +722,7 @@ function darfStarten(){
 }
 /** Was sich die Gäste gewünscht haben, kommt im Party-Mix auf jeden Fall dran */
 const mischeListe = l=>{ for(let i=l.length-1;i>0;i--){ const j = (Math.random()*(i+1))|0; [l[i],l[j]] = [l[j],l[i]]; } return l; };
-function starteMix(n=mixLang){ if(!darfStarten()) return; mixLang = n; const w = [...new Set(offeneWuensche().map(e=>e[1]))].slice(0, n);
+function starteMix(n=mixLang){ if(!darfStarten()) return; mixRest = null; zeigeMixRest(); mixLang = n; const w = [...new Set(offeneWuensche().map(e=>e[1]))].slice(0, n);
   mix = { ids:mischeListe([...w, ...zufallsSpiele(MINISPIELE.length).filter(id=>!w.includes(id))].slice(0, n)), i:0, stand:[], fest:null }; mixSpiel(); }
 function mixSpiel(){
   const info = { i:mix.i, n:mix.ids.length, stand:mix.stand }, id = mix.ids[mix.i];
@@ -733,7 +736,7 @@ function mixWerten(r, spieler){
 function mixWeiter(){
   if(!mix) return verlasseMinispiel();
   if(++mix.i<mix.ids.length) return mixSpiel();
-  const stand = mix.stand, n = mix.ids.length; if(mgLauf?.netz) party.sende({ t:'mgmix', stand, n });
+  mix.zu = true; const stand = mix.stand, n = mix.ids.length; if(mgLauf?.netz) party.sende({ t:'mgmix', stand, n });
   verlasseMinispiel(); setTimeout(()=>zeigeMixEnde(stand, n), 900);
 }
 function mixTafel(root, stand, runde, runden){
@@ -747,10 +750,12 @@ function zeigeMixEnde(stand, lang){
   $('mixSieger').textContent = best.length>1 ? `${best.slice(0,-1).join(', ')} und ${best.at(-1)} gewinnen!` : `${best[0]} gewinnt den Party-Mix!`;
   $('btnMixNeu').classList.toggle('hidden', menschen()>1 && !party.isHost);
   showPanel('panelMix'); n.replaceChildren(); mixTafel(n, stand, lang, lang).el.querySelector('.pt-kopf small').textContent = `Endstand nach ${lang} Spielen`;
+  const pod = $('mixPodium'); pod.replaceChildren(...[1,0,2].filter(i=>stand[i]).map(i=>{ const z = stand[i], platz = 1+stand.filter(o=>o.punkte>z.punkte).length, d = document.createElement('div'), im = new Image(), na = document.createElement('b'), st = document.createElement('span'); d.className = 'p'+platz; d.style.setProperty('--c', z.color); im.src = `skins/thumbs/${z.skin}.webp`; im.alt = ''; na.textContent = z.name; st.textContent = platz; d.append(im, na, st); return d; }));
+  for(let i=0;i<46;i++){ const k = document.createElement('i'); k.style.cssText = `left:${Math.random()*100}%;background:${['#ff4f9a','#4fe3ff','#ffd23f','#7cff9b','#b98bff'][i%5]};animation-delay:${Math.random()*1.6}s;animation-duration:${2+Math.random()*1.6}s`; pod.append(k); }
   setTimeout(()=>stand.forEach(z=>{ if(z.punkte===stand[0].punkte) chars[members.findIndex(m=>m.id===z.id)]?.cheer?.(); }), 2600);
 }
 document.querySelectorAll('[data-mix]').forEach(b=>b.addEventListener('click', ()=>starteMix(+b.dataset.mix)));
-$('btnMixLobby').addEventListener('click', ()=>starteMix(5));
+$('btnMixLobby').addEventListener('click', ()=>mixRest ? setzeMixFort() : starteMix(5));
 $('btnMixNeu').addEventListener('click', ()=>starteMix());
 $('btnZufall').addEventListener('click', ()=>{ if(!darfStarten()) return; const w = offeneWuensche().map(e=>e[1]); waehleMinispiel(w.length ? w[(Math.random()*w.length)|0] : zufallsSpiele(1)[0]); });
 

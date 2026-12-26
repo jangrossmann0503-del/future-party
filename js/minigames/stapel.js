@@ -10,7 +10,7 @@ import { mitPaaren, DF } from './duelle.js';
 export const INFO = {
   id:'stapel', name:'Stapelturm', kategorie:'1 gegen 1', spieler:[2,8], ort:'Baustelle über der Stadt', akzent:'#8affc8', musik:'stapel', runden:3, abstand:24, bis:20, zeit:80,
   regeln:'Lass die Etagen genau übereinander fallen. Wer zuerst 20 Etagen hat, gewinnt.',
-  springen:false, geist:null, stupsen:false, freieMaus:true, tod:-1e9, keinFall:true, flug:{ r:24, h:9, blick:2 },
+  handy:{ stick:false, t:[] }, springen:false, geist:null, stupsen:false, freieMaus:true, tod:-1e9, keinFall:true, flug:{ r:24, h:9, blick:2 },
   hilfe:'Leertaste oder Klick: Etage fallen lassen', rundenText:'Jede Runde ein neuer Gegner und mehr Tempo.', eigeneTasten:[['Leertaste / Linksklick','Fallen lassen'],['Enter','Spieler 2']],
   anleitung:[ { title:'Fallen lassen', text:'Die Etage gleitet hin und her. Drück, wenn sie genau über dem Turm ist.' }, { title:'Perfekt!', text:'Drei perfekte Etagen hintereinander: Dein Turm wird breiter und der Gegner bekommt Turbo.' }, { title:'Daneben', text:'Was übersteht, bricht ab. Ganz daneben kostet zwei Etagen.' } ],
 };

@@ -11,10 +11,10 @@ import { mitPaaren, DF } from './duelle.js';
 export const INFO = {
   id:'duell', name:'Neon-Duell', kategorie:'1 gegen 1', spieler:[2,8], ort:'Duellbrücke', akzent:'#ffd23f', musik:'duell', runden:3, abstand:22, bis:4, zeit:80,
   regeln:'Warte auf den grünen Pfeil und drück ihn schneller als dein Gegner. Rot ist eine Falle!',
-  springen:false, geist:null, stupsen:false, freieMaus:true, tod:-1e9, keinFall:true, flug:{ r:26, h:8, blick:2 },
+  handy:{ stick:false, t:[] }, springen:false, geist:null, stupsen:false, freieMaus:true, tod:-1e9, keinFall:true, flug:{ r:26, h:8, blick:2 },
   hilfe:'WASD: den grünen Pfeil drücken · Bei Rot nichts tun', rundenText:'Jede Runde ein neuer Gegner und mehr Fallen.', eigeneTasten:[['WASD','Pfeil drücken'],['Pfeile','Spieler 2']],
   anleitung:[ { title:'Ruhig bleiben', text:'Auf der Tafel erscheint irgendwann ein Pfeil.' }, { title:'Grün: Los!', text:'Drück die passende Taste. Der Schnellere trifft.' }, { title:'Rot: Falle!', text:'Wer bei Rot oder zu früh drückt, verliert den Punkt.' } ],
-  css:`.mg.bs.duell .dz{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);display:grid;grid-template-columns:repeat(3,64px);gap:7px;pointer-events:auto} .mg.bs.duell .dz button{height:56px;border-radius:14px;border:2px solid rgba(255,255,255,.35);background:rgba(10,10,38,.75);color:#fff;font:900 22px Rubik,sans-serif;cursor:pointer} .mg.bs.duell .dz button:nth-child(1){grid-column:2}`,
+  css:`.mg.bs.duell .dz{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);display:grid;grid-template-columns:repeat(3,64px);gap:7px;pointer-events:auto} .mg.bs.duell .dz button{height:56px;border-radius:14px;border:2px solid rgba(255,255,255,.35);background:rgba(10,10,38,.75);color:#fff;font:900 22px Rubik,sans-serif;cursor:pointer} .mg.bs.duell .dz button:nth-child(1){grid-column:2} .mg.bs.duell .dz button:nth-child(2){grid-column:1}`,
 };
 const PF = ['▲','◀','▼','▶'], TA = ['W','A','S','D'], AUS = 1.3, FX = 3.6;
 

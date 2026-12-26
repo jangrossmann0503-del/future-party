@@ -11,7 +11,7 @@ import { mitTeams, rollenKarte, leibchen, TEAM } from './teams.js';
 export const INFO = {
   id:'huckepack', name:'Huckepack-Rennen', kategorie:'2 gegen 2', spieler:[2,8], ort:'Wolkenkurve', akzent:'#ffc06a', musik:'huckepack', runden:3,
   regeln:'Einer läuft, einer lenkt. Nur zusammen kommt ihr heil durch die Kurven.',
-  springen:false, geist:null, stupsen:false, freieMaus:true, tod:-1e9, keinFall:true, flug:{ r:28, h:16, blick:0 }, nachlauf:3,
+  handy:{ stick:true, t:[['SPRUNG','Space']] }, springen:false, geist:null, stupsen:false, freieMaus:true, tod:-1e9, keinFall:true, flug:{ r:28, h:16, blick:0 }, nachlauf:3,
   hilfe:'Läufer: W schneller, S bremsen, Leertaste springen · Lenker: A und D', rundenText:'Nach jeder Runde tauscht ihr die Rollen.', eigeneTasten:[['W / S','Läufer: rennen, bremsen'],['Leertaste','Läufer: springen'],['A / D','Lenker: lenken'],['Pfeile + Enter','Spieler 2']],
   anleitung:[ { title:'Läufer', text:'W ist Vollgas, S bremst. Über die Barrieren springst du mit der Leertaste.' }, { title:'Lenker', text:'Halt euch mit A und D auf dem Weg. Je schneller, desto mehr trägt es euch raus.' }, { title:'Runtergefallen?', text:'Dann geht es nach einem Moment in der Mitte weiter.' } ],
 };

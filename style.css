@@ -548,11 +548,11 @@ input[type=range]{width:140px;accent-color:var(--accent)}
 .card .mix-leiste button.haupt,#panelMix button.haupt{background:linear-gradient(180deg,#ffe27a,#ffb52e);color:#2a1a00;border-color:transparent}
 .mini-grid{max-height:min(530px,calc(92vh - 280px))}
 #fade .pt{bottom:20vh;--h:clamp(20px,calc((80vh - 130px)/var(--n) - 6px),48px)}
-#panelMix{display:grid;grid-template-rows:auto minmax(0,1fr) auto;justify-items:center;gap:0;padding:4vh 12px;background:radial-gradient(ellipse at 50% 30%,rgba(70,40,150,.72),rgba(6,8,30,.9))}
+#panelMix{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;justify-items:center;gap:0;padding:4vh 12px;background:radial-gradient(ellipse at 50% 30%,rgba(70,40,150,.72),rgba(6,8,30,.9))}
 #panelMix.hidden{display:none}
 #mixSieger{margin:0;text-align:center;font:900 clamp(24px,5.4vh,52px)/1.15 Unbounded,Rubik,sans-serif;background:linear-gradient(180deg,#fff6c8,#ffc233 60%,#ff9a2e);-webkit-background-clip:text;background-clip:text;color:transparent;animation:mixSieg .6s 2.6s cubic-bezier(.2,1.7,.4,1) both}
 @keyframes mixSieg{from{opacity:0;transform:scale(.6)}}
-#mixTafel{position:relative;width:100%;height:100%} #mixTafel .pt{background:none;--h:clamp(20px,calc((78vh - 210px)/var(--n) - 6px),52px)}
+#mixTafel{position:relative;width:100%;height:100%} #mixTafel .pt{background:none;--h:clamp(18px,calc((84vh - 440px)/var(--n) - 6px),52px)}
 .mix-ende{display:flex;gap:12px} #panelMix button{padding:13px 24px;border-radius:15px;font:700 16px Rubik,sans-serif;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);cursor:pointer}
 @media (prefers-reduced-motion:reduce){ #mixSieger{animation:none} }
 body.mit-controller :is(button,select,input):focus{outline:3px solid var(--cyan);outline-offset:3px}
@@ -568,3 +568,14 @@ body.mit-controller :is(button,select,input):focus{outline:3px solid var(--cyan)
 body:has(.mg-banner:not(.hidden)) .nx-bub:not(.raus){opacity:.25!important}
 .wuensche{position:absolute;left:16px;right:16px;top:16px;display:flex;flex-wrap:wrap;gap:4px;pointer-events:none;max-width:62%}
 .wuensche i{font:700 12px Rubik,sans-serif;padding:3px 9px;border-radius:99px;color:#fff;background:rgba(10,12,40,.88);border:2px solid var(--c);max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Siegertreppe am Ende vom Party-Mix */
+#mixPodium{position:relative;width:min(760px,96vw);display:flex;align-items:flex-end;justify-content:center;gap:10px;margin:4px 0 10px}
+#mixPodium div{display:grid;justify-items:center;width:120px;animation:mixHoch .6s cubic-bezier(.2,1.4,.4,1) both} #mixPodium div:nth-child(1){animation-delay:.35s} #mixPodium div:nth-child(2){animation-delay:.7s}
+#mixPodium img{width:92px;height:92px;object-fit:cover;border-radius:50%;border:3px solid var(--c);filter:drop-shadow(0 8px 12px rgba(0,0,0,.45))} #mixPodium .p1 img{width:122px;height:122px}
+#mixPodium b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;margin:2px 0 6px}
+#mixPodium span{width:100%;height:44px;display:grid;place-items:center;border-radius:14px 14px 0 0;font:900 24px Unbounded,Rubik,sans-serif;color:#fff;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 75%,#fff),color-mix(in srgb,var(--c) 45%,#14143c))} #mixPodium .p1 span{height:78px;font-size:34px} #mixPodium .p2 span{height:58px}
+#mixPodium i{position:absolute;top:-30px;width:9px;height:14px;border-radius:3px;opacity:0;pointer-events:none;animation:mixFall linear 2}
+@keyframes mixHoch{from{opacity:0;transform:translateY(70px)}}
+@keyframes mixFall{0%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0;transform:translateY(360px) rotate(720deg)}}
+@media(max-height:620px){#mixPodium img{width:58px;height:58px}#mixPodium .p1 img{width:74px;height:74px}#mixPodium span,#mixPodium .p2 span{height:26px;font-size:17px}#mixPodium .p1 span{height:38px;font-size:22px}}
