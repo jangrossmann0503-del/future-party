@@ -16,6 +16,8 @@ export function weltBau(g, o={}){
   if(o.fans){ const t = tribuene({ farbe:'#2b2560', licht:F[1], bogen:[[0.12,1.45],[1.7,3.03],[3.26,4.59],[4.83,6.16]], ...o.fans }); g.fans = zuschauer(t.orte); w.add(t.netz, g.fans); g.jubel = k=>g.fans.userData.jubel(k); }
   g.weltTick = dt=>{ for(const m of T) if(m.material.uniforms?.uT) m.material.uniforms.uT.value = g.t; g.kegel?.userData.tick(g.t); g.fans?.userData.tick(g.t, dt); };
 }
+/** Stadt, Himmel und Sonne mit der Rennstrecke mitführen, damit die Häuser nie auf der Bahn stehen und der Schatten bei den Figuren bleibt */
+export function weltMit(g, x, z){ g.ferne.position.set(x,0,z); g.himmel.position.set(x,0,z); const s = g.L.sonne, v = s.userData.v ||= s.position.clone(); s.position.set(v.x+x,v.y,v.z+z); s.target.position.set(x,0,z); }
 /** Viele feste Teile sammeln und als zwei Netze ausgeben: matt (mit Schatten) und leuchtend */
 export class Sammler {
   constructor(){ this.a = []; this.b = []; }

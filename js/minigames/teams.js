@@ -10,7 +10,7 @@ import { mische } from './netz.js';
 import { istMensch } from './netz.js';
 
 export const TEAM = [ { name:'Team Türkis', kurz:'Türkis', f:'#2fd8ff', d:'#0e6fae' }, { name:'Team Pink', kurz:'Pink', f:'#ff4f9a', d:'#a81e62' } ];
-const CSS = `body .mg.bs.zt .mg-banner{top:38%}
+const CSS = `body .mg.bs.zt .mg-banner{top:39%!important}
 .mg.bs .tm{display:flex;align-items:center;justify-content:center;gap:10px;font-family:Unbounded,Rubik,sans-serif;font-weight:900}
 .mg.bs .tm div{display:flex;align-items:center;gap:10px;padding:5px 16px;border-radius:14px;background:color-mix(in srgb,var(--c) 32%,rgba(10,10,38,.86));border:2px solid var(--c);font-size:14px} .mg.bs .tm div.wir{box-shadow:0 0 18px var(--c)} .mg.bs .tm b{font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums} .mg.bs .tm i{font-style:normal;opacity:.7;font-size:14px}
 .mg.bs .tm b.plop{animation:bsPlop .3s} @media(max-width:700px){.mg.bs .tm div{font-size:11px;padding:3px 9px} .mg.bs .tm b{font-size:19px}}`;

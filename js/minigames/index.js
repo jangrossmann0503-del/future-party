@@ -80,6 +80,20 @@ export const MINISPIELE = [
     lade:()=>import('./kanonen.js').then(m=>m.CannonFort), ausblenden:g=>[kulisse(g)] },
   { id:'dreibein', name:'Dreibein-Lauf', min:2, max:8, text:'Zusammengebunden ins Ziel: Alle drücken gleichzeitig dieselbe Taste.',
     lade:()=>import('./dreibein.js').then(m=>m.ThreeLegged), ausblenden:g=>[kulisse(g)] },
+  { id:'rad', name:'Fahrradrennen', min:2, max:8, text:'Links, rechts, links! Staffel auf dem Rad mit Turbofeldern.',
+    lade:()=>import('./rad.js').then(m=>m.BikeRelay), ausblenden:g=>[kulisse(g)] },
+  { id:'huckepack', name:'Huckepack-Rennen', min:2, max:8, text:'Einer läuft, einer lenkt. Nur zusammen schafft ihr die Kurven.',
+    lade:()=>import('./huckepack.js').then(m=>m.PiggyBack), ausblenden:g=>[kulisse(g)] },
+  { id:'rhythmus', name:'Rhythmus', min:2, max:8, text:'Jeder im Team spielt eigene Tasten. Haltet die Serie!',
+    lade:()=>import('./rhythmus.js').then(m=>m.RhythmDuel), ausblenden:g=>[kulisse(g)] },
+  { id:'kochen', name:'Kochduell', min:2, max:8, text:'Zutaten in der richtigen Reihenfolge in den Topf werfen.',
+    lade:()=>import('./kochen.js').then(m=>m.CookOff), ausblenden:g=>[kulisse(g)] },
+  { id:'pilot', name:'Blinder Pilot', min:2, max:8, text:'Der Lotse sieht die Wände, der Pilot nur die Pfeile.',
+    lade:()=>import('./pilot.js').then(m=>m.BlindPilot), ausblenden:g=>[kulisse(g)] },
+  { id:'unterschied', name:'Finde den Unterschied', min:2, max:8, text:'Zwei Bilder, viele Fehler. Welches Team findet sie zuerst?',
+    lade:()=>import('./unterschied.js').then(m=>m.SpotDiff), ausblenden:g=>[kulisse(g)] },
+  { id:'pizza', name:'Pizza-Bäckerei', min:2, max:8, text:'Nur einer kennt die Bestellung. Belegt sie trotzdem richtig!',
+    lade:()=>import('./pizza.js').then(m=>m.PizzaBakery), ausblenden:g=>[kulisse(g)] },
 ];
 /** Pausiert: taucht nirgends auf und wird nie ausgelost, der Code bleibt aber da. Zum Zurückholen die Zeilen nach MINISPIELE verschieben. (Russisch Roulette: Jan, 25.12.2026) */
 export const PAUSIERT = [
