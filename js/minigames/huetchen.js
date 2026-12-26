@@ -580,11 +580,11 @@ export class ShellGame {
     this.hud.banner.classList.add('hidden');
   }
   _ende(){
-    this._zu('ende'); const w = this.ranking()[0], p = this.players.find(q=>q.m.id===w.id); this._banner(`${w.name} gewinnt!`, `${p.punkte} Punkte`, 2300); if(p.state==='da') p.c.dance();
+    this._zu('ende'); const w = this.ranking()[0], p = this.players.find(q=>q.m.id===w.id); const gl = this.players.filter(q=>q.punkte===p.punkte).length>1; this._banner(gl ? 'Gleichstand!' : `${w.name} gewinnt!`, `${p.punkte} Punkte`, 2300); if(p.state==='da') p.c.dance();
   }
   ranking(){
     // Gleichstand: öfter richtig, dann wer schneller auf dem richtigen Feld stand
-    return [...this.players].sort((a,b)=>b.punkte-a.punkte || b.st.richtig-a.st.richtig || a.zeit-b.zeit).map((p,i)=>({ id:p.m.id, name:p.m.name, color:p.m.color, place:i+1 }));
+    return [...this.players].sort((a,b)=>b.punkte-a.punkte || b.st.richtig-a.st.richtig || a.zeit-b.zeit).map((p,i)=>({ id:p.m.id, name:p.m.name, color:p.m.color, place:i+1, punkte:p.punkte }));
   }
   _showResult(){
     this._resultShown = true; const r = this.ranking(); this.onFinish?.(r); this.nx.style.display = 'none'; this.hud.root.style.display = 'none'; this.zoom.zeigen(null);

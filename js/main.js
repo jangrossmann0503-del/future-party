@@ -18,6 +18,7 @@ import { MINISPIELE, GRUPPEN, gruppeVon, minispiel, MinispielStarter } from './m
 import { spielbild } from './slotmaschine.js';
 import { coinsFor, helfer, showPodium } from './minigames/common.js';
 import { zeigeTafel } from './minigames/tafel.js';
+import { gleichstand, ordneNachWurf, zeigeStechen, WARTE, ROLLT, STEHT } from './minigames/wuerfeln.js';
 import { Controller } from './controller.js';
 
 const $ = id => document.getElementById(id);
@@ -576,6 +577,7 @@ function spieleOnline(m){ wuenscheAlle = {}; return spieleMinispiel(m.id, { netz
 function netzNachricht(m, von){
   const N = mgLauf?.netz; if(m.t==='mgwunsch') return wunschNachricht(m, von);
   if(party.isHost){
+    if(m.t==='mgwurf'){ if(finale?.wurf){ finale.wurf(von); party.sende({ t:'mgwurf', id:von }); } return; }
     if(!N || N.nr!==m.nr) return;
     if(m.t==='mgda'){ N.da.add(von); N.pruefe?.(); }
     else if(m.t==='mgweg') netzWeg(von);
@@ -588,7 +590,8 @@ function netzNachricht(m, von){
     spieleOnline(m);
   }
   else if(m.t==='mglaeuft') toast(`Die anderen spielen gerade ${minispiel(m.id)?.name || 'ein Minispiel'}. Beim nächsten Spiel bist du dabei.`);
-  else if(m.t==='mgmix'){ if(m.zu) endeFinale(); else if(Array.isArray(m.stand) && Array.isArray(m.spiele) && (mode==='minispiel' || mode==='lobby')) zeigeFinale(m.stand, m.spiele); }
+  else if(m.t==='mgmix'){ if(m.zu) endeFinale(); else if(Array.isArray(m.stand) && Array.isArray(m.spiele) && (mode==='minispiel' || mode==='lobby')) zeigeFinale(m.stand, m.spiele, m.wurf); }
+  else if(m.t==='mgwurf') finale?.wurf?.(m.id);
   else if(!N) return;
   else if(m.t==='mgende'){ if(m.nr===N.nr || m.nr===mgLauf.naechstes?.nr) verlasseMinispiel('lobby', { still:true }); }
   else if(m.nr!==N.nr) return;      // Nachzügler vom vorigen Spiel („Nochmal“, Party-Mix) würden sonst als erste Schritte des neuen gerechnet
@@ -744,8 +747,9 @@ function mixWerten(r, spieler){
 function mixWeiter(){
   if(!mix) return verlasseMinispiel();
   if(++mix.i<mix.ids.length) return mixSpiel();
-  mix.zu = true; const { stand, spiele } = mix; if(mgLauf?.netz) party.sende({ t:'mgmix', stand, spiele });
-  zeigeFinale(stand, spiele);
+  mix.zu = true; const { stand, spiele } = mix, wurf = {};      // gleich viele Punkte: Der Host zieht die Zahlen, gewürfelt wird in der Siegerehrung
+  gleichstand(stand).forEach(g=>g.leute.forEach(l=>wurf[l.id] = l.zahl)); if(mgLauf?.netz) party.sende({ t:'mgmix', stand, spiele, wurf });
+  zeigeFinale(stand, spiele, wurf);
 }
 function mixTafel(root, stand, runde, runden){
   const ich = members.find(m=>m.isMe)?.id;
@@ -754,7 +758,18 @@ function mixTafel(root, stand, runde, runden){
 }
 // ----- Die große Siegerehrung nach dem letzten Spiel: dieselbe Bühne wie nach jedem Spiel, dazu Feuerwerk und alle Spiele im Überblick -----
 let finale = null;      // { podium }
-async function zeigeFinale(stand, spiele){
+/** Gleichstand im Party-Mix auswürfeln. Jeder klickt für sich, Bots und Trödler würfeln von selbst. Gibt den Stand in neuer Reihenfolge zurück */
+function wuerfleFinale(f, stand, wurf){
+  const g = gleichstand(stand), leute = g.flatMap(x=>x.leute), ich = members.find(m=>m.isMe)?.id, da = new Set(), uhren = [];
+  leute.forEach(l=>l.zahl = +wurf[l.id] || l.zahl); if(!leute.length) return stand;
+  return new Promise(ok=>{
+    const A = zeigeStechen({ gruppen:g, farbe:'#8f6bff', ich:l=>l.id===ich ? 0 : null, klick:()=>{ if(!leute.some(l=>l.id===ich) || da.has(ich)) return; f.wurf(ich); if(menschen()>1) party.sende({ t:'mgwurf', id:ich }); } });
+    f.weg = ()=>{ uhren.forEach(clearTimeout); A.weg(); f.wurf = f.weg = null; ok(stand); };
+    f.wurf = id=>{ if(da.has(id) || !leute.some(l=>l.id===id)) return; da.add(id); A.wurf(id); if(da.size===leute.length) uhren.push(setTimeout(()=>{ stand = ordneNachWurf(stand.map(z=>({ ...z })), g); f.weg(); }, ROLLT+STEHT)); };
+    for(const l of leute) uhren.push(setTimeout(()=>f.wurf?.(l.id), members.some(m=>m.id===l.id && !m.bot) ? WARTE : 1100+Math.random()*1700));
+  });
+}
+async function zeigeFinale(stand, spiele, wurf={}){
   if(finale || !stand.length) return;
   const f = finale = { podium:null }; $('fadeText').textContent = 'Siegerehrung vom Party-Mix'; fade(true, true);
   await new Promise(r=>setTimeout(r, 750)); if(finale!==f) return;
@@ -762,6 +777,7 @@ async function zeigeFinale(stand, spiele){
   if(mode!=='lobby'){ finale = null; fade(false); return; }
   mode = 'finale'; closePanels(); $('hud').classList.add('hidden'); tags.forEach(el=>el.style.opacity = 0);
   renderPass.scene = scene; renderer.toneMappingExposure = 0.95; bloom.strength = starter.glow; music.duck(0.35);
+  if(gleichstand(stand).length){ setTimeout(()=>fade(false), 150); stand = await wuerfleFinale(f, stand, wurf); if(finale!==f) return; }
   const host = menschen()<2 || party.isHost, name = z=>z.name, siege = id=>spiele.filter(s=>s.sieger.includes(id)).length;
   // Auszeichnungen: die meisten gewonnenen Spiele und wer sich am weitesten nach vorn gearbeitet hat
   const awards = [], viel = Math.max(...stand.map(z=>siege(z.id))), top = stand.filter(z=>siege(z.id)===viel);
@@ -770,14 +786,14 @@ async function zeigeFinale(stand, spiele){
   if(auf.d>1) awards.push({ title:'Aufholjagd', name:auf.z.name, text:`${auf.d} Plätze gutgemacht` });
   helfer.gast = host ? null : HOST_WAEHLT; helfer.nochmal = null;
   f.podium = showPodium({ scene, camera, center:new THREE.Vector3(0, 40, 0), title:'Party-Mix', accent:'#8f6bff', awards, exit:'Zur Lobby', again:'Neuer Mix',
-    ranking:stand.map(z=>({ id:z.id, name:z.name, color:z.color, skin:z.skin, punkte:z.punkte, place:1+stand.filter(o=>o.punkte>z.punkte).length })),
+    ranking:stand.map(z=>({ id:z.id, name:z.name, color:z.color, skin:z.skin, punkte:z.punkte, wurf:z.wurf, place:stand.indexOf(z)+1 })),
     mix:{ spiele:spiele.map(s=>({ name:minispiel(s.id)?.name || '', bild:spielbild(s.id), sieger:s.sieger.map(id=>stand.find(z=>z.id===id)).filter(Boolean) })) } });
   f.podium.done.then(w=>{ if(finale!==f) return; if(menschen()>1 && party.isHost) party.sende({ t:'mgmix', zu:true }); endeFinale(); if(w==='again') starteMix(); });
   setTimeout(()=>fade(false), 150);
 }
 /** Zurück in die Lobby. Ruft auch auf, wer aus der Siegerehrung heraus etwas Neues startet */
 function endeFinale(){
-  const f = finale; if(!f) return; finale = null; helfer.gast = null; f.podium?.close(); if(mode!=='finale') return;
+  const f = finale; if(!f) return; finale = null; helfer.gast = null; f.weg?.(); f.podium?.close(); if(mode!=='finale') return;
   bildstil('lobby'); mode = 'lobby'; introT = 0; music.duck(1); fade(false); $('hud').classList.remove('hidden'); applyMembers(members);
 }
 document.querySelectorAll('[data-mix]').forEach(b=>b.addEventListener('click', ()=>starteMix(+b.dataset.mix)));
@@ -817,7 +833,7 @@ function waehleMinispiel(id){
 }
 // ----- „Neu“ steht an neuen Spielen, bis man sie auf diesem Gerät einmal gespielt hat -----
 let gespielt = {}; try{ const p = JSON.parse(localStorage.getItem('skynest-pokale')||'{}'); if(p && typeof p==='object') gespielt = p; }catch(e){}
-const NEUE_SPIELE = new Set(['parkour','memory','draht','krone','geister','schaetzen','erobern','fussball','kanonen','dreibein','rad','huckepack','rhythmus','kochen','pilot','unterschied','pizza','hockey','duell','sumo','stapel','panzer']);
+const NEUE_SPIELE = new Set(['parkour','memory','draht','krone','geister','schaetzen','erobern','fussball','kanonen','dreibein','huckepack','rhythmus','kochen','pilot','unterschied','hockey','duell','sumo','stapel','panzer']);
 function merkeGespielt(id){ if(gespielt[id]) return; gespielt[id] = 1; try{ localStorage.setItem('skynest-pokale', JSON.stringify(gespielt)); }catch(e){} }
 const spielKnoepfe = ()=>$('minispielGrid').querySelectorAll('[data-spiel]');
 function zeigeNeu(){ for(const b of spielKnoepfe()) b.querySelector('.abzeichen').classList.toggle('hidden', !!gespielt[b.dataset.spiel] || !NEUE_SPIELE.has(b.dataset.spiel)); }

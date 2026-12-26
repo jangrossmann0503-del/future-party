@@ -157,6 +157,7 @@ const CSS = `
   background:linear-gradient(90deg,color-mix(in srgb,var(--c) 34%,transparent),rgba(255,255,255,.06) 62%);animation:mgcZeile .45s cubic-bezier(.2,1.1,.4,1) both;animation-delay:calc(.2s + var(--i)*.06s)}
 @keyframes mgcZeile{from{opacity:0;transform:translateX(34px)}}
 .mgc-pod li.p1{height:54px;font-size:17px;background:linear-gradient(90deg,rgba(255,200,50,.55),rgba(255,160,50,.12) 75%)}
+.mgc-pod li.kopf{display:block;height:auto;padding:4px 6px 0;background:none;overflow:visible;font:900 14px/1.3 Unbounded,Rubik,sans-serif;color:#ffd94f} .mgc-pod li.kopf.aus{margin-top:6px;color:#b9c3ea}
 .mgc-pod li.ich{box-shadow:inset 0 0 0 2px rgba(255,255,255,.8)}
 .mgc-pod li>b{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:900 13px/1 Unbounded,Rubik,sans-serif;color:rgba(255,255,255,.8)}
 .mgc-pod li.p1>b{background:linear-gradient(160deg,#fff3b0,#ffc21f);color:#2a1c00}
@@ -322,7 +323,7 @@ const SCHRIFT = 'Unbounded, Rubik, sans-serif';
 function schildTex(w, h, platz, name, farbe){
   return leinwand(512, Math.round(512*h/w), (g, W, H)=>{
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    const nameH = 62, zahl = Math.min(330, (H-nameH-20)*1.12), v = g.createLinearGradient(0, (H-nameH)/2-zahl*0.4, 0, (H-nameH)/2+zahl*0.4);
+    const nameH = 62, zahl = Math.min(330, (H-nameH-20)*1.12, W*1.25/String(platz).length), v = g.createLinearGradient(0, (H-nameH)/2-zahl*0.4, 0, (H-nameH)/2+zahl*0.4);
     v.addColorStop(0, '#ffffff'); v.addColorStop(0.45, farbe); v.addColorStop(1, new THREE.Color(farbe).multiplyScalar(0.6).getStyle());
     g.fillStyle = v; g.font = `900 ${zahl}px ${SCHRIFT}`; g.fillText(String(platz), W/2, (H-nameH)/2+zahl*0.05);
     let px = 46; do{ g.font = `700 ${px}px Rubik, sans-serif`; px -= 2; } while(px>22 && g.measureText(name).width>W-30);
@@ -387,6 +388,8 @@ function podium(opts){
   const kurz = e=>e.kurz || e.name;
   const ranking = [...opts.ranking].sort((a,b)=>a.place-b.place);
   const sieger = ranking.filter(e=>e.place===1);
+  // Teamspiele: kein 1., 2., 3., sondern ein Siegerteam zusammen auf einer breiten Stufe und ein Verliererteam unten davor
+  const team = ranking.some(e=>e.team!=null) && sieger.length<ranking.length, teamName = team && sieger[0].teamName || 'Das Team';
   const center = opts.center ? opts.center.clone() : new THREE.Vector3(0, 7, 0);
   const g = new THREE.Group(); g.position.copy(center); g.visible = false; scene.add(g);
   const disposables = [];
@@ -457,12 +460,13 @@ function podium(opts){
 
   // ----- Treppchen: Mitte, links, rechts nach Rang. Bei Gleichstand gleich hoch und gleiche Farbe -----
   const PLAETZE = [{ x:0, w:2.35 }, { x:-2.5, w:2.2 }, { x:2.5, w:2.2 }];
-  const stufen = ranking.slice(0,3).map((e,i)=>{
-    const p = PLAETZE[i], pl = Math.min(3, e.place), h = HOEHE[pl], f = METALL[pl], s = new THREE.Group(); s.position.set(p.x, 0, 0); g.add(s);
+  const oben = team ? sieger : ranking.slice(0,3), unten = ranking.filter(e=>!oben.includes(e)), eng = Math.min(1.5, 5.2/oben.length);
+  const stufen = (team ? [oben[0]] : oben).map((e,i)=>{
+    const p = team ? { x:0, w:Math.max(2.35, eng*oben.length+0.7) } : PLAETZE[i], pl = Math.min(3, e.place), h = HOEHE[pl], f = METALL[pl], s = new THREE.Group(); s.position.set(p.x, 0, 0); g.add(s);
     const m = mesh(klotz(p.w, h, 2.1), lack, 0, 0, 0, s); m.castShadow = m.receiveShadow = true;
     mesh(klotz(p.w+0.05, 0.09, 2.15, 0.29, 0.03), leucht(f, 1.05), 0, h-0.2, 0, s);
     const o = mesh(klotz(p.w-0.1, 0.06, 2.0, 0.26, 0.025), keep(new THREE.MeshStandardMaterial({ color:f, metalness:0.35, roughness:0.35, fog:false })), 0, h, 0, s); o.receiveShadow = true;
-    const sw = p.w-0.35, sh = h-0.34; mesh(new THREE.PlaneGeometry(sw, sh), keep(new THREE.MeshBasicMaterial({ map:keep(schildTex(sw, sh, e.place, kurz(e), f)), transparent:true, fog:false })), 0, sh/2+0.06, 1.056, s);
+    const sw = p.w-0.35, sh = h-0.34; mesh(new THREE.PlaneGeometry(sw, sh), keep(new THREE.MeshBasicMaterial({ map:keep(schildTex(sw, sh, team ? 'SIEGER' : e.place, team ? teamName : kurz(e), f)), transparent:true, fog:false })), 0, sh/2+0.06, 1.056, s);
     return { e, g:s, h:h+0.06, x:p.x, von:-h-0.2 };
   });
 
@@ -474,12 +478,13 @@ function podium(opts){
   // ----- Figuren -----
   const chars = ranking.map((e,i)=>{
     const c = createCharacter(e.color); c.setSkin(e.skin);
-    const holder = new THREE.Group(); holder.add(c.root); const s = stufen[i]; let da;
-    if(s){ s.g.add(holder); holder.position.y = s.h; holder.scale.setScalar(i===0 ? 1.2 : 1.12); da = s.t+0.1; }
-    else { const n = ranking.length-3, w = (i-3-(n-1)/2)*Math.min(0.3, 1.15/Math.max(1,n-1)); g.add(holder); holder.position.set(Math.sin(w)*5.35, -0.8, Math.cos(w)*5.35); holder.rotation.y = w*0.5; holder.scale.setScalar(0.86); da = 0.05 + (i-3)*0.07; }
+    const holder = new THREE.Group(); holder.add(c.root); const s = team ? oben.includes(e) && stufen[0] : stufen[i]; let da;
+    if(s){ s.g.add(holder); holder.position.y = s.h; if(team) holder.position.x = (i-(oben.length-1)/2)*eng; holder.scale.setScalar(i===0 ? 1.2 : 1.12); da = s.t+0.1; }
+    else { const n = unten.length, w = (unten.indexOf(e)-(n-1)/2)*Math.min(0.3, 1.15/Math.max(1,n-1)); g.add(holder); holder.position.set(Math.sin(w)*5.35, -0.8, Math.cos(w)*5.35); holder.rotation.y = w*0.5; holder.scale.setScalar(0.86); da = 0.05 + unten.indexOf(e)*0.07; }
     return { e, c, holder, da, an:false, next:da + 1.1 + Math.random() };
   });
   const kr = mesh(krone(), keep(new THREE.MeshStandardMaterial({ color:'#ffd357', metalness:0.6, roughness:0.25, emissive:'#c98a10', emissiveIntensity:0.5, side:THREE.DoubleSide, fog:false })), 0, 0, 0, stufen[0]?.g || g); kr.visible = false;
+  const kronen = [kr]; if(team) oben.forEach((e,i)=>{ if(i){ const k = kr.clone(); stufen[0].g.add(k); kronen.push(k); } });
 
   // ----- Konfetti: zwei Kanonen beim Sieg, danach rieselt es weiter -----
   const confN = voll ? 220 : 80;
@@ -536,10 +541,11 @@ function podium(opts){
     const roll = el('div', 'mgc-roll'); card.append(roll); roll.append(el('h2', null, opts.mix ? `Endstand nach ${opts.mix.spiele.length} Spielen` : 'Ergebnis'));
     const ich = new Set((letztesIntro.humans||[]).map(h=>h.name)), ol = el('ol'); roll.append(ol);
     ranking.forEach((e,i)=>{
-      const li = el('li', `p${e.place}${ich.has(kurz(e)) ? ' ich' : ''}`); li.style.setProperty('--c', e.color); li.style.setProperty('--i', i);
+      if(team && (!i || i===oben.length)){ const k = el('li', 'kopf' + (i ? ' aus' : ''), i ? 'Verloren' : 'Gewonnen'); k.style.setProperty('--i', i); ol.append(k); }
+      const li = el('li', `p${team ? (e.place===1 ? 1 : 9) : e.place}${ich.has(kurz(e)) ? ' ich' : ''}`); li.style.setProperty('--c', e.color); li.style.setProperty('--i', i);
       const bild = el('div', 'mgc-bild', (kurz(e)[0]||'').toUpperCase());
       if(e.skin){ const im = new Image(); im.alt = ''; im.onload = ()=>bild.replaceChildren(im); im.src = `skins/thumbs/${e.skin}.webp`; }
-      li.append(el('b', null, e.place), bild, el('span', null, e.name), opts.mix ? el('em', 'pkt', `${e.punkte} Punkte`) : el('em', null, '+'+coinsFor(e.place))); ol.append(li); sounds.coin(i);
+      li.append(el('b', null, team ? (e.place===1 ? '★' : '–') : e.place), bild, el('span', null, e.name + (e.wurf && !team ? ` 🎲 ${e.wurf}` : '')), opts.mix ? el('em', 'pkt', `${e.punkte} Punkte`) : el('em', null, '+'+coinsFor(e.place))); ol.append(li); sounds.coin(i);
     });
     if(opts.mix){
       const s = el('div', 'mgc-spiele'); s.style.setProperty('--n', Math.min(5, opts.mix.spiele.length));
@@ -593,8 +599,8 @@ function podium(opts){
     if(card){ const b = card.offsetLeft + (card.offsetWidth>W*0.7 ? card.offsetWidth : 0); if(card.offsetWidth>W*0.7) fy = Math.max(0.3, (H-card.offsetHeight-14)/H); else fx = Math.max(0.35, b/W); }
     r.style.setProperty('--frei', (fx*100)+'%');
     const oben = Math.max(0.15, Math.min(0.32, (held.offsetTop+held.offsetHeight+6)/(H*fy))), hoch = fy*(1-oben);                     // oben bleibt Platz für den Namen des Siegers
-    const breit = 8.6, hoehe = 8.7;
-    let ziel = { x:0, y:1.38, d:Math.max(breit/2/(tan*asp*fx), hoehe/2/(tan*hoch)), sx:(1-fx)/2, sy:0.5-(oben*fy+hoch/2) };
+    const breit = 8.6, hoehe = team ? 9.8 : 8.7;
+    let ziel = { x:0, y:team ? 0.95 : 1.38, d:Math.max(breit/2/(tan*asp*fx), hoehe/2/(tan*hoch)), sx:(1-fx)/2, sy:0.5-(oben*fy+hoch/2) };
     if(!ruhig && T<tKnall+0.75){                                 // Fahrt: erst zu Platz 3, dann 2, dann nah an den Sieger
       const s = [...stufen].reverse().filter(s=>T>=s.t-0.25).pop();
       if(s) ziel = { ...ziel, x:s.x*0.55, y:s.h+0.35, d:ziel.d*(s===stufen[0] ? 0.78 : 0.7) }; else ziel.d *= 0.85;
@@ -614,21 +620,22 @@ function podium(opts){
     chars.forEach(ch=>{
       if(!ch.an && T>=ch.da){ ch.an = true; ch.c.show(); if(ch.holder.parent===g) ch.c.root.traverse(o=>{ o.castShadow = false; }); }
       ch.c.update(t, dt);
-      if(T>ch.next){ ch.next = T + 2.4 + Math.random()*1.4; const pl = ch.e.place; if(pl===1) ch.c.dance(); else if(ch.holder.parent!==g) ch.c.cheer(); else if(Math.random()<0.6) Math.random()<0.5 ? ch.c.wave() : ch.c.cheer(); }
+      if(team && ch.holder.parent===g && gesiegt){ const k = weich((T-tKnall)/0.8); ch.holder.rotation.x = 0.13*k; ch.holder.rotation.z = Math.sin(T*1.1+ch.da*9)*0.05*k; }      // Verlierer lassen den Kopf hängen
+      if(T>ch.next){ ch.next = T + 2.4 + Math.random()*1.4; const pl = ch.e.place; if(pl===1) ch.c.dance(); else if(team) ; else if(ch.holder.parent!==g) ch.c.cheer(); else if(Math.random()<0.6) Math.random()<0.5 ? ch.c.wave() : ch.c.cheer(); }
     });
     // Trommelwirbel bis zum Sieger
     if(T>tSieg-0.7 && T<tKnall-0.05){ wirbel -= dt; if(wirbel<=0){ wirbel = 0.055; sounds.wirbel(); } }
     if(T>=tKnall && !gesiegt){
-      gesiegt = true; conf.visible = true; kr.visible = sieger.length===1; sounds.fanfare();
-      const w = sieger[0]; if(w) announceOne(['{name} gewinnt!','Und der Sieg geht an {name}!','{name} holt sich die Krone!'], { name:kurz(w) });
-      held.firstChild.textContent = `${titel} · ${sieger.length>1 ? 'Gleichstand' : 'Sieg'}`;
+      gesiegt = true; conf.visible = true; kronen.forEach(k=>k.visible = team || sieger.length===1); sounds.fanfare();
+      const w = sieger[0]; if(w) announceOne(['{name} gewinnt!','Und der Sieg geht an {name}!','{name} holt sich die Krone!'], { name:team ? teamName : kurz(w) });
+      held.firstChild.textContent = `${titel} · ${sieger.length>1 && !team ? 'Gleichstand' : 'Sieg'}`;
       held.querySelector('.mgc-frage')?.remove(); if(opts.mix) held.classList.add('gross');
-      held.append(el('b', null, sieger.length>3 ? `${sieger.length} Sieger` : sieger.map(kurz).join(' & ')));
+      held.append(el('b', null, team ? `${teamName} gewinnt!` : sieger.length>3 ? `${sieger.length} Sieger` : sieger.map(kurz).join(' & ')));
     }
     if(T>=tKarte && !card) zeigeKarte();
     const seit = Math.max(0, T-tKnall), sieg = gesiegt ? 1 : 0, gl = weich(seit/0.5);
     // Krone fällt herunter, federt und schwebt dann über dem Kopf
-    if(kr.visible){ const u = Math.min(1, seit/0.55), b = 1-Math.abs(Math.cos(u*Math.PI*1.5))*(1-u); kr.position.y = stufen[0].h + 2.34 + (1-b)*2.6 + Math.sin(T*2)*0.05; kr.rotation.y = T*0.9; }
+    if(kr.visible){ const u = Math.min(1, seit/0.55), b = 1-Math.abs(Math.cos(u*Math.PI*1.5))*(1-u); kr.position.y = stufen[0].h + 2.34 + (1-b)*2.6 + Math.sin(T*2)*0.05; kr.rotation.y = T*0.9; kr.position.x = 0; if(team) kronen.forEach((k,i)=>{ k.position.set((i-(oben.length-1)/2)*eng, kr.position.y, kr.position.z); k.rotation.y = kr.rotation.y+i; }); }
     const blitz = voll && !ruhig ? Math.exp(-seit*5)*sieg : 0;
     goldLicht.intensity = gl*7 + blitz*10; strahlMat.uniforms.k.value = gl; strahlMat.uniforms.t.value = T;
     himmel.material.uniforms.t.value = T; himmel.material.uniforms.gold.value = gl;

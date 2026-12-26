@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { getFx, helfer } from './common.js';
 import { NetzLauf } from './netz.js';
 import { serie } from './serie.js';
+import { haengeStechen } from './wuerfeln.js';
 import { istTouch } from './neu.js';
 
 const kulisse = g=>g.arena.world;
@@ -82,8 +83,6 @@ export const MINISPIELE = [
     lade:()=>import('./kanonen.js').then(m=>m.CannonFort), ausblenden:g=>[kulisse(g)] },
   { id:'dreibein', name:'Dreibein-Lauf', min:2, max:8, text:'Zusammengebunden ins Ziel: Alle drücken gleichzeitig dieselbe Taste.',
     lade:()=>import('./dreibein.js').then(m=>m.ThreeLegged), ausblenden:g=>[kulisse(g)] },
-  { id:'rad', name:'Fahrradrennen', min:2, max:8, text:'Links, rechts, links! Staffel auf dem Rad mit Turbofeldern.',
-    lade:()=>import('./rad.js').then(m=>m.BikeRelay), ausblenden:g=>[kulisse(g)] },
   { id:'huckepack', name:'Huckepack-Rennen', min:2, max:8, text:'Einer läuft, einer lenkt. Nur zusammen schafft ihr die Kurven.',
     lade:()=>import('./huckepack.js').then(m=>m.PiggyBack), ausblenden:g=>[kulisse(g)] },
   { id:'rhythmus', name:'Rhythmus', min:2, max:8, text:'Jeder im Team spielt eigene Tasten. Haltet die Serie!',
@@ -94,8 +93,6 @@ export const MINISPIELE = [
     lade:()=>import('./pilot.js').then(m=>m.BlindPilot), ausblenden:g=>[kulisse(g)] },
   { id:'unterschied', name:'Finde den Unterschied', min:2, max:8, text:'Zwei Bilder, viele Fehler. Welches Team findet sie zuerst?',
     lade:()=>import('./unterschied.js').then(m=>m.SpotDiff), ausblenden:g=>[kulisse(g)] },
-  { id:'pizza', name:'Pizza-Bäckerei', min:2, max:8, text:'Nur einer kennt die Bestellung. Belegt sie trotzdem richtig!',
-    lade:()=>import('./pizza.js').then(m=>m.PizzaBakery), ausblenden:g=>[kulisse(g)] },
   { id:'hockey', name:'Neon-Hockey', min:2, max:8, text:'Airhockey eins gegen eins. Wer schießt zuerst fünf Tore?',
     lade:()=>import('./hockey.js').then(m=>m.NeonHockey), ausblenden:g=>[kulisse(g)] },
   { id:'duell', name:'Neon-Duell', min:2, max:8, text:'Wer drückt schneller? Rot ist eine Falle.',
@@ -110,7 +107,7 @@ export const MINISPIELE = [
 /** Gruppen der Spielauswahl, sortiert wie in Jans Liste. Was in keiner Teamgruppe steht, ist „Alle gegen alle“. */
 const TEAMGROESSE = {
   1:['hockey','duell','sumo','stapel','panzer'],
-  2:['rhythmus','kochen','huckepack','pilot','pizza','erobern','unterschied','rad'],
+  2:['rhythmus','kochen','huckepack','pilot','erobern','unterschied'],
   3:['kanonen','dreibein','fussball'],
 };
 export const GRUPPEN = [{ id:0, name:'Alle gegen alle' }, { id:1, name:'1 gegen 1' }, { id:2, name:'2 gegen 2' }, { id:3, name:'3 gegen 3' }];
@@ -171,7 +168,7 @@ export class MinispielStarter {
   start(opts, camera){
     const g = this.spiel, netz = this.netz; helfer.schnell = null;
     g.serie = opts.runden>1 && this.def.einzeln ? serie(g, opts, opts.runden, f=>{ f(); netz?.leise(g); }) : null;
-    this.pausiere(false); this._frei = false;
+    haengeStechen(g, g.I?.akzent); this.pausiere(false); this._frei = false;
     // Die Spiele benutzen teils gleiche Klassennamen: nur das CSS des laufenden Spiels darf aktiv sein
     document.querySelectorAll('style[id^="mg-css"],#rl-css,#es-css,#sr-css').forEach(s=>s.remove());
     if(this.netz) this.netz.starte(this.spiel, ()=>this.spiel.start(opts), camera); else this.spiel.start(opts);
@@ -191,7 +188,7 @@ export class MinispielStarter {
   /** Spiel beenden und Grafikspeicher freigeben */
   weg(){
     const g = this.spiel; if(!g) return;
-    this.pause = false; g.stop(); this.netz?.ende(); this.netz = null;
+    this.pause = false; g.stop(); g.stechen?.weg(); this.netz?.ende(); this.netz = null;
     this._toene().forEach(c=>c.close().catch(()=>{}));
     document.body.classList.remove('nx-ohne-hilfe');
     g.scene.traverse(o=>{

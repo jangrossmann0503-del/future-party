@@ -191,8 +191,9 @@ export class NetzLauf {
   }
   _tue(id, name, wert){
     const m = this.spieler.find(s=>s.id===id), g = this.spiel; if(!m || !g) return; const p = g.players?.find(q=>q.m.id===id);
-    if(name==='weg'){ m.mensch = false; this.stand.delete(id); this.schlange.delete(id); for(const q of g.players||[]) if(q.m.id===id){ q.m.mensch = false; q.bot = true; } g.netzWeg?.(p); this.intro?.weg(id); }
+    if(name==='weg'){ m.mensch = false; this.stand.delete(id); this.schlange.delete(id); for(const q of g.players||[]) if(q.m.id===id){ q.m.mensch = false; q.bot = true; } g.netzWeg?.(p); this.intro?.weg(id); g.stechen?.wurf(id); }
     else if(name==='bereit') this.intro?.bereit(id);
+    else if(name==='stechen') g.stechen?.wurf(id);      // Gleichstand auswürfeln (wuerfeln.js)
     else if(name==='emote'){ if(p && wert>=0 && wert<4) nurAnzeige(()=>g.emotes?.zeige(p, wert|0)); }
     else if(p) g.netzBefehl?.(p, name, wert);
   }

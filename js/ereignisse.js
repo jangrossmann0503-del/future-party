@@ -21,7 +21,7 @@ const zufall = l=>l[(random()*l.length)|0];
 const mische = l=>{ l = [...l]; for(let i=l.length-1;i>0;i--){ const j = (random()*(i+1))|0; [l[i],l[j]] = [l[j],l[i]]; } return l; };
 
 /** Minispiele, die zu einer Welt passen (Feld „Weltprüfung“) */
-const WELTSPIELE = [['sniperrun','buzzershot','roulette','boxen','nah','parkour','draht','erobern','rad','pilot','hockey'], ['jerusalem','eisscholle','farben','sparkregen','tueren','krone','fussball','huckepack','unterschied','duell'], ['huetchen','glasbruecke','wasfehlt','wand','verstecken','hantel','memory','geister','kanonen','rhythmus','pizza','stapel'], ['lavarun','kartoffel','raketen','autochaos','strecke','rundlauf','schaetzen','dreibein','kochen','sumo','panzer']].map(l=>l.filter(id=>MINISPIELE.some(m=>m.id===id)));      // pausierte Spiele fallen raus
+const WELTSPIELE = [['sniperrun','buzzershot','roulette','boxen','nah','parkour','draht','erobern','pilot','hockey'], ['jerusalem','eisscholle','farben','sparkregen','tueren','krone','fussball','huckepack','unterschied','duell'], ['huetchen','glasbruecke','wasfehlt','wand','verstecken','hantel','memory','geister','kanonen','rhythmus','stapel'], ['lavarun','kartoffel','raketen','autochaos','strecke','rundlauf','schaetzen','dreibein','kochen','sumo','panzer']].map(l=>l.filter(id=>MINISPIELE.some(m=>m.id===id)));      // pausierte Spiele fallen raus
 const WELTPRUEFUNG = ['Westernprüfung','Traumprüfung','Geisterprüfung','Feuerprüfung'];
 const LAVA_RUNDEN = 1, LAVA_FELDER = 6;      // so viele Runden glüht die Lava nach einem Ausbruch, so viele Felder trifft er
 const HOECHSTENS = 2;                       // so viele Ereignisse löst ein Wurf höchstens nacheinander aus

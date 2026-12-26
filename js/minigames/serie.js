@@ -9,7 +9,7 @@ import { helfer } from './common.js';
 export function serie(spiel, opts, runden, neuStart = f=>f()){
   const stand = new Map(), jaeger = []; let runde = 1, gesamt = null;
   const ich = r=>{
-    if(gesamt) return gesamt;
+    if(gesamt) return gesamt;      // ich.fertig: Gesamtwertung steht, ein Gleichstand darf ausgewürfelt werden (wuerfeln.js)
     for(const e of r){ const z = stand.get(e.id) || { punkte:0, siege:0 }; z.vorher = z.punkte; z.plus = r.length-e.place; z.punkte += z.plus; if(e.place===1) z.siege++; z.platz = e.place; z.e = e; stand.set(e.id, z); }
     if(spiel.guard) jaeger.push(spiel.guard.m.id);      // Wächter und Schütze wechseln jede Runde
     const l = r.map(e=>stand.get(e.id)).sort((a,b)=>b.punkte-a.punkte || b.siege-a.siege || a.platz-b.platz);
@@ -18,7 +18,7 @@ export function serie(spiel, opts, runden, neuStart = f=>f()){
     setTimeout(()=>{
       tafel.remove(); if(spiel.serie!==ich || !spiel.active) return;
       if(runde<runden){ runde++; helfer.schnell = { runde, runden }; neuStart(()=>spiel.start({ ...opts, nichtJaeger:jaeger })); return; }
-      gesamt = l.map((z,i)=>({ id:z.e.id, name:z.e.name, color:z.e.color, skin:wer(z.e.id).skin, place:i+1, punkte:z.punkte }));
+      gesamt = l.map((z,i)=>({ id:z.e.id, name:z.e.name, color:z.e.color, skin:wer(z.e.id).skin, place:i+1, punkte:z.punkte })); ich.fertig = true;
       (spiel._showResult || spiel._ergebnis).call(spiel);
     }, (TAFEL_ZEIT+0.5)*1000);
     return null;

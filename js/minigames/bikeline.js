@@ -1338,7 +1338,7 @@ export class BikeLine {
       this._punkteVergeben(); this._status(`Runde ${this.runde} von ${this.runden} zu Ende`);
       if(weiter){ if(w0){ this._banner(`${w0.m.name} holt Runde ${this.runde}!`, null, 1500); this._beam(w0.pos, w0.m.color); } else this._banner('Alle gecrasht!', null, 1500); return; }
       w = this.players.find(p=>p.m.id===this.ranking()[0].id);
-      this._banner(`${w.m.name} gewinnt!`, `${w.punkte} Punkte aus ${this.runden} Runden`, 2200); this._confetti(w0 ? w0.pos : V(0,0,0));
+      this._banner(this.players.filter(p=>p.punkte===w.punkte).length>1 ? 'Gleichstand!' : `${w.m.name} gewinnt!`, `${w.punkte} Punkte aus ${this.runden} Runden`, 2200); this._confetti(w0 ? w0.pos : V(0,0,0));
     } else if(w){
       this._banner(`${w.m.name} gewinnt!`, 'Letzter auf der Bahn', 2200);
       announce('Sieg!');
@@ -1515,7 +1515,7 @@ export class BikeLine {
     const alive = this._alive();
     const order = [...alive, ...this.out.slice().reverse()];
     if(this.runden>1) order.sort((a,b)=>b.punkte-a.punkte || b.siege-a.siege);   // Gleichstand: wer in der letzten Runde weiter kam
-    return order.map((p,i)=>({ id:p.m.id, name:p.m.name, color:p.m.color, place:i+1, punkte:p.punkte }));
+    return order.map((p,i)=>({ id:p.m.id, name:p.m.name, color:p.m.color, place:i+1, punkte:this.runden>1 ? p.punkte : undefined }));
   }
   _showResult(){
     this._resultShown = true;
