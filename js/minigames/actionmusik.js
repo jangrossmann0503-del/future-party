@@ -3,6 +3,7 @@
 // Benutzung: const m = new ActionMusik(getVolume, 'sniper'); in jedem Bild m.laufen(an, spannung 0…1); beim Beenden m.kill().
 // Ruhige Spiele nehmen musik.js. Lautstärke: `laut` je Stück.
 
+import { MEHR } from './stuecke.js';
 const hz = m => 440*Math.pow(2, (m-69)/12);
 // Schlagzeug: 16 Zeichen je Takt, x = kräftig, o = leicht, . = Pause. ab: Stimme kommt erst ab dieser Spannung dazu.
 // takte: b = Basston, a = Akkord. bass: [16tel, Halbtöne über b, Länge]. melodie je Takt: [16tel, Ton, Länge]
@@ -146,7 +147,7 @@ const STUECKE = {
 
 let CTX = null;                                   // ein AudioContext für alle Action-Spiele
 export class ActionMusik {
-  constructor(getVolume, stueck='sniper'){ this.getVolume = getVolume || (()=>0.6); this.s = STUECKE[stueck]; this.ctx = null; this.an = false; this.schritt = 0; this.next = 0; this.u = 0; }
+  constructor(getVolume, stueck='sniper'){ this.getVolume = getVolume || (()=>0.6); this.s = STUECKE[stueck] || MEHR[stueck] || STUECKE.farben; this.ctx = null; this.an = false; this.schritt = 0; this.next = 0; this.u = 0; }
   /** ctx kann zum Testen übergeben werden */
   _bau(ctx){
     if(this.ctx) return true;

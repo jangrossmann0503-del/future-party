@@ -60,6 +60,10 @@ export const MINISPIELE = [
     lade:()=>import('./rundlauf.js').then(m=>m.RoundTheTable), ausblenden:g=>[kulisse(g)] },
   { id:'verstecken', name:'Verstecken', min:2, max:8, text:'Einer sucht, alle anderen verstecken sich. Aber der Sucher hat nur wenige Versuche!',
     lade:()=>import('./verstecken.js').then(m=>m.HideAndSeek), ausblenden:g=>[kulisse(g)] },
+  { id:'parkour', name:'Parkour', min:2, max:8, text:'Über die Dächer der Neonstadt: Doppelsprung, Seilrutsche, Trampolin. Wer ist zuerst im Ziel?',
+    lade:()=>import('./parkour.js').then(m=>m.Parkour), ausblenden:g=>[kulisse(g)] },
+  { id:'memory', name:'Memory', min:2, max:8, text:'Muster einprägen und nachtippen. Und dann dreht sich auch noch die Wand!',
+    lade:()=>import('./memory.js').then(m=>m.PatternMemory), ausblenden:g=>[kulisse(g)] },
 ];
 /** Pausiert: taucht nirgends auf und wird nie ausgelost, der Code bleibt aber da. Zum Zurückholen die Zeilen nach MINISPIELE verschieben. (Russisch Roulette: Jan, 25.12.2026) */
 export const PAUSIERT = [

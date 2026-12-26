@@ -250,7 +250,7 @@ export class Basis {
     this._abort = new AbortController(); const I = this.I, humans = this.players.filter(p=>p.m.human!=null).map(p=>({ name:p.m.name, color:p.m.color, set:p.m.human })), zwei = humans.some(h=>h.set===1);
     const akt = I.tasten || {}, tasten = zwei ? [['WASD','Laufen'], ...(I.springen ? [['Leertaste','Springen']] : []), ...(akt.d ? [['F',akt.d]] : []), ...(akt.b ? [['E',akt.b]] : []), ['Pfeile','Spieler 2'], ...(I.springen ? [['Enter','Springen 2']] : []), ...(akt.d ? [['Shift rechts',akt.d+' 2']] : []), ...(akt.b ? [['Minus',akt.b+' 2']] : [])]
       : [['WASD','Laufen'], ...(akt.d ? [['Linksklick',akt.d]] : []), ...(akt.b ? [['Rechtsklick / E',akt.b]] : []), ...(I.springen ? [['Leertaste','Springen']] : []), ...(akt.duck ? [['Shift',akt.duck]] : []), ['Maus','Umschauen'], ['Mausrad','Zoom']];
-    showIntro({ title:I.name, accent:I.akzent, signal:this._abort.signal, tagline:I.ort+' · Alle gegen alle', rules:[...I.anleitung, ...(runden>1 ? [{ title:`${runden} Runden`, text:I.rundenText || 'Wer länger durchhält, bekommt mehr Punkte. Die höchste Summe gewinnt.' }] : [])],
+    showIntro({ title:I.name, accent:I.akzent, signal:this._abort.signal, tagline:I.ort+' · '+(I.modus || 'Alle gegen alle'), rules:[...I.anleitung, ...(runden>1 ? [{ title:`${runden} Runden`, text:I.rundenText || 'Wer länger durchhält, bekommt mehr Punkte. Die höchste Summe gewinnt.' }] : [])],
       controls:I.eigeneTasten || tasten, touchControls:[['Joystick','Laufen'], ...(akt.d ? [[akt.D,akt.d]] : []), ...(I.springen ? [['SPRUNG','Springen']] : []), ...(akt.b ? [[akt.B,akt.b]] : [])], humans, botCount:this.players.length-humans.length,
       onCount:n=>{ this._zaehl = n; if(n===0) this._los(); } }).catch(()=>{});
   }
