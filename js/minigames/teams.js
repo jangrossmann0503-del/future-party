@@ -19,14 +19,17 @@ export const mitTeams = B => class extends B {
   constructor(o, info){ super(o, { modus:'Zwei Teams', kopfgeld:false, ausscheiden:false, finale:false, siegerkamera:false, ...info, css:CSS+(info.css || '') }); }
   _aufstellen(liste){
     const n = liste.length;
-    if(this.runde===1 || !this._teamVon){ const M = mische(liste.filter(l=>istMensch(l.m))), C = mische(liste.filter(l=>!istMensch(l.m))); this._teamVon = new Map(); [...M,...C].forEach((l,i)=>this._teamVon.set(l.m.id, (i+(this._erst ||= 0))%2)); }
+    if(this.runde===1 || !this._teamVon){ const M = mische(liste.filter(l=>istMensch(l.m))), C = mische(liste.filter(l=>!istMensch(l.m))); this._teamVon = new Map(); [...M,...C].forEach((l,i)=>this._teamVon.set(l.m.id, (i+(this._erst ||= 0))%2));
+      // Ungerade Zahl: das kleine Team wechselt jede Runde durch, damit niemand die ganze Partie in Unterzahl spielt
+      const ids = [...this._teamVon.keys()]; this._reihum = n%2 && n>2 ? [...ids.filter((_,i)=>i%2),...ids.filter((_,i)=>!(i%2))] : null; }
+    if(this._reihum){ const R = this._reihum, k = (n-1)/2; R.forEach(id=>this._teamVon.set(id,0)); for(let i=0;i<k;i++) this._teamVon.set(R[((this.runde-1)*k+i)%n],1); }
     // Startplätze: Team 0 bekommt i = 0,1,2 …, dann Team 1 (teamPlatz(t, k, von))
     const T = liste.map(l=>this._teamVon.get(l.m.id)); this.groesse = [0,1].map(t=>T.filter(x=>x===t).length); const z = [0,0]; this._slot = T.map(t=>({ t, k:z[t]++ })); this.tp = [0,0]; this.sieg = undefined;
     super._aufstellen(liste); this.players.forEach((p,i)=>{ this._faerbe(p); }); this._teamHud();
   }
   _faerbe(p){ const f = TEAM[p.team].f; p.ring.material.color.set(f).multiplyScalar(2); p.tag.style.setProperty('--c', f); p.chip.style.setProperty('--c', f); }
   platz(i, n){ const s = this._slot[i]; return this.teamPlatz(s.t, s.k, this.groesse[s.t], i, n); }
-  bereitgestellt(){ this.players.forEach((p,i)=>{ p.team = this._slot[i].t; p.nr = this._slot[i].k; }); this.players.length && this.teamBereit?.(); const me = this._me(); if(me && this.runde===1) this._hinweis = TEAM[me.team].name; }
+  bereitgestellt(){ this.players.forEach((p,i)=>{ p.team = this._slot[i].t; p.nr = this._slot[i].k; }); this.players.length && this.teamBereit?.(); const me = this._me(); if(me && (this.runde===1 || this._reihum)) this._hinweis = TEAM[me.team].name; }
   _aufTeamEbene(){ return this.players; }
   team(t){ return this.players.filter(p=>p.team===t); }
   meinTeam(){ return this._me()?.team ?? 0; }
@@ -43,7 +46,7 @@ export const mitTeams = B => class extends B {
   ranking(){ const r = super.ranking(); for(const e of r) e.place = 1+r.filter(o=>o.punkte>e.punkte).length; return r; }
   spannung(){ return Math.min(1, this.spiel/60); }
   statusText(me){ return me ? TEAM[me.team].name : 'Zwei Teams'; }
-  _los(){ super._los(); const me = this._me(); if(me && this.runde===1) this.banner(TEAM[me.team].name, this.team(me.team).filter(p=>p!==me).map(p=>p.m.name).join(', ').replace(/^(.+)$/,'mit $1') || 'Du spielst allein', 1900, TEAM[me.team].f); }
+  _los(){ super._los(); const me = this._me(); if(me && (this.runde===1 || this._reihum)) this.banner((this.runde>1 ? 'Neu gemischt: ' : '')+TEAM[me.team].name, this.team(me.team).filter(p=>p!==me).map(p=>p.m.name).join(', ').replace(/^(.+)$/,'mit $1') || 'Du spielst allein', 1900, TEAM[me.team].f); }
 };
 /** Große Rollenkarte unten links: Was ist meine Aufgabe, welche Taste */
 export function rollenKarte(hud, titel, tasten, farbe){

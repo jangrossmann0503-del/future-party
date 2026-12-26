@@ -1,20 +1,23 @@
 // Fertige Umgebung für neue Spiele: Himmel, Neonstadt, Verkehr, Scheinwerfer, Licht und auf Wunsch Zuschauer. Jedes Spiel gibt nur Farben und Extras an.
 //   weltBau(this, { himmel:{…}, licht:{…}, farben:['#…','#…','#…'], nebel:'#…', dichte, stadt:{…}, verkehr:{…}, feuer:true, fans:{ r, y, … } });
+//   welt:'orbit'|'mars'|'inseln'|'strand' (welten.js) tritt an die Stelle der Stadt, weltFarben:{…} ändert deren Farben
 //   in optik(dt): this.weltTick(dt)
 // Dazu Bauhilfen: Sammler (viele Teile, ein Netz) und Figuren an einem Ort (statist).
 import * as THREE from 'three';
+import { welt } from './welten.js';
 import { TAU, himmel, neonstadt, verkehr, scheinwerfer, zuschauer, tribuene, licht, feuerwerk, stoff, teil, fuege, mat4, klotz } from './kulisse.js';
 
 export function weltBau(g, o={}){
   const s = g.scene, w = g.world, F = o.farben || ['#27e0ff','#ff4fd0','#ffb04a']; s.fog = new THREE.FogExp2(o.nebel || '#2a1a55', o.dichte ?? 0.0026);
   g.himmel = himmel({ oben:'#0a0830', mitte:'#38207a', glut:F[1], unten:'#1a0f44', sterne:1, wolken:'#8a5aff', ...(o.himmel || {}) }); s.add(g.himmel); g.L = licht(s, o.licht || {}); const T = [g.himmel];
   g.ferne = new THREE.Group(); w.add(g.ferne);
+  if(o.welt){ g.welt_ = welt(o.welt, o.weltFarben); g.ferne.add(g.welt_.gruppe); o = { verkehr:false, kegel:false, ...o, stadt:false }; }
   if(o.stadt!==false){ g.stadt = neonstadt({ farben:F, ...(o.stadt || {}) }); g.ferne.add(g.stadt); T.push(g.stadt); }
   if(o.verkehr!==false){ g.autos = verkehr(o.verkehr || {}); g.ferne.add(g.autos); T.push(g.autos); }
   if(o.kegel!==false){ g.kegel = scheinwerfer([0.5,1.6,2.7,3.8,4.9,6].map((a,i)=>[a,F[i%3]]), { r:85, ...(o.kegel || {}) }); g.ferne.add(g.kegel); }
   if(o.feuer){ g.feuer = feuerwerk({ farben:F.concat('#ffffff'), ...(o.feuer===true ? {} : o.feuer) }); g.ferne.add(g.feuer); T.push(g.feuer); }
   if(o.fans){ const t = tribuene({ farbe:'#2b2560', licht:F[1], bogen:[[0.12,1.45],[1.7,3.03],[3.26,4.59],[4.83,6.16]], ...o.fans }); g.fans = zuschauer(t.orte); w.add(t.netz, g.fans); g.jubel = k=>g.fans.userData.jubel(k); }
-  g.weltTick = dt=>{ for(const m of T) if(m.material.uniforms?.uT) m.material.uniforms.uT.value = g.t; g.kegel?.userData.tick(g.t); g.fans?.userData.tick(g.t, dt); };
+  g.weltTick = dt=>{ if(g.welt_){ g.welt_.tick(g.t); for(const m of g.welt_.stoffe) m.uniforms.uT.value = g.t; } for(const m of T) if(m.material.uniforms?.uT) m.material.uniforms.uT.value = g.t; g.kegel?.userData.tick(g.t); g.fans?.userData.tick(g.t, dt); };
 }
 /** Stadt, Himmel und Sonne mit der Rennstrecke mitführen, damit die Häuser nie auf der Bahn stehen und der Schatten bei den Figuren bleibt */
 export function weltMit(g, x, z){ g.ferne.position.set(x,0,z); g.himmel.position.set(x,0,z); const s = g.L.sonne, v = s.userData.v ||= s.position.clone(); s.position.set(v.x+x,v.y,v.z+z); s.target.position.set(x,0,z); }

@@ -160,7 +160,7 @@ const CSS = `
 .mg.bs .mg-status.warn{background:rgba(160,30,40,.88);border-color:#ff9a8b}
 .mg.bs .bs-uhr{position:absolute;top:18px;right:20px;width:74px;height:74px;border-radius:50%;display:grid;place-items:center;font:900 25px Unbounded,Rubik,sans-serif;font-variant-numeric:tabular-nums;background:radial-gradient(closest-side,rgba(10,10,38,.92) 80%,transparent 81%),conic-gradient(var(--a) calc(var(--p,1)*360deg),rgba(255,255,255,.14) 0)}
 .mg.bs .bs-uhr.knapp{color:#ff8f8f;animation:bsPuls .5s infinite alternate} @keyframes bsPuls{to{transform:scale(1.12)}}
-.mg.bs .mg-banner{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);font-family:Unbounded,Rubik,sans-serif;font-weight:900;text-align:center;font-size:clamp(28px,6.5vw,78px);line-height:1.05;text-shadow:0 6px 30px rgba(0,0,0,.5);width:96vw}
+.mg.bs .mg-banner{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);font-family:Unbounded,Rubik,sans-serif;font-weight:900;text-align:center;font-size:clamp(28px,6.5vw,78px);line-height:1.05;text-shadow:0 2px 0 rgba(8,8,34,.9),0 0 6px rgba(8,8,34,.9),0 0 16px rgba(8,8,34,.65),0 6px 30px rgba(0,0,0,.5);width:96vw}
 .mg.bs .mg-banner small{display:block;font-family:Rubik,sans-serif;font-weight:700;font-size:clamp(14px,2.2vw,22px);margin-top:10px;opacity:.95}
 .mg.bs .mg-banner.pop{animation:bsPop .45s cubic-bezier(.2,1.6,.4,1)}
 body .mg.bs .mg-banner.karte small{display:table;margin:14px auto 0;padding:11px 24px;border-radius:18px;background:rgba(10,10,38,.86);border:2px solid var(--a);box-shadow:0 0 34px color-mix(in srgb,var(--a) 45%,transparent);opacity:1}

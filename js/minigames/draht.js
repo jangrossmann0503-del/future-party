@@ -9,7 +9,7 @@ import { mische, eingabe } from './netz.js';
 import { weltBau, Sammler, rennLeiste } from './welt.js';
 
 export const INFO = {
-  id:'draht', name:'Heißer Draht', kategorie:'Alle gegen alle', spieler:[2,8], ort:'Stromwerk', akzent:'#ffb52e', musik:'draht', runden:3,
+  id:'draht', name:'Heißer Draht', kategorie:'Alle gegen alle', spieler:[2,8], ort:'Orbitalkraftwerk', akzent:'#ffb52e', musik:'draht', runden:3,
   regeln:'Führ deine Kugel mit der Maus durch das Labyrinth. Berühr die Wände nicht!',
   springen:false, geist:null, stupsen:false, freieMaus:true, ausscheiden:false, finale:false, tod:-1e9, keinFall:true, flug:{ r:30, h:26, blick:0 }, zoom:{ start:9, max:20 },
   hilfe:'Kugel: folgt der Maus (oder WASD) · langsam in den Kurven!', rundenText:'Jede Runde ein größeres, engeres Labyrinth. Wer früher ankommt, bekommt mehr Punkte.', eigeneTasten:[['Maus','Kugel führen'],['WASD','geht auch'],['Pfeile','Spieler 2']],
@@ -21,7 +21,7 @@ export class HotWire extends Schiene {
   constructor(o){ super(o, INFO); this.R = 18; this.kn = []; this._welt(); }
   mitte(){ return { x:0, y:0, z:0, r:15 }; }
   _welt(){
-    weltBau(this, { farben:['#ffb52e','#ff5a3a','#3fd8ff'], nebel:'#1a2450', himmel:{ oben:'#060c2a', mitte:'#1c2f6e', glut:'#ff9a3a', unten:'#0c1438', wolken:'#5a7aff', glutH:8 }, licht:{ oben:'#dfe8ff', unten:'#4a4ab0', hemi:1.5, sonne:'#fff0d8', stark:2.2, bereich:26, von:[-12,30,10], gegen1:'#ff8a3a', gegen2:'#3fb8ff' }, stadt:{ haus:['#101a48','#1c1a50'], dunst:'#24306a', tief:-60 }, verkehr:{ y:[-34,-6] } });
+    weltBau(this, { welt:'orbit', weltFarben:{ planet:[90,-270,-120], meer:'#6a2a10', meer2:'#c8602a', land:'#e8a050', land2:'#ffd890', luft:'#ffa050' }, farben:['#ffb52e','#ff5a3a','#3fd8ff'], nebel:'#0c1028', himmel:{ oben:'#02030f', mitte:'#070a26', glut:'#141c58', unten:'#03040f', glutH:5, wolken:'#2a2a7a' }, dichte:0.0008, licht:{ oben:'#dfe8ff', unten:'#4a4ab0', hemi:1.5, sonne:'#fff0d8', stark:2.2, bereich:26, von:[-12,30,10], gegen1:'#ff8a3a', gegen2:'#3fb8ff' } });
     this.kugelG = new THREE.SphereGeometry(RK,28,20); this.kugeln = Array.from({ length:8 },()=>{ const g = new THREE.Group(), k = new THREE.Mesh(this.kugelG,new THREE.MeshStandardMaterial({ roughness:0.15, metalness:0.5 })), h = new THREE.Mesh(new THREE.TorusGeometry(RK+0.16,0.05,8,36).rotateX(Math.PI/2),neon('#ffffff',2)); k.castShadow = true; k.position.y = RK; h.position.y = 0.1; g.add(k,h); g.userData = { k, h }; g.visible = false; this.buehne.add(g); return g; });
     this.tor = Array.from({ length:8 },()=>{ const g = new THREE.Group(), l = new THREE.Mesh(new THREE.BoxGeometry(1,0.12,0.12),neon('#ff3a4a',2.6)), a = new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.28,1,14),stoff('#ffe2b8')), b = a.clone(); l.position.y = 0.45; g.add(l,a,b); a.position.y = b.position.y = 0.5; g.userData = { l, a, b }; g.visible = false; this.buehne.add(g); return g; });
     this.block = Array.from({ length:6 },()=>{ const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.52,0),new THREE.MeshStandardMaterial({ color:'#ff5a3a', emissive:'#ff3a1a', emissiveIntensity:0.9, roughness:0.4, flatShading:true })); m.castShadow = true; m.visible = false; this.buehne.add(m); return m; });

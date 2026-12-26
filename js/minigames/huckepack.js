@@ -21,7 +21,7 @@ export class PiggyBack extends mitTeams(Schiene) {
   constructor(o){ super(o, INFO); this.R = 14; this.g = []; this._welt(); }
   mitte(){ const q = this._ort ? this.P?.[12] : null; return { x:q?.x||0, y:0, z:q?.z||12, r:14 }; }
   _welt(){
-    weltBau(this, { farben:['#ffc06a',TEAM[0].f,TEAM[1].f], nebel:'#4a4a9a', dichte:0.0034, himmel:{ oben:'#2436a0', mitte:'#7a7ae8', glut:'#ffd0a0', unten:'#5a4ab0', wolken:'#ffffff', sterne:0.3 }, licht:{ oben:'#ffffff', unten:'#8a7ae0', hemi:1.9, sonne:'#fff0d0', stark:2.8, bereich:26, von:[-12,26,-6] }, stadt:{ innen:110, aussen:330, haus:['#28307e','#3a2e86'], dunst:'#6a6ac8' }, kegel:{ stark:0.1 } });
+    weltBau(this, { welt:'inseln', weltFarben:{ innen:58 }, farben:['#ffc06a',TEAM[0].f,TEAM[1].f], nebel:'#d4e6ff', dichte:0.0016, himmel:{ oben:'#1f5fd8', mitte:'#6ab4f8', glut:'#fff4dc', unten:'#a8d0f8', wolken:'#ffffff', sterne:0, sonne:{ d:[0.45,0.42,0.8], r:0.07, farbe:'#fffbe0', farbe2:'#fff0b0' } }, licht:{ oben:'#ffffff', unten:'#8aa8e8', hemi:1.8, sonne:'#fff4dc', stark:2.8, bereich:26, von:[-12,26,-6] } });
     this.stern = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.42,0),new THREE.MeshStandardMaterial({ color:'#ffd23f', emissive:'#ffae00', emissiveIntensity:0.9, metalness:0.4, roughness:0.25 }),40); this.stern.frustumCulled = false; this.buehne.add(this.stern);
   }
   hudBau(H){ this.leiste = rennLeiste(H); }

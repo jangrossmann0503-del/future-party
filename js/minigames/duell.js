@@ -9,7 +9,7 @@ import { weltBau, Sammler } from './welt.js';
 import { mitPaaren, DF } from './duelle.js';
 
 export const INFO = {
-  id:'duell', name:'Neon-Duell', kategorie:'1 gegen 1', spieler:[2,8], ort:'Duellbrücke', akzent:'#ffd23f', musik:'duell', runden:3, abstand:22, bis:4, zeit:80,
+  id:'duell', name:'Neon-Duell', kategorie:'1 gegen 1', spieler:[2,8], ort:'Marskolonie', akzent:'#ffd23f', musik:'duell', runden:3, abstand:22, bis:4, zeit:80,
   regeln:'Warte auf den grünen Pfeil und drück ihn schneller als dein Gegner. Rot ist eine Falle!',
   handy:{ stick:false, t:[] }, springen:false, geist:null, stupsen:false, freieMaus:true, tod:-1e9, keinFall:true, flug:{ r:26, h:8, blick:2 },
   hilfe:'WASD: den grünen Pfeil drücken · Bei Rot nichts tun', rundenText:'Jede Runde ein neuer Gegner und mehr Fallen.', eigeneTasten:[['WASD','Pfeil drücken'],['Pfeile','Spieler 2']],
@@ -22,7 +22,7 @@ export class NeonDuel extends mitPaaren(Schiene) {
   constructor(o){ super(o, INFO); this.R = 18; this.weiterDanach = true; this.kugeln = []; this._welt(); }
   mitte(){ return { x:this._schau()?.x || 0, y:1.5, z:0, r:9 }; }
   paarPlatz(q, s){ return { x:(q?.x||0)+(s ? FX : -FX), z:0, y:0, face:s ? -Math.PI/2 : Math.PI/2 }; }
-  _welt(){ weltBau(this, { farben:['#ffd23f',...DF], nebel:'#3a1c52', himmel:{ oben:'#120a3a', mitte:'#6a2a8a', glut:'#ffb040', unten:'#2a1048', wolken:'#ffb07a' }, licht:{ oben:'#fff0e0', unten:'#7a40b8', hemi:1.5, stark:2.3, bereich:44, von:[-10,22,12] }, stadt:{ innen:90 } }); }
+  _welt(){ weltBau(this, { welt:'mars', weltFarben:{ tief:-15, innen:40 }, farben:['#ffd23f',...DF], nebel:'#e89a78', himmel:{ oben:'#5a2a6a', mitte:'#d8705a', glut:'#ffd8a0', unten:'#a8503a', wolken:'#ffc8a0', sterne:0.35, sonne:{ d:[0.25,0.3,-1], r:0.09, farbe:'#fff4d8', farbe2:'#ffe0a8' } }, licht:{ oben:'#fff0e0', unten:'#b86048', hemi:1.7, sonne:'#fff0d0', stark:2.5, bereich:44, von:[-10,22,12] } }); }
   hudBau(H){ const e = document.createElement('div'); e.className = 'dz bs-klick'; [0,1,2,3].forEach(i=>{ const b = document.createElement('button'); b.textContent = PF[i]; b.addEventListener('pointerdown',ev=>{ ev.preventDefault(); const p = this._me(); if(p && this.phase==='play') this._pf(p,i); }); e.append(b); }); H.extra.append(e); this.dz = e; }
   statistik(){ return { treffer:0, falle:0, best:9999 }; }
   auszeichnungen(){ return [ { title:'Schnellste Hand', stat:'treffer', min:3, text:v=>`${v} Schüsse waren schneller` }, { title:'Nervös', stat:'falle', min:2, text:v=>`${v}× zu früh gedrückt` } ]; }

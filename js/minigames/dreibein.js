@@ -9,7 +9,7 @@ import { weltBau, Sammler, rennLeiste, weltMit } from './welt.js';
 import { mitTeams, leibchen, TEAM } from './teams.js';
 
 export const INFO = {
-  id:'dreibein', name:'Dreibein-Lauf', kategorie:'3 gegen 3', spieler:[2,8], ort:'Neonboulevard', akzent:'#ffb0e0', musik:'dreibein', runden:3,
+  id:'dreibein', name:'Dreibein-Lauf', kategorie:'3 gegen 3', spieler:[2,8], ort:'Strandpromenade', akzent:'#ffb0e0', musik:'dreibein', runden:3,
   regeln:'Ihr seid zusammengebunden! Drückt alle gleichzeitig dieselbe Taste, sonst fallt ihr hin.',
   handy:{ stick:false, t:[['A',-1],['D',1],['W',2]] }, springen:false, geist:null, stupsen:false, freieMaus:true, tod:-1e9, keinFall:true, flug:{ r:24, h:12, blick:1 }, nachlauf:3,
   hilfe:'Drück die Taste, die über eurer Bahn leuchtet: A, D oder W. Alle gleichzeitig!', rundenText:'Jede Runde ist die Strecke länger und bunter.', eigeneTasten:[['A / D','linker, rechter Fuß'],['W','über die Hürde'],['Pfeile','Spieler 2']],
@@ -21,7 +21,7 @@ export class ThreeLegged extends mitTeams(Schiene) {
   constructor(o){ super(o, INFO); this.R = 14; this.g = []; this._welt(); }
   mitte(){ return { x:0, y:1, z:12, r:13 }; }
   _welt(){
-    weltBau(this, { farben:['#ffb0e0',TEAM[0].f,'#ffd23f'], nebel:'#3a2470', himmel:{ oben:'#140e4a', mitte:'#5a34a8', glut:'#ff8ac0', unten:'#24145c', wolken:'#ff9ad8' }, licht:{ oben:'#fff0ff', unten:'#7a50c8', hemi:1.7, stark:2.3, bereich:22, von:[-10,24,-8] }, stadt:{ innen:60, haus:['#1c1450','#321a5c'], dunst:'#54349a' } });
+    weltBau(this, { welt:'strand', weltFarben:{ y:-11, wasser:'#2a4a9a', wasser2:'#6a5ac0', spiegel:'#ffb08a', sonne:'#ffd090', licht:[1,1,5], dunst:'#ffa88a' }, farben:['#ffb0e0',TEAM[0].f,'#ffd23f'], nebel:'#ffa88a', dichte:0.0018, himmel:{ oben:'#2a2a8a', mitte:'#c85a9a', glut:'#ffc870', unten:'#e8806a', wolken:'#ffd0b0', sterne:0.4, glutH:5, sonne:{ d:[0.12,0.13,1], r:0.15, farbe:'#fff0b0', farbe2:'#ff6a6a', streifen:true } }, licht:{ oben:'#fff0f4', unten:'#b06aa8', hemi:1.8, sonne:'#ffe0c0', stark:2.4, bereich:22, von:[-10,24,-8] } });
     this.tafel_ = [0,1].map(t=>{ const g = new THREE.Group(), s = schild(2.1,2.1,'A','#4fe3ff',{ hell:0.95 }), l = [0,1,2].map(i=>{ const k = schild(0.95,0.95,'','#ffffff',{ hell:0.9 }); k.position.set(1.75+i*1.05,-0.45,0); return k; }); g.add(s,...l); g.userData = { s, l }; this.buehne.add(g); return g; });
     this.band = Array.from({ length:7 },()=>{ const m = new THREE.Mesh(new THREE.TorusGeometry(0.34,0.07,8,24).rotateX(Math.PI/2),neon('#ffffff',1.8)); m.scale.set(1.5,1,1); m.visible = false; this.buehne.add(m); return m; });
   }

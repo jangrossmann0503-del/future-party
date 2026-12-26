@@ -1,4 +1,4 @@
-// Minispiel „Neon-Hockey“ (1 gegen 1, 2–8 Spieler, Idee von Claude): Airhockey auf dem Dach, man steht selbst auf dem Schieber. Alle Paare spielen gleichzeitig.
+// Minispiel „Neon-Hockey“ (1 gegen 1, 2–8 Spieler, Idee von Claude): Airhockey im Orbit, man steht selbst auf dem Schieber. Alle Paare spielen gleichzeitig.
 import * as THREE from 'three';
 import { klemm, hyp, eingabe } from './basis.js';
 import { Schiene, zu } from './schiene.js';
@@ -7,7 +7,7 @@ import { weltBau, Sammler } from './welt.js';
 import { mitPaaren, DF } from './duelle.js';
 
 export const INFO = {
-  id:'hockey', name:'Neon-Hockey', kategorie:'1 gegen 1', spieler:[2,8], ort:'Neonhalle', akzent:'#4fe3ff', musik:'hockey', runden:3, abstand:17, bis:5, zeit:75,
+  id:'hockey', name:'Neon-Hockey', kategorie:'1 gegen 1', spieler:[2,8], ort:'Orbitalhalle', akzent:'#4fe3ff', musik:'hockey', runden:3, abstand:17, bis:5, zeit:75,
   regeln:'Schieb die Scheibe ins Tor deines Gegners. Wer zuerst fünf Tore hat, gewinnt das Duell.',
   handy:{ stick:true, t:[['SCHLAG',0]] }, springen:false, geist:null, stupsen:false, freieMaus:true, tod:-1e9, keinFall:true, tasten:{ d:'Schmettern' }, cd:1.1, flug:{ r:26, h:10, blick:0 },
   hilfe:'WASD: gleiten · Leertaste: Schmettern', rundenText:'Jede Runde ein neuer Gegner. In Runde 3 sind zwei Scheiben im Spiel!', eigeneTasten:[['WASD','Gleiten'],['Leertaste / Linksklick','Schmettern'],['Pfeile + Enter','Spieler 2']],
@@ -19,7 +19,7 @@ export class NeonHockey extends mitPaaren(Schiene) {
   constructor(o){ super(o, INFO); this.R = 18; this.weiterDanach = true; this._welt(); }
   mitte(){ return { x:this._schau()?.x || 0, y:0, z:0, r:12 }; }
   paarPlatz(q, s){ return { x:q?.x||0, z:s ? -HZ+2 : HZ-2, y:0.24, face:s ? 0 : Math.PI }; }
-  _welt(){ weltBau(this, { farben:['#4fe3ff',...DF], nebel:'#141a5a', himmel:{ oben:'#060a34', mitte:'#22309a', glut:'#4fe3ff', unten:'#0e164a' }, licht:{ oben:'#e8f4ff', unten:'#4a4ac8', hemi:1.5, stark:2, bereich:36, von:[-8,24,12] }, stadt:{ innen:86 } });
+  _welt(){ weltBau(this, { welt:'orbit', weltFarben:{ planet:[-120,-250,-150] }, farben:['#4fe3ff',...DF], nebel:'#080c2a', himmel:{ oben:'#02030f', mitte:'#070a26', glut:'#141c58', unten:'#03040f', glutH:5, wolken:'#2a2a7a' }, dichte:0.0008, licht:{ oben:'#e8f4ff', unten:'#4a4ac8', hemi:1.5, stark:2, bereich:36, von:[-8,24,12] } });
     const g = fuege([teil(new THREE.CylinderGeometry(PR,PR+0.05,0.2,36),'#ffffff',mat4(0,0.12,0)),teil(new THREE.CylinderGeometry(PR-0.12,PR-0.12,0.03,32),'#2a3070',mat4(0,0.235,0))]); this.sg = g; this.rg_ = new THREE.TorusGeometry(PR,0.06,8,40).rotateX(Math.PI/2); this.pg = fuege([teil(new THREE.CylinderGeometry(SR,SR,0.16,32),'#ffffff',mat4(0,0.1,0)),teil(new THREE.CylinderGeometry(SR*0.62,SR*0.62,0.02,28),'#2a2050',mat4(0,0.19,0))]); }
   statistik(){ return { tore:0, schmetter:0 }; }
   auszeichnungen(){ return [ { title:'Torjäger', stat:'tore', min:4, text:v=>`${v} Tore geschossen` }, { title:'Schmetterling', stat:'schmetter', min:8, text:v=>`${v}× geschmettert` } ]; }
@@ -59,6 +59,6 @@ export class NeonHockey extends mitPaaren(Schiene) {
   figur(p){ const a = p.a; if(!a) return; p.body.rotation.x = klemm(a.vz*0.02,-0.25,0.25)*(a.seite ? 1 : -1); p.body.rotation.z = klemm(a.vx*0.02,-0.25,0.25)*(a.seite ? -1 : 1); }
   optik(dt){ this.weltTick(dt); this._dlNeu(); for(const q of this.paare){ q.d.forEach((a,s)=>{ q.sch[s].position.set(a.x,0,a.z); if(a.rob) a.rob.position.set(a.x,0.24,a.z); }); for(const b of q.b){ if(b.neu){ b.neu = false; b.h = []; } const y = b.w>0 ? 2.6*Math.max(0,b.w-0.2) : 0; b.o.position.set(q.x+b.x,y,b.z); b.h.unshift([b.x,b.z]); if(b.h.length>15) b.h.pop(); b.sp.forEach((m,k)=>{ const h = b.h[Math.min(b.h.length-1,(k+1)*2)]; m.visible = !!h && b.w<=0; if(h) m.position.set(q.x+h[0],0.03+k*0.001,h[1]); }); } } this.uhr(this.phase==='play' ? INFO.zeit-this.spiel : null,INFO.zeit); }
   statusText(me){ return me?.q?.zu && this.phase==='play' ? 'Du schaust zu' : 'Erster mit 5 Toren'; }
-  kamera(dt, cam){ const q = this._schau(), me = this._me(); if(!q) return true; const a = Math.max(1,1.5/cam.aspect); this._cx = zu(this._cx??q.x,q.x,5,dt); this._fov(cam,46); if(this.zweiMenschen()){ const g = me.q===this.players.find(p=>p.m.human===1)?.q; const w = g ? 1 : 2.1; cam.position.set((g ? this._cx : 0)+9.5*w*a,15*w*a,0); cam.lookAt((g ? this._cx : 0)-0.4,0,0); return true; }
-    const s = me?.q===q && me.a.seite ? -1 : 1, e = this.phase==='end' ? 1 : 0; this._e = zu(this._e||0,e,2.4,dt); const w = q.d[q.sieger??0], k = this._e, wv = w.seite ? -1 : 1; cam.position.set(this._cx*(1-k)+(w.x+1.4)*k,(14.4*a)*(1-k)+2.6*k,s*(14*a)*(1-k)+(w.z-wv*6)*k); cam.lookAt(this._cx*(1-k)+w.x*k,0*(1-k)+1.3*k,-s*0.2*(1-k)+w.z*k); return true; }
+  kamera(dt, cam){ const q = this._schau(), me = this._me(); if(!q) return true; const a = Math.max(1,cam.aspect<1 ? 1.02/cam.aspect : 1.5/cam.aspect); this._cx = zu(this._cx??q.x,q.x,5,dt); this._fov(cam,46); if(this.zweiMenschen()){ const g = me.q===this.players.find(p=>p.m.human===1)?.q; const w = g ? 1 : 2.1; cam.position.set((g ? this._cx : 0)+9.5*w*a,15*w*a,0); cam.lookAt((g ? this._cx : 0)-0.4,0,0); return true; }
+    const s = me?.q===q && me.a.seite ? -1 : 1, e = this.phase==='end' ? 1 : 0; this._e = zu(this._e||0,e,2.4,dt); const w = q.d[q.sieger??0], k = this._e, wv = w.seite ? -1 : 1; cam.position.set(this._cx*(1-k)+(w.x+1.4)*k,(14.4*a)*(1-k)+2.6*k,s*(14*a)*(1-k)+(w.z-wv*6)*k); cam.lookAt(this._cx*(1-k)+w.x*k,0*(1-k)+1.3*k,-s*0.6*(1-k)+w.z*k); return true; }
 }

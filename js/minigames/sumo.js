@@ -7,7 +7,7 @@ import { weltBau, Sammler } from './welt.js';
 import { mitPaaren, DF } from './duelle.js';
 
 export const INFO = {
-  id:'sumo', name:'Kugel-Sumo', kategorie:'1 gegen 1', spieler:[2,8], ort:'Schwebescheibe', akzent:'#ff9a4a', musik:'sumo', runden:3, abstand:23, bis:3, zeit:80,
+  id:'sumo', name:'Kugel-Sumo', kategorie:'1 gegen 1', spieler:[2,8], ort:'Ozeanscheibe', akzent:'#ff9a4a', musik:'sumo', runden:3, abstand:23, bis:3, zeit:80,
   regeln:'Ramm deinen Gegner von der Scheibe. Wer zuerst drei Treffer hat, gewinnt das Duell.',
   handy:{ stick:true, t:[['RAMMEN',0]] }, springen:false, geist:null, stupsen:false, freieMaus:true, tod:-1e9, keinFall:true, tasten:{ d:'Rammen' }, cd:2, flug:{ r:28, h:10, blick:0 },
   hilfe:'WASD: rollen · Leertaste: Rammen', rundenText:'Jede Runde ein neuer Gegner. Ab Runde 2 stehen Prallpilze im Weg.', eigeneTasten:[['WASD','Rollen'],['Leertaste / Linksklick','Rammen'],['Pfeile + Enter','Spieler 2']],
@@ -19,7 +19,7 @@ export class BallSumo extends mitPaaren(Schiene) {
   constructor(o){ super(o, INFO); this.R = 18; this.weiterDanach = true; this._welt(); }
   mitte(){ return { x:this._schau()?.x || 0, y:0, z:0, r:12 }; }
   paarPlatz(q, s){ return { x:q?.x||0, z:s ? -4 : 4, y:0.25, face:s ? 0 : Math.PI }; }
-  _welt(){ weltBau(this, { farben:['#ff9a4a',...DF], nebel:'#42204e', himmel:{ oben:'#180e40', mitte:'#8a3a6a', glut:'#ffb060', unten:'#34163e', wolken:'#ffb48a' }, licht:{ oben:'#fff0e0', unten:'#8a48a8', hemi:1.6, sonne:'#ffe8c8', stark:2.4, bereich:44, von:[-10,24,10] }, stadt:{ innen:92, haus:['#26184e','#40205a'], dunst:'#6a3470' } }); this.kg = new THREE.SphereGeometry(KR,36,24); this.bg = new THREE.TorusGeometry(KR*1.005,0.035,8,64); }
+  _welt(){ weltBau(this, { welt:'strand', weltFarben:{ y:-26, innen:66 }, farben:['#ff9a4a',...DF], nebel:'#bfeaff', himmel:{ oben:'#1f6ad8', mitte:'#5fb8f4', glut:'#fff0c8', unten:'#7ad8ec', wolken:'#ffffff', sterne:0, sonne:{ d:[-0.45,0.35,-0.8], r:0.08, farbe:'#fffbe0', farbe2:'#ffe89a' } }, licht:{ oben:'#ffffff', unten:'#5ab8c8', hemi:1.8, sonne:'#fff4dc', stark:2.6, bereich:44, von:[-10,24,10] } }); this.kg = new THREE.SphereGeometry(KR,36,24); this.bg = new THREE.TorusGeometry(KR*1.005,0.035,8,64); }
   statistik(){ return { raus:0, ramm:0 }; }
   auszeichnungen(){ return [ { title:'Yokozuna', stat:'raus', min:3, text:v=>`${v}× den Gegner rausgeworfen` }, { title:'Rammbock', stat:'ramm', min:6, text:v=>`${v}× gerammt` } ]; }
   aufbau(){ const n = this._p.length; if(this._bn===n) return; this._bn = n; this.bau?.traverse(o=>o.geometry?.dispose()); this.bau?.removeFromParent(); const S = new Sammler(); for(let i=0;i<n;i++){ const x = this.mitteX(i); S.rohr(x,-14,0,0.9,11,'#4a2a78',1.6,24).glut(new THREE.TorusGeometry(1.8,0.12,8,40).rotateX(Math.PI/2),'#ff9a4a',mat4(x,-3.2,0),2.4); } this.bau = S.netz(); this.world.add(this.bau); }
@@ -47,7 +47,7 @@ export class BallSumo extends mitPaaren(Schiene) {
   figur(p){ p.body.scale.setScalar(0.74); }
   optik(dt){ this.weltTick(dt); this._dlNeu(); for(const q of this.paare){ q.sch.scale.set(q.r,1,q.r); q.rand.material.color.set(q.r<R0-0.1 && Math.sin(this.t*8)>0.3 ? '#ff4a5a' : '#ff9a4a').multiplyScalar(2.4); for(const P of q.pilz){ const s = P.b>0 ? 1+Math.sin(P.b*25)*0.22 : 1; P.o.scale.set(s,2-s,s); P.o.visible = true; P.o.position.y = 0; } for(const a of q.d){ const dx = a.x-a.k.position.x, dz = a.z-a.k.position.z, l = hyp(dx,dz); if(l>1e-4 && l<2){ _q.setFromAxisAngle(_a.set(dz/l,0,-dx/l),l/KR); a.k.quaternion.premultiply(_q); } a.k.position.set(a.x,a.y+KR,a.z); a.k.children[0].material.opacity = a.dash>0 ? 0.55 : 0.28; if(a.rob){ a.rob.position.set(a.x,a.y+0.2,a.z); a.rob.scale.setScalar(0.72); if(hyp(a.vx,a.vz)>0.8) a.rob.rotation.y = Math.atan2(a.vx,a.vz); } } } this.uhr(this.phase==='play' ? INFO.zeit-this.spiel : null,INFO.zeit); }
   statusText(me){ return me?.q?.zu && this.phase==='play' ? 'Du schaust zu' : 'Erster mit 3 Treffern'; }
-  kamera(dt, cam){ const q = this._schau(), me = this._me(); if(!q) return true; const a = Math.max(1,1.5/cam.aspect); this._cx = zu(this._cx??q.x,q.x,5,dt); this._fov(cam,46); if(this.zweiMenschen()){ const g = me.q===this.players.find(p=>p.m.human===1)?.q, w = g ? 1 : 2.1, x = g ? this._cx : 0; cam.position.set(x+13*w*a,13*w*a,0); cam.lookAt(x,0,0); return true; }
+  kamera(dt, cam){ const q = this._schau(), me = this._me(); if(!q) return true; const a = Math.max(1,cam.aspect<1 ? 1.15/cam.aspect : 1.5/cam.aspect); this._cx = zu(this._cx??q.x,q.x,5,dt); this._fov(cam,46); if(this.zweiMenschen()){ const g = me.q===this.players.find(p=>p.m.human===1)?.q, w = g ? 1 : 2.1, x = g ? this._cx : 0; cam.position.set(x+13*w*a,13*w*a,0); cam.lookAt(x,0,0); return true; }
     const s = this._s = me?.q===q && me.a.seite ? -1 : 1, e = this.phase==='end' && q.sieger!=null, w = q.d[q.sieger??0]; this._e = zu(this._e||0,e ? 1 : 0,2.4,dt); const k = this._e, A = q.d[me?.q===q ? me.a.seite : 0]; this._mz = zu(this._mz??0,klemm(A.z,-5,5)*0.25,3,dt); cam.position.set(this._cx*(1-k)+w.x*k,12*a*(1-k)+3.4*k,s*13.2*a*(1-k)+(w.z+s*7)*k+this._mz*(1-k)); cam.lookAt(this._cx*(1-k)+w.x*k,0*(1-k)+1.1*k,-s*0.3*(1-k)+w.z*k); return true; }
 }
 const _q = new THREE.Quaternion(), _a = new THREE.Vector3();
