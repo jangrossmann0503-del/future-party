@@ -579,3 +579,5 @@ body:has(.mg-banner:not(.hidden)) .nx-bub:not(.raus){opacity:.25!important}
 @keyframes mixHoch{from{opacity:0;transform:translateY(70px)}}
 @keyframes mixFall{0%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0;transform:translateY(360px) rotate(720deg)}}
 @media(max-height:620px){#mixPodium img{width:58px;height:58px}#mixPodium .p1 img{width:74px;height:74px}#mixPodium span,#mixPodium .p2 span{height:26px;font-size:17px}#mixPodium .p1 span{height:38px;font-size:22px}}
+/* Handy quer: die Rollenkarte der Teamspiele rückt oben links in die Ecke, damit die Mitte frei bleibt */
+@media(max-height:480px){.mg .rk{left:12px!important;right:auto!important;margin:0!important;top:10px!important;bottom:auto!important;transform:none!important;width:auto!important;max-width:186px!important;padding:6px 12px!important;border-radius:13px!important} .mg .rk b{font-size:14px!important} .mg .rk span{font-size:11px!important;line-height:1.25}}
