@@ -105,6 +105,14 @@ export const MINISPIELE = [
   { id:'panzer', name:'Prallpanzer', min:2, max:8, text:'Panzerduell im Labyrinth. Die Kugeln prallen ab!',
     lade:()=>import('./panzer.js').then(m=>m.BounceTanks), ausblenden:g=>[kulisse(g)] },
 ];
+/** Gruppen der Spielauswahl, sortiert wie in Jans Liste. Was in keiner Teamgruppe steht, ist „Alle gegen alle“. */
+const TEAMGROESSE = {
+  1:['hockey','duell','sumo','stapel','panzer'],
+  2:['rhythmus','kochen','huckepack','pilot','pizza','erobern','unterschied','rad'],
+  3:['kanonen','dreibein','fussball'],
+};
+export const GRUPPEN = [{ id:0, name:'Alle gegen alle' }, { id:1, name:'1 gegen 1' }, { id:2, name:'2 gegen 2' }, { id:3, name:'3 gegen 3' }];
+export const gruppeVon = id => +(Object.keys(TEAMGROESSE).find(k=>TEAMGROESSE[k].includes(id)) || 0);
 /** Pausiert: taucht nirgends auf und wird nie ausgelost, der Code bleibt aber da. Zum Zurückholen die Zeilen nach MINISPIELE verschieben. (Russisch Roulette: Jan, 25.12.2026) */
 export const PAUSIERT = [
   { id:'roulette', name:'Russisch Roulette', min:2, max:8, text:'Renn in eine Kammer der Riesentrommel. Klick heißt Glück, Bumm heißt Abflug.',
