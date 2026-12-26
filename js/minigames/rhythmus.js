@@ -12,7 +12,7 @@ export const INFO = {
   regeln:'Jeder im Team hat eigene Tasten. Drück genau dann, wenn die Note den Ring trifft.',
   handy:{ stick:false, t:[['A',-1],['S',3],['W',2],['D',1]] }, springen:false, geist:null, stupsen:false, freieMaus:true, tod:-1e9, keinFall:true, flug:{ r:24, h:12, blick:3 },
   hilfe:'Spiel deine Spuren: A, S, W, D. Welche dir gehören, steht unten.', rundenText:'Jede Runde ein schnelleres Lied. Die Punkte des Teams zählen.', eigeneTasten:[['A S W D','deine Spuren (steht unten)'],['Pfeile','Spieler 2']],
-  css:'.mg.bs.rhythmus .rk{left:17%!important} @media(max-width:760px){.mg.bs.rhythmus .rk{left:50%!important}}',
+  css:'.mg.bs.rhythmus .rk{left:17%!important} @media(max-height:480px){.mg.bs.rhythmus .rk{left:12px!important}} @media(max-width:760px) and (min-height:481px){.mg.bs.rhythmus .rk{left:50%!important}}',
   anleitung:[ { title:'Deine Tasten', text:'Unten steht, welche Spuren dir gehören. Die anderen spielt dein Team.' }, { title:'Im Takt', text:'Drück, wenn die Note genau im Ring liegt.' }, { title:'Serie', text:'Trefft ihr alle nacheinander, gibt es bis zu vierfache Punkte. Ein Fehler, und sie ist weg.' } ],
 };
 const X = [-1.8,-0.6,0.6,1.8], TA = [-1,3,2,1], NA = ['A','S','W','D'], PF = ['←','↓','↑','→'], F = ['#4fe3ff','#7cff9b','#ffd23f','#ff6ab0'], BX = [-4.4,4.4], VOR = 2.1, LZ = 26, GUT = 0.16, PERF = 0.07, ZZ = 3.2;
