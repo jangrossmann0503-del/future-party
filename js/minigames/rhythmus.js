@@ -11,7 +11,7 @@ export const INFO = {
   id:'rhythmus', name:'Rhythmus', kategorie:'2 gegen 2', spieler:[2,8], ort:'Neonbühne', akzent:'#c78aff', musik:'rhythmus', runden:3,
   regeln:'Jeder im Team hat eigene Tasten. Drück genau dann, wenn die Note den Ring trifft.',
   springen:false, geist:null, stupsen:false, freieMaus:true, tod:-1e9, keinFall:true, flug:{ r:24, h:12, blick:3 },
-  hilfe:'Spiel deine Farben: A, S, D, F. Welche dir gehören, steht unten.', rundenText:'Jede Runde ein schnelleres Lied. Die Punkte des Teams zählen.', eigeneTasten:[['A S W D','deine Spuren (steht unten)'],['Pfeile','Spieler 2']],
+  hilfe:'Spiel deine Spuren: A, S, W, D. Welche dir gehören, steht unten.', rundenText:'Jede Runde ein schnelleres Lied. Die Punkte des Teams zählen.', eigeneTasten:[['A S W D','deine Spuren (steht unten)'],['Pfeile','Spieler 2']],
   css:'.mg.bs.rhythmus .rk{left:17%!important}',
   anleitung:[ { title:'Deine Tasten', text:'Unten steht, welche Spuren dir gehören. Die anderen spielt dein Team.' }, { title:'Im Takt', text:'Drück, wenn die Note genau im Ring liegt.' }, { title:'Serie', text:'Trefft ihr alle nacheinander, gibt es bis zu vierfache Punkte. Ein Fehler, und sie ist weg.' } ],
 };
