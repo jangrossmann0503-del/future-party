@@ -64,6 +64,8 @@ export const MINISPIELE = [
     lade:()=>import('./parkour.js').then(m=>m.Parkour), ausblenden:g=>[kulisse(g)] },
   { id:'memory', name:'Memory', min:2, max:8, text:'Muster einprägen und nachtippen. Und dann dreht sich auch noch die Wand!',
     lade:()=>import('./memory.js').then(m=>m.PatternMemory), ausblenden:g=>[kulisse(g)] },
+  { id:'draht', name:'Heißer Draht', min:2, max:8, text:'Führ deine Kugel durchs Labyrinth. Berührst du die Wand, macht es bzzt!',
+    lade:()=>import('./draht.js').then(m=>m.HotWire), ausblenden:g=>[kulisse(g)] },
 ];
 /** Pausiert: taucht nirgends auf und wird nie ausgelost, der Code bleibt aber da. Zum Zurückholen die Zeilen nach MINISPIELE verschieben. (Russisch Roulette: Jan, 25.12.2026) */
 export const PAUSIERT = [
