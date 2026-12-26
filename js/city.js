@@ -178,7 +178,7 @@ export function buildCity(scene, opts={}){
   group.add(beacons);
 
   // Hologramm-Werbetafeln
-  const boards = [['PARTY!', '#4fe3ff','#ff5fa2'],['2099','#ffd23f','#ff8a3d'],['FUTURE','#7cff6b','#4fe3ff'],['NEO','#b18cff','#ff5fa2']];
+  const boards = [['PARTY!', '#4fe3ff','#ff5fa2'],['2099','#ffd23f','#ff8a3d'],['BLAME','#7cff6b','#4fe3ff'],['NEO','#b18cff','#ff5fa2']];
   boards.forEach(([t,a,b],i)=>{
     const tex = billboardTexture(t,a,b);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(48,24), new THREE.MeshBasicMaterial({map:tex, transparent:true, side:THREE.DoubleSide, color:new THREE.Color(1.6,1.6,1.6), blending:THREE.AdditiveBlending, depthWrite:false}));

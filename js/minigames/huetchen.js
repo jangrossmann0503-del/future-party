@@ -249,7 +249,7 @@ function buildWorld(){
     tafelMat.map = canvasTex(1024, 208, (g,w,h)=>{ g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 88px ${FONT}`; g.shadowColor = '#ffb35c'; g.shadowBlur = 20; g.fillStyle = '#ffe9c4'; g.fillText(gross, w/2, h*0.4); g.shadowBlur = 0; g.font = '700 38px Rubik, Arial, sans-serif'; g.fillStyle = farbe; g.fillText(klein, w/2, h*0.81); });
     tafelMat.needsUpdate = true;
   }
-  schrift('GUESS THE BALL', 'Future Party · Neustadt 2099', '#59d8ff');
+  schrift('GUESS THE BALL', 'Blame Your Friends · Neustadt 2099', '#59d8ff');
 
   // Scheinwerferkegel auf die Bühne, langsam schwenkend
   const kegelMat = new THREE.ShaderMaterial({ transparent:true, depthWrite:false, side:THREE.DoubleSide, blending:THREE.AdditiveBlending, uniforms:{ uTint:{value:licht} }, vertexShader:`varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vUv=uv; vN=normalMatrix*normal; vec4 m=modelViewMatrix*vec4(position,1.); vV=-m.xyz; gl_Position=projectionMatrix*m; }`,

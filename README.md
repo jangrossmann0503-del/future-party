@@ -1,4 +1,4 @@
-# Future Party (Prototyp)
+# Blame Your Friends (Prototyp)
 
 Futuristische 3D-Lobby für das Partyspiel. Reines HTML/JavaScript mit three.js (r187, liegt in `vendor/`).
 

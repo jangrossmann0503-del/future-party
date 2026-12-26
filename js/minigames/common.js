@@ -1,4 +1,4 @@
-// Gemeinsame Bausteine für alle Minispiele von Future Party:
+// Gemeinsame Bausteine für alle Minispiele von Blame Your Friends:
 //   showIntro()   – Titelbildschirm mit Regeln, Steuerung, Bereit-Knöpfen und einheitlichem Countdown
 //   showPodium()  – Siegerehrung auf eigener Show-Bühne: Treppchen, Krone, Konfetti, Ergebniskarte mit Sparks und Auszeichnungen
 //   createYouMarker() – Pfeil über der eigenen Figur
@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { createCharacter } from '../characters.js';
 import { gemeinsameLautstaerke, serieEintragen, zeitlupeAus } from './neu.js';
 import { netzLauf, befehl, nurAnzeige } from './netz.js';
+import { KURZ } from './kurz.js';
 
 // ---------- Sparks (die Währung) ----------
 /** Kleines Bild des Spark, gleiche Zeichnung wie bilder/spark.svg; hier fest drin, damit die Einzelseiten es auch haben */
@@ -128,6 +129,24 @@ const CSS = `
 @keyframes mgcStep{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 .mgc-keys{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;font-size:13px;color:#c8d2f0}
 .mgc-keys kbd{font:700 12px Rubik,sans-serif;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-bottom-width:3px;border-radius:7px;padding:2px 7px;margin-right:5px;color:#fff}
+.mgc-kurz{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);width:min(94vw,960px);gap:0;text-align:left;border-radius:28px;overflow:hidden;background:rgba(12,16,42,.92);border:2px solid color-mix(in srgb,var(--a) 60%,transparent);box-shadow:0 24px 80px rgba(0,0,0,.5),0 0 60px color-mix(in srgb,var(--a) 28%,transparent);animation:mgcKarte .5s cubic-bezier(.2,1.3,.4,1)}
+@keyframes mgcKarte{from{transform:translateY(30px) scale(.94);opacity:0}}
+.mgc-foto{position:relative;min-height:340px;overflow:hidden;background:color-mix(in srgb,var(--a) 40%,#10143a)} .mgc-foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:mgcFoto 9s ease-in-out infinite alternate} @keyframes mgcFoto{from{transform:scale(1.02)}to{transform:scale(1.14)}}
+.mgc-foto::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(8,10,30,.9),transparent 55%)}
+.mgc-foto h1{position:absolute;left:22px;right:16px;bottom:18px;z-index:1;margin:0;font:900 clamp(24px,3.6vw,42px)/1.05 Unbounded,Rubik,sans-serif;color:#fff;text-shadow:0 3px 18px rgba(0,0,0,.6);text-wrap:balance;hyphens:auto;overflow-wrap:break-word}
+.mgc-marken{position:absolute;left:16px;top:16px;z-index:1;display:flex;flex-wrap:wrap;gap:6px} .mgc-marken span{padding:5px 11px;border-radius:99px;background:rgba(8,10,30,.78);font:700 13px Rubik,sans-serif;color:#fff}
+.mgc-was{padding:24px 26px 22px;display:grid;gap:18px;align-content:center}
+.mgc-ziel{margin:0;font:900 clamp(20px,2.7vw,30px)/1.2 Unbounded,Rubik,sans-serif;color:#fff;text-wrap:balance}
+.mgc-zusatz{margin:-8px 0 0;font:700 15px Rubik,sans-serif;color:var(--a)}
+.mgc-tipps{display:grid;gap:8px} .mgc-tipps div{display:flex;align-items:center;gap:12px;font:600 18px/1.2 Rubik,sans-serif;color:#eef2ff;opacity:0;animation:mgcStep .4s forwards} .mgc-tipps i{flex:none;width:42px;height:42px;display:grid;place-items:center;border-radius:13px;font-size:23px;font-style:normal;background:color-mix(in srgb,var(--a) 24%,rgba(255,255,255,.08))}
+.mgc-caps{display:flex;flex-wrap:wrap;gap:12px 18px;padding-top:16px;border-top:1px solid rgba(255,255,255,.14)} .mgc-cap{display:grid;justify-items:center;align-content:end;gap:6px;font:600 14px Rubik,sans-serif;color:#dfe6ff}
+.mgc-cap>span{display:flex;gap:3px;align-items:flex-end;min-height:44px} .mgc-cap kbd{box-sizing:border-box;min-width:30px;height:30px;padding:0 8px;display:grid;place-items:center;border-radius:8px;background:linear-gradient(#fff,#d5dcf4);color:#141a3c;font:900 14px Rubik,sans-serif;box-shadow:0 3px 0 #8390c0} .mgc-cap kbd.lang{min-width:92px}
+.mgc-wasd{display:grid;grid-template-columns:repeat(3,22px);gap:3px} .mgc-wasd kbd{min-width:0;width:22px;height:21px;padding:0;font-size:11px;border-radius:6px;box-shadow:0 2px 0 #8390c0} .mgc-wasd kbd:first-child{grid-column:2} .mgc-wasd kbd:nth-child(2){grid-column:1}
+.mgc-cap svg{height:44px;width:auto;display:block} .mgc-zwei{font:600 13px Rubik,sans-serif;color:#c8d2f0}
+@media (max-width:640px){.mgc-kurz{grid-template-columns:1fr} .mgc-foto{min-height:150px} .mgc-was{padding:16px;gap:12px}}
+@media (max-height:520px) and (min-width:641px){.mgc-box{gap:8px} .mgc-foto{min-height:220px} .mgc-was{padding:12px 18px;gap:9px} .mgc-ziel{font-size:19px} .mgc-tipps{gap:4px} .mgc-tipps div{font-size:15px} .mgc-tipps i{width:30px;height:30px;font-size:17px;border-radius:9px} .mgc-caps{padding-top:8px;gap:6px 14px} .mgc-cap{font-size:12px;gap:3px} .mgc-foto h1{font-size:24px}}
+@media (min-width:1500px) and (min-height:820px){.mgc-kurz{zoom:1.22}}
+@media (prefers-reduced-motion:reduce){.mgc-foto img{animation:none}}
 .mgc-ready{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 .mgc-ready button{min-height:48px;min-width:170px;padding:0 18px;border-radius:14px;border:2px solid var(--c);background:rgba(16,22,48,.9);color:#fff;font:700 15px Rubik,sans-serif;cursor:pointer}
 .mgc-ready button small{display:block;font-weight:500;font-size:11px;opacity:.75}
@@ -204,6 +223,22 @@ function root(){
 const el = (tag, cls, text)=>{ const e = document.createElement(tag); if(cls) e.className = cls; if(text!=null) e.textContent = text; return e; };
 
 // ---------- Intro ----------
+/** Zeichnet eine Taste oder Maus für die Kurzerklärung (Kürzel siehe kurz.js) */
+function kappe(k){
+  const s = el('span'), kbd = (t,c)=>{ const e = el('kbd',c,t); s.append(e); return e; };
+  if(k==='WASD'){ const g = el('div','mgc-wasd'); for(const t of 'WASD') g.append(el('kbd',null,t)); s.append(g); }
+  else if(['LMB','RMB','MAUS'].includes(k)){ s.innerHTML = `<svg viewBox="0 0 34 48" aria-hidden="true"><rect x="2" y="2" width="30" height="44" rx="15" fill="#fff"/>${k==='LMB' ? '<path d="M16 2.2A14 14 0 0 0 2 17v4h14z" fill="var(--a)"/>' : k==='RMB' ? '<path d="M18 2.2A14 14 0 0 1 32 17v4H18z" fill="var(--a)"/>' : '<path d="M17 25v14M10 32h14M17 25l-3 3M17 25l3 3M17 39l-3-3M17 39l3-3M10 32l3-3M10 32l3 3M24 32l-3-3M24 32l-3 3" stroke="#3a4478" stroke-width="2" stroke-linecap="round" fill="none"/>'}<path d="M2 21h30M17 2v19" stroke="#8390c0" stroke-width="1.6"/><rect x="2" y="2" width="30" height="44" rx="15" fill="none" stroke="#8390c0" stroke-width="2"/></svg>`; s.setAttribute('role','img'); s.setAttribute('aria-label',{ LMB:'Linksklick', RMB:'Rechtsklick', MAUS:'Maus bewegen' }[k]); }
+  else if(k==='LEER') kbd('Leertaste','lang'); else if(k==='LEER LEER') kbd('2× Leertaste','lang'); else if(k==='SHIFT') kbd('Shift ⇧','lang'); else if(k==='0-9') kbd('0 – 9'); else if(/^[A-Z]{2}$/.test(k)) for(const t of k) kbd(t); else kbd(k); return s;
+}
+/** Die Karte vor dem Spiel: Bild, ein Satz, kurze Tipps, Tasten */
+function kurzKarte(K, info, touch){
+  const k = info.rolle && K.rolle || K, c = el('div','mgc-kurz'), f = el('div','mgc-foto'), b = document.createElement('img'), w = el('div','mgc-was'), m = el('div','mgc-marken'); b.src = `bilder/minispiele/${helfer.spiel.id}.webp`; b.alt = ''; b.onerror = ()=>b.remove();
+  for(const t of [helfer.spiel.gruppe, info.runden>1 && `${info.runden} Runden`]) if(t) m.append(el('span',null,t)); f.append(b,m,el('h1',null,info.title)); w.append(el('p','mgc-ziel',k.ziel)); if(info.zusatz) w.append(el('p','mgc-zusatz',info.zusatz));
+  const T = el('div','mgc-tipps'); k.tipps.forEach(([i,t],n)=>{ const d = el('div'); d.style.animationDelay = 0.25+n*0.12+'s'; d.append(el('i',null,i),el('span',null,t)); T.append(d); }); w.append(T);
+  const C = el('div','mgc-caps'); if(touch) (info.touchControls||[]).forEach(([a,t])=>{ const d = el('div','mgc-cap'); d.append(kappe(a),el('b',null,t)); C.append(d); }); else k.tasten.forEach(([a,t])=>{ const d = el('div','mgc-cap'); d.append(kappe(a),el('b',null,t)); C.append(d); }); if(C.children.length) w.append(C);
+  if(!touch && info.humans?.some(h=>h.set===1)){ const l = (info.controls||[]).filter(([,t])=>/ 2$/.test(t)).map(([a,t])=>t==='Spieler 2' ? a : `${a} ${t.replace(/ 2$/,'')}`); if(l.length) w.append(el('div','mgc-zwei','Spieler 2: '+l.join(' · '))); }
+  c.append(f,w); return c;
+}
 /**
  * Titelbildschirm + Bereit + Countdown. Gibt ein Promise zurück, das bei „Los!“ erfüllt wird.
  * info: { title, tagline, accent, rules:[{title,text}] oder [text], controls:[[taste, text]], humans:[{name,color,set}],
@@ -219,7 +254,8 @@ export function showIntro(info){
   const r = root(); r.style.setProperty('--a', accent);
   const wrap = el('div', 'mgc-intro'); r.append(wrap);
   const box = el('div', 'mgc-box'); wrap.append(box);
-  box.append(el('h1', 'mgc-title', info.title||'Minispiel'));
+  const touch = matchMedia('(pointer:coarse)').matches, K = !schnell && KURZ[helfer.spiel?.id]; if(K){ box.style.width = 'min(94vw,960px)'; box.append(kurzKarte(K,info,touch)); info = { ...info, tagline:null, rules:null, controls:null, touchControls:null }; }
+  else box.append(el('h1', 'mgc-title', info.title||'Minispiel'));
   if(info.tagline) box.append(el('p', 'mgc-tag', info.tagline));
   if(info.rules?.length){
     const steps = el('div', 'mgc-steps');
@@ -230,7 +266,6 @@ export function showIntro(info){
     });
     box.append(steps);
   }
-  const touch = matchMedia('(pointer:coarse)').matches;
   const ctrl = touch ? (info.touchControls||[]) : (info.controls||[]);
   if(ctrl.length){
     const k = el('div', 'mgc-keys');

@@ -317,7 +317,7 @@ export class BuzzerShot {
     this._abort = new AbortController();
     const humans = this.players.filter(p=>p.m.human!=null).map(p=>({ name:p.m.name, color:p.m.color, set:p.m.human }));
     showIntro({
-      title:'Buzzer Shot', tagline:runden>1 ? `${runden} Runden · die kleinste Abweichung insgesamt gewinnt` : 'Triff die Zielzeit. Wer am nächsten dran ist, gewinnt', accent:'#ff6b7a',
+      runden, title:'Buzzer Shot', tagline:runden>1 ? `${runden} Runden · die kleinste Abweichung insgesamt gewinnt` : 'Triff die Zielzeit. Wer am nächsten dran ist, gewinnt', accent:'#ff6b7a',
       rules:[
         { title:'🎯 Zielzeit', text:`Eine zufällige Zeit zwischen ${ZIEL_MIN} und ${ZIEL_MAX} Sekunden wird ausgelost.` },
         { title:'🙈 Timer weg', text:'Nach ein paar Sekunden verschwindet die Anzeige. Zähl im Kopf weiter!' },

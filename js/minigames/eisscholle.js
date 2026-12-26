@@ -662,7 +662,7 @@ export class IceFloe {
     this._abort = new AbortController();
     const humans = this.players.filter(p=>p.m.human!=null).map(p=>({ name:p.m.name, color:p.m.color, set:p.m.human })), zwei = humans.some(h=>h.set===1);
     showIntro({
-      title:'Ice Punch', accent:'#6fd8ff', signal:this._abort.signal, tagline:'Kältebecken 7 · Alle gegen alle',
+      runden, title:'Ice Punch', accent:'#6fd8ff', signal:this._abort.signal, tagline:'Kältebecken 7 · Alle gegen alle',
       rules:[
         { title:'Schubsen', text:'Stoß die anderen ins Wasser. Es ist rutschig, also rechtzeitig gegenlenken!' },
         { title:'Rot = bricht', text:'Rot leuchtendes Eis bricht gleich weg. Die Scholle wird immer kleiner.' },

@@ -379,12 +379,12 @@ function buildArena(){
 
   // Holo-Tafeln über den anderen Seiten
   const boards = [];
-  ['FUTURE PARTY', 'NEUSTADT 2099', 'NO BRAKES'].forEach((txt,i)=>{
+  ['BLAME YOUR FRIENDS', 'NEUSTADT 2099', 'NO BRAKES'].forEach((txt,i)=>{
     const tex = canvasTex(1024, 256, (g,w,h)=>{
       g.clearRect(0,0,w,h); g.strokeStyle = i===2 ? 'rgba(255,110,200,.9)' : 'rgba(120,240,255,.9)'; g.lineWidth = 8; g.strokeRect(10,10,w-20,h-20);
       g.fillStyle = 'rgba(30,40,110,.35)'; g.fillRect(14,14,w-28,h-28);
-      g.font = '900 112px Unbounded, Rubik, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.shadowColor = i===2 ? '#ff5fc8' : '#4ef2ff'; g.shadowBlur = 30; g.fillStyle = '#e8fdff'; g.fillText(txt, w/2, h/2+6);
+      g.font = `900 ${i ? 112 : 74}px Unbounded, Rubik, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.shadowColor = i===2 ? '#ff5fc8' : '#4ef2ff'; g.shadowBlur = 30; g.fillStyle = '#e8fdff'; g.fillText(txt, w/2, h/2+6, w-70);
     });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(16, 4), new THREE.MeshBasicMaterial({ map:tex, transparent:true, depthWrite:false, side:THREE.DoubleSide, blending:THREE.AdditiveBlending }));
     const a = Math.PI/2 + (i+1)*Math.PI/2;   // die drei Seiten ohne Startbogen

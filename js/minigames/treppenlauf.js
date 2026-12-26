@@ -262,7 +262,7 @@ export class StairRun {
     this._status('Gleich geht’s los …'); this._abort = new AbortController();
     const humans = this.players.filter(p=>p.m.human!=null).map(p=>({ name:p.m.name, color:p.m.color, set:p.m.human })), zwei = humans.some(h=>h.set===1);
     sobald(this.bereitP, ()=>{ if(!this.active || this._abort.signal.aborted) return; return showIntro({
-      title:'Treppenlauf', accent:'#ff8a5c', signal:this._abort.signal, tagline:'Himmelstreppe Neustadt bei Nacht · Alle gegen alle',
+      runden, title:'Treppenlauf', accent:'#ff8a5c', signal:this._abort.signal, tagline:'Himmelstreppe Neustadt bei Nacht · Alle gegen alle',
       rules:[
         { title:'Bleib im Bild', text:'Der Bildschirm läuft die Treppe hoch und wird immer schneller. Wer unten herausfällt, ist raus.' },
         { title:'Rot = Achtung', text:'Drohnen werfen Sachen herunter. Rote Stufen zeigen, wo gleich etwas kommt.' },

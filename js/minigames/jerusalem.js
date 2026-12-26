@@ -738,11 +738,11 @@ function buildArena(){
   anim.push((t,dt)=>{ const u = fans.userData; if(beat.cheer+beat.on>0.1) u.jubel(Math.min(1, beat.cheer + beat.on*0.4)); u.tick(t, dt||0); });
 
   // Holo-Werbetafeln draußen
-  const boards = [['NEUSTADT','#3fd0ff'],['FUTURE PARTY','#ff5fa2'],['DISCO 2099','#ffd23f']].map(([txt,col],i)=>{
+  const boards = [['NEUSTADT','#3fd0ff'],['BLAME YOUR FRIENDS','#ff5fa2'],['DISCO 2099','#ffd23f']].map(([txt,col],i)=>{
     const tex = canvasTex(1024, 256, (g,w,h)=>{
       g.strokeStyle = col; g.lineWidth = 10; g.globalAlpha = 0.85; g.beginPath(); g.roundRect(14,14,w-28,h-28,40); g.stroke();
-      g.globalAlpha = 1; g.fillStyle = col; g.font = '900 120px Unbounded, Rubik, Arial Black, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.shadowColor = col; g.shadowBlur = 30; g.fillText(txt, w/2, h/2+6);
+      g.globalAlpha = 1; g.fillStyle = col; g.font = `900 ${txt.length>14 ? 74 : 120}px Unbounded, Rubik, Arial Black, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.shadowColor = col; g.shadowBlur = 30; g.fillText(txt, w/2, h/2+6, w-70);
       g.globalAlpha = 0.18; g.fillStyle = '#fff'; for(let y=0;y<h;y+=8) g.fillRect(0,y,w,2);
     });
     const m = new THREE.MeshBasicMaterial({ map:tex, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide, opacity:0.85 });

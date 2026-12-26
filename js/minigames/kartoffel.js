@@ -773,7 +773,7 @@ export class HotPotato {
     const humans = this.players.filter(p=>p.m.human!=null).map(p=>({ name:p.m.name, color:p.m.color, set:p.m.human }));
     const V0 = this.variant ? VARIANTS[this.variant] : null;
     showIntro({
-      title:'Hot Potato', accent:'#ff7a2a', signal:this._abort.signal,
+      title:'Hot Potato', zusatz:V0 ? `Sonderrunde ${V0.name}: ${V0.text}` : '', accent:'#ff7a2a', signal:this._abort.signal,
       tagline: V0 ? `Sonderrunde: ${V0.name} – ${V0.text}` : 'Reaktor-Arena · Alle gegen alle',
       rules:[
         { title:'Weitergeben', text:'Lauf gegen jemanden, dann hat er die Kartoffel.' },

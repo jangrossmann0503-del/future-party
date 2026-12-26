@@ -64,7 +64,7 @@ function verkehr(u){
   m.frustumCulled = false; m.renderOrder = 1; return m;
 }
 
-const tafelText = [['PARTY!','#4fe3ff','#ff5fa2'],['2099','#ffd23f','#ff8a3d'],['FUTURE','#7cff6b','#4fe3ff'],['HOPP!','#ff7ab8','#b18cff']];
+const tafelText = [['PARTY!','#4fe3ff','#ff5fa2'],['2099','#ffd23f','#ff8a3d'],['BLAME','#7cff6b','#4fe3ff'],['HOPP!','#ff7ab8','#b18cff']];
 export function buildNacht(scene){
   const u = { uT:{ value:0 }, uA:{ value:new THREE.Color('#19d8ff') }, uB:{ value:new THREE.Color('#ff8a1f') }, uDunst:{ value:DUNST } }, group = new THREE.Group(), sky = himmel(u); scene.add(sky, group); group.add(tuerme(u), verkehr(u));
   // Werbe-Hologramme zwischen den Türmen

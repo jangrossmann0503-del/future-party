@@ -1,4 +1,4 @@
-// Future Party – Lobby. Startet Titelbildschirm, baut Szene, steuert Kamera und Oberfläche.
+// Blame Your Friends – Lobby. Startet Titelbildschirm, baut Szene, steuert Kamera und Oberfläche.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';

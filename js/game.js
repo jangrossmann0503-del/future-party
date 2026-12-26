@@ -28,7 +28,7 @@ const $ = id=>document.getElementById(id);
 
 // Sprecher-Zeilen (ElevenLabs, Stimme „Charlie“) mit gemessener Länge in Sekunden
 const LINES = {
-  willkommen:  { file:'01_willkommen',  dur:1.7, text:'Willkommen zur Future Party!' },
+  willkommen:  { file:'01_willkommen',  dur:1.95,text:'Willkommen bei Blame Your Friends!' },
   kuppel:      { file:'02_kuppel',      dur:7.5, text:'Hier, unter der riesigen Glaskuppel, liegt euer Spielbrett. Vier Welten, getrennt von Flüssen und verbunden durch Brücken.' },
   western:     { file:'03_western',     dur:6.2, text:'Im Goldgräber-Canyon herrscht Wildwest-Stimmung: Staub, Kakteen und jede Menge Gold.' },
   grusel:      { file:'04_grusel',      dur:4.6, text:'Im Gruselwald knarzen die Bäume. Und im alten Spukhaus brennt noch Licht.' },

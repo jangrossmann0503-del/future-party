@@ -653,9 +653,9 @@ function buildCourse(len, seed){
   const boards = [];
   for(let i=0;i<4;i++){
     const zz = GOAL_R + 8 + i*(len-8)/3, s = i%2 ? 1 : -1;
-    const txt = ['NEUSTADT 2099','ROT = STOPP','FUTURE PARTY','LAUF!'][i];
+    const txt = ['NEUSTADT 2099','ROT = STOPP','BLAME YOUR FRIENDS','LAUF!'][i];
     const tex = keep(canvasTex(512, 160, (g,W,H)=>{ g.fillStyle='rgba(20,30,80,.55)'; g.fillRect(0,0,W,H); g.strokeStyle='#7dfcff'; g.lineWidth=6; g.strokeRect(6,6,W-12,H-12);
-      g.font='900 58px Unbounded, Rubik, sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillStyle='#ffffff'; g.shadowColor='#3fd0ff'; g.shadowBlur=18; g.fillText(txt, W/2, H/2+3); }));
+      g.font=`900 ${txt.length>14 ? 36 : 58}px Unbounded, Rubik, sans-serif`; g.textAlign='center'; g.textBaseline='middle'; g.fillStyle='#ffffff'; g.shadowColor='#3fd0ff'; g.shadowBlur=18; g.fillText(txt, W/2, H/2+3, W-36); }));
     const m = new THREE.Mesh(keep(new THREE.PlaneGeometry(7, 2.2)), keep(new THREE.MeshBasicMaterial({ map:tex, transparent:true, side:THREE.DoubleSide, depthWrite:false })));
     m.position.set(s*24, 8.5, zz); m.rotation.y = -s*Math.PI/2.6; group.add(m); boards.push(m);
   }
@@ -964,7 +964,7 @@ export class RedLightGuard {
     const youGuard = this._guardHuman();
     const gname = this.guard.m.name;
     showIntro({
-      title:'Red Light, Green Light', tagline: youGuard ? `Du bist der Wächter auf dem Turm! · ${this.timeTotal} s` : `Wächter: ${gname} · Zeit: ${this.timeTotal} s`, accent:'#ff4d5e',
+      rolle:youGuard, zusatz:youGuard ? 'Du bist der Wächter!' : `Wächter: ${gname}`, title:'Red Light, Green Light', tagline: youGuard ? `Du bist der Wächter auf dem Turm! · ${this.timeTotal} s` : `Wächter: ${gname} · Zeit: ${this.timeTotal} s`, accent:'#ff4d5e',
       rules: youGuard ? [
         { title:'🟢 Grün', text:'Dein Visier ist zu. Die Läufer rennen – du siehst nichts.' },
         { title:'🔴 Rot', text:'Du darfst jeden Läufer abschießen, auch wenn er steht. Achte darauf, wer sich bewegt oder plötzlich woanders steht.' },

@@ -438,7 +438,7 @@ function buildWorld(){
     world.add(g); return g;
   }
   const boardL = billboard('2099', 'NEUSTADT', '#ff5f9f', -1);
-  const board = billboard('GLASS BRIDGE', 'FUTURE PARTY', '#5fe6ff', 1);
+  const board = billboard('GLASS BRIDGE', 'BLAME YOUR FRIENDS', '#5fe6ff', 1);
 
   // Windschlieren (dezent)
   const streakN = 50, streakGeo = new THREE.PlaneGeometry(2.4, 0.03);

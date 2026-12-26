@@ -246,7 +246,7 @@ function buildArena(mats){
     const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.24, 8, 140), mats.Metall); m.rotation.x = Math.PI/2; m.position.y = y; m.scale.z = 1.5; G.add(m);
     const l = new THREE.Mesh(new THREE.TorusGeometry(r-0.22, 0.055, 6, 140), ringLicht); l.rotation.x = Math.PI/2; l.position.y = y-0.05; G.add(l);
     const n = 18, st = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2,0.2,3.4), mats.Metall, n), o = new THREE.Object3D(); for(let i=0;i<n;i++){ const a = i/n*Math.PI*2+y; o.position.set(Math.cos(a)*(r+1.4), y-0.55, Math.sin(a)*(r+1.4)); o.lookAt(0,y+6,0); o.updateMatrix(); st.setMatrixAt(i,o.matrix); } st.frustumCulled = false; G.add(st);
-    const H = 1.15, BR = 1536, map = canvasTex(BR,64,(g,w,h)=>{ g.fillStyle = '#000'; g.fillRect(0,0,w,h); g.textBaseline = 'middle'; g.font = '900 50px Rubik, Arial, sans-serif'; let x = 24; for(const [t,f] of [['LAVA RUN','#ff9a2e'],['▲','#ff5a1e'],[y+' M','#8fecff'],['▲','#ff5a1e'],['FUTURE PARTY','#ff9a2e'],['◆','#ff5a1e'],[y+' M','#8fecff'],['◆','#ff5a1e']]){ g.fillStyle = f; g.fillText(t,x,h/2+3); x += g.measureText(t).width+58; } });
+    const H = 1.15, BR = 1536, map = canvasTex(BR,64,(g,w,h)=>{ g.fillStyle = '#000'; g.fillRect(0,0,w,h); g.textBaseline = 'middle'; g.font = '900 50px Rubik, Arial, sans-serif'; let x = 24; for(const [t,f] of [['LAVA RUN','#ff9a2e'],['▲','#ff5a1e'],[y+' M','#8fecff'],['▲','#ff5a1e'],['BLAME YOUR FRIENDS','#ff9a2e'],['◆','#ff5a1e'],[y+' M','#8fecff'],['◆','#ff5a1e']]){ g.fillStyle = f; g.fillText(t,x,h/2+3); x += g.measureText(t).width+58; } });
     map.wrapS = THREE.RepeatWrapping; const wieder = Math.round(Math.PI*2*r/(H*BR/64));
     const bm = new THREE.ShaderMaterial({ side:THREE.BackSide, uniforms:{ uM:{value:map}, uT:see.uniforms.uT, uN:{value:new THREE.Vector2(wieder,Math.round(BR/64*22))}, uL:LAVA }, vertexShader:`varying vec2 vUv; varying float vY; void main(){ vUv=uv; vec4 w=modelMatrix*vec4(position,1.); vY=w.y; gl_Position=projectionMatrix*viewMatrix*w; }`,
       fragmentShader:`varying vec2 vUv; varying float vY; uniform sampler2D uM; uniform float uT,uL; uniform vec2 uN; void main(){ float u=(1.-vUv.x)*uN.x; vec2 z=vec2(u*uN.y,vUv.y*22.); vec2 f=fwidth(z); vec2 q=(floor(z)+.5)/vec2(uN.y,22.); q.x+=floor(uT*9.)/uN.y; vec3 c=texture2D(uM,vec2(q.x,q.y)).rgb; c*=c; vec2 p=fract(z)-.5; float d=mix(smoothstep(.46,.26,length(p)),.52,smoothstep(.25,.8,max(f.x,f.y)));
@@ -460,7 +460,7 @@ export class LavaRun {
     this._abort = new AbortController();
     const humans = this.players.filter(p=>!p.bot).map(p=>({ name:p.m.name, color:p.m.color, set:p.m.human })), zwei = humans.some(h=>h.set===1);
     showIntro({
-      title:'Lava Run', accent:'#ff8a3d', signal:this._abort.signal, tagline:'Vulkanstation 9 · Alle gegen alle',
+      runden, title:'Lava Run', accent:'#ff8a3d', signal:this._abort.signal, tagline:'Vulkanstation 9 · Alle gegen alle',
       rules:[
         { title:'Nach oben', text:'Die Lava steigt. Spring von Plattform zu Plattform, oben erscheint immer die nächste.' },
         { title:'Immer schneller', text:'Lava und Plattformen legen ständig zu. Wer die Lava berührt, ist raus.' },

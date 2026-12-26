@@ -332,8 +332,8 @@ input[type=range]{width:140px;accent-color:var(--accent)}
 #boardHud.intro::before,#boardHud.intro::after{transform:none}
 #introTitel{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;pointer-events:none;font-family:Unbounded,sans-serif;font-weight:900;line-height:.94;letter-spacing:-.02em;animation:titelWeg .45s 2.2s ease-in both}
 #introTitel.hidden{display:none}
-#introTitel b{font-size:min(15vw,24vh);color:#fff;text-shadow:0 .035em 0 #ff8a3d,0 .07em 0 #d9327a,0 .12em .3em rgba(20,8,50,.55);animation:titelRein .42s cubic-bezier(.12,1.5,.4,1) both}
-#introTitel b+b{color:#ffe066;animation-delay:.13s}
+#introTitel b{font-size:min(13vw,19vh);color:#fff;text-shadow:0 .035em 0 #ff8a3d,0 .07em 0 #d9327a,0 .12em .3em rgba(20,8,50,.55);animation:titelRein .42s cubic-bezier(.12,1.5,.4,1) both}
+#introTitel b+b{animation-delay:.13s} #introTitel b+b+b{color:#ffe066;animation-delay:.26s}
 @keyframes titelRein{from{opacity:0;transform:scale(2.6)}}
 @keyframes titelWeg{to{opacity:0;transform:scale(1.18)}}
 #caption.klein{bottom:10vh}
